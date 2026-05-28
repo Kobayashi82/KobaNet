@@ -147,6 +147,7 @@ make restart
 | `Guacamole`         | VPS  | guacamole.mydomain.net      | 8080   | Gateway de acceso remoto (`RDP`, `SSH`, `VNC`) |
 | `File Browser`      | VPS  | files.vps.mydomain.net      | 8085   | Gestor de archivos                             |
 | `Navidrome`         | VPS  | navidrome.mydomain.net      | 4533   | Servidor de música                             |
+| `Kavita`            | VPS  | kavita.mydomain.net         | 5000   | Servidor de libros                             |
 | `RomM`              | VPS  | romm.mydomain.net           | 8080   | Emulador de consolas retro                     |
 | `SearXNG`           | VPS  | searxng.mydomain.net        | 8888   | Meta-Buscador privado                          |
 | `API`               | VPS  | mydomain.net/api (internal) | 4000   | Backend de la aplicación                       |
@@ -173,7 +174,6 @@ make restart
 | `VNC`               | PC   | guacamole (internal)        | 5900   | Acceso remoto al escritorio                    |
 | `RDP`               | PC   | guacamole (internal)        | 3389   | Acceso remoto al escritorio con `RDP`          |
 | `File Browser`      | PC   | files.pc.mydomain.net       | 8085   | Gestor de archivos                             |
-| `VSCode`            | PC   | vscode.mydomain.net         | 7777   | Editor de código                               |
 | `Navidrome`         | PC   | navidrome.pc.mydomain.net   | 7775   | Servidor de música                             |
 | `Jellyfin`          | PC   | jellyfin.mydomain.net       | 8096   | Servidor multimedia                            |
 | `Torrent`           | PC   | torrent.mydomain.net        | 8899   | Cliente torrent                                |
