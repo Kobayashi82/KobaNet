@@ -60,19 +60,18 @@ VPS → Caddy ─────────→ WireGuard
       ↓                ↓
       ├→ Authelia     ├→ PC
       ├→ Portainer    │  ├→ File Browser
-      ├→ Uptime Kuma  │  ├→ VSCode
-      ├→ Guacamole    │  ├→ Navidrome
-      ├→ File Browser │  ├→ Jellyfin
-      ├→ Navidrome    │  ├→ Torrent
-      ├→ RomM         │  ├→ Sunshine
-      ├→ Open WebUI   │  ├→ Moonlight
-      └→ SearXNG      │  ├→ ACE Step
-                       │  ├→ ComfyUI
-                       │  ├→ Ollama
-                       │  └→ Speaches
-                       └→ RPI
-                          ├→ File Browser
-                          └→ Torrent
+      ├→ Uptime Kuma  │  ├→ Navidrome
+      ├→ Guacamole    │  ├→ Jellyfin
+      ├→ File Browser │  ├→ Torrent
+      ├→ Navidrome    │  ├→ Sunshine
+      ├→ Kavita       │  ├→ Moonlight
+      ├→ RomM         │  ├→ ACE Step
+      ├→ Open WebUI   │  ├→ ComfyUI
+      └→ SearXNG      │  ├→ Ollama
+                      │  └→ Speaches
+                      └→ RPI
+                         ├→ File Browser
+                         └→ Torrent
 ```
 
 ---
