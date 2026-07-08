@@ -35,16 +35,4 @@ export async function pcRoutes(app: FastifyInstance) {
             reply.code(500).send({ error: 'Failed to reboot PC' })
         }
     })
-
-    // -- POST /api/pc/comfyui/start
-    // -- Launches ComfyUI on the PC via a command alias defined on Windows
-    // -- The process is detached so it stays alive after SSH closes
-    app.post('/comfyui/start', async (_, reply) => {
-        try {
-            await runSSHCommand(targets.pc, 'start-comfyui')
-            return { success: true }
-        } catch (err) {
-            reply.code(500).send({ error: 'Failed to start ComfyUI' })
-        }
-    })
 }

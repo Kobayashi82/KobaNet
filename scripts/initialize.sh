@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# API
+cp scripts/keys/privatekey dashboard/api/privatekey
+
+# Authelia
 export DOMAIN=mydomain.net
 export AUTHELIA_USER=user
 export AUTHELIA_PASS=pass

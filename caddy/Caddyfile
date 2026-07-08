@@ -41,48 +41,6 @@ auth.mydomain.net {
     reverse_proxy authelia:9091
 }
 
-# ────────── PORTAINER ──────────
-
-portainer.mydomain.net {
-	import security_headers
-    forward_auth authelia:9091 {
-        uri /api/authz/forward-auth
-        copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
-    }
-    reverse_proxy portainer:9000
-}
-
-# ────────── UPTIME KUMA ──────────
-
-kuma.mydomain.net {
-	import security_headers
-    forward_auth authelia:9091 {
-        uri /api/authz/forward-auth
-        copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
-    }
-    reverse_proxy uptime-kuma:3001
-}
-
-# ────────── GUACAMOLE ──────────
-
-guacamole.mydomain.net {
-	import security_headers
-    forward_auth authelia:9091 {
-        uri /api/authz/forward-auth
-        copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
-    }
-
-    @root path /
-    redir @root /guacamole/ 302
-
-    reverse_proxy guacamole:8080 {
-        header_up Remote-Email {http.request.header.Remote-Email}
-        header_up Remote-Name {http.request.header.Remote-Name}
-        header_up Remote-User {http.request.header.Remote-User}
-        header_up Remote-Groups {http.request.header.Remote-Groups}
-    }
-}
-
 # ────────── FILE BROWSER ──────────
 
 files.vps.mydomain.net {
@@ -91,7 +49,7 @@ files.vps.mydomain.net {
         uri /api/authz/forward-auth
         copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
     }
-    reverse_proxy filebrowser-vps:8085
+    reverse_proxy filebrowser:8085
 }
 
 # ────────── NAVIDROME ──────────
@@ -103,33 +61,14 @@ navidrome.mydomain.net {
     }
 
     handle {
-        forward_auth authelia:9091 {
-            uri /api/authz/forward-auth
-            copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
-        }
         reverse_proxy navidrome:4533
     }
-}
-
-# ────────── KAVITA ──────────
-
-kavita.mydomain.net {
-	import security_headers
-    forward_auth authelia:9091 {
-        uri /api/authz/forward-auth
-        copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
-    }
-    reverse_proxy kavita:5000
 }
 
 # ────────── ROMM ──────────
 
 romm.mydomain.net {
 	import security_headers
-    forward_auth authelia:9091 {
-        uri /api/authz/forward-auth
-        copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
-    }
     reverse_proxy romm:8080
 }
 
@@ -174,17 +113,6 @@ files.pc.mydomain.net {
     reverse_proxy wireguard:8085
 }
 
-# ────────── NAVIDROME ──────────
-
-navidrome.pc.mydomain.net {
-	import security_headers
-    forward_auth authelia:9091 {
-        uri /api/authz/forward-auth
-        copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
-    }
-	reverse_proxy wireguard:7775
-}
-
 # ────────── JELLYFIN ──────────
 
 jellyfin.mydomain.net {
@@ -218,15 +146,22 @@ sunshine.mydomain.net {
 	}
 }
 
-# ────────── MOONLIGHT ──────────
+# ────────── OPEN WEBUI ──────────
 
-moonlight.mydomain.net {
+openwebui.mydomain.net {
 	import security_headers
-	forward_auth authelia:9091 {
+
+    forward_auth authelia:9091 {
         uri /api/authz/forward-auth
         copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
     }
-    reverse_proxy wireguard:7891
+
+    reverse_proxy wireguard:8093 {
+        header_up Remote-Email {http.request.header.Remote-Email}
+        header_up Remote-Name {http.request.header.Remote-Name}
+        header_up Remote-User {http.request.header.Remote-User}
+        header_up Remote-Groups {http.request.header.Remote-Groups}
+    }
 }
 
 # ────────── ACE STEP ──────────
@@ -275,33 +210,4 @@ comfyui.mydomain.net {
             flush_interval -1
         }
     }
-}
-
-# ────────── OPEN WEBUI ──────────
-
-openwebui.mydomain.net {
-	import security_headers
-
-    forward_auth authelia:9091 {
-        uri /api/authz/forward-auth
-        copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
-    }
-
-    reverse_proxy wireguard:8081 {
-        header_up Remote-Email {http.request.header.Remote-Email}
-        header_up Remote-Name {http.request.header.Remote-Name}
-        header_up Remote-User {http.request.header.Remote-User}
-        header_up Remote-Groups {http.request.header.Remote-Groups}
-    }
-}
-
-# ────────── SEARXNG ──────────
-
-searxng.mydomain.net {
-	import security_headers
-    forward_auth authelia:9091 {
-        uri /api/authz/forward-auth
-        copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
-    }
-    reverse_proxy searxng:8888
 }

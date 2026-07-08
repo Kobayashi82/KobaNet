@@ -1,8 +1,107 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <script src="popup.js"></script>
+	<style>
+		* {
+			margin: 0;
+			padding: 0;
+			box-sizing: border-box;
+		}
+		body {
+			width: 320px;
+			background: #161a2e;
+			color: #fff;
+			font-family: 'Segoe UI', Arial, sans-serif;
+			padding: 20px;
+		}
+		.section {
+			margin-bottom: 6px;
+			padding-bottom: 14px;
+			border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+		}
+		.section:last-child {
+			border-bottom: none;
+			margin-bottom: 0;
+			padding-bottom: 0;
+		}
+		.section-title {
+			font-size: 13px;
+			font-weight: 700;
+			letter-spacing: 1.5px;
+			text-transform: uppercase;
+			margin-bottom: 10px;
+		}
+		.chips {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px;
+		}
+		.chip {
+			padding: 5px 14px;
+			border-radius: 6px;
+			border: 1.5px solid;
+			background: transparent;
+			font-size: 11px;
+			font-weight: 600;
+			letter-spacing: 0.5px;
+			text-transform: uppercase;
+			text-decoration: none;
+			cursor: pointer;
+			transition: background 0.15s;
+		}
+		.chip:hover {
+			filter: brightness(1.2);
+		}
+		.dashboard { border-color: #d1d1d1; color: #cccccc; }
+		.dashboard:hover { background: rgba(255, 255, 255, 0.1); }
+		.access .section-title { color: #4ade80; }
+		.access .chip { border-color: #4ade80; color: #4ade80; }
+		.access .chip:hover { background: rgba(74, 222, 128, 0.1); }
+		.multimedia .section-title { color: #60a5fa; }
+		.multimedia .chip { border-color: #60a5fa; color: #60a5fa; }
+		.multimedia .chip:hover { background: rgba(96, 165, 250, 0.1); }
+		.gaming .section-title { color: #c084fc; }
+		.gaming .chip { border-color: #c084fc; color: #c084fc; }
+		.gaming .chip:hover { background: rgba(192, 132, 252, 0.1); }
+		.ai .section-title { color: #fbbf24; }
+		.ai .chip { border-color: #fbbf24; color: #fbbf24; }
+		.ai .chip:hover { background: rgba(251, 191, 36, 0.1); }
+	</style>
 </head>
 <body>
+	<div class="section">
+		<div class="chips">
+			<a class="chip dashboard" href="https://kobayashi82.net" data-alt="https://kobayashi82.net" target="_blank">DASHBOARD</a>
+		</div>
+	</div>
+	<div class="section access">
+		<div class="section-title">ACCESS</div>
+		<div class="chips">
+			<a class="chip" href="https://files.pc.kobayashi82.net" data-alt="https://files.rpi.kobayashi82.net" target="_blank">FILES</a>
+			<a class="chip" href="https://torrent.kobayashi82.net" data-alt="https://torrent.rpi.kobayashi82.net" target="_blank">TORRENT</a>
+		</div>
+	</div>
+	<div class="section multimedia">
+		<div class="section-title">MULTIMEDIA</div>
+		<div class="chips">
+			<a class="chip" href="https://navidrome.kobayashi82.net" data-alt="https://navidrome.kobayashi82.net" target="_blank">NAVIDROME</a>
+			<a class="chip" href="https://jellyfin.kobayashi82.net" data-alt="http://192.168.1.150:8096" target="_blank">JELLYFIN</a>
+		</div>
+	</div>
+	<div class="section gaming">
+		<div class="section-title">GAMING</div>
+		<div class="chips">
+			<a class="chip" href="https://romm.kobayashi82.net" data-alt="https://romm.kobayashi82.net" target="_blank">ROMM</a>
+		</div>
+	</div>
+	<div class="section ai">
+		<div class="section-title">AI</div>
+		<div class="chips">
+			<a class="chip" href="https://acestep.kobayashi82.net" data-alt="http://192.168.1.150:7860" target="_blank">ACE STEP</a>
+			<a class="chip" href="https://comfyui.kobayashi82.net" data-alt="http://192.168.1.150:8188" target="_blank">COMFYUI</a>
+			<a class="chip" href="https://openwebui.kobayashi82.net" data-alt="http://192.168.1.150:8093" target="_blank">OPEN WEBUI</a>
+		</div>
+	</div>
+	<script src="popup.js"></script>
 </body>
 </html>

@@ -1,13 +1,12 @@
 {
 	"manifest_version": 3,
-	"name": "Project AI",
+	"name": "Kobayashi Dashboard",
 	"version": "1.0",
+	"description": "Acceso rápido a los servicios de kobayashi82.net",
 	"action": {
-	  "default_icon": "icon.png",
-	  "default_popup": "popup.html"
+		"default_icon": "icon.png",
+		"default_popup": "popup.html",
+		"default_title": "Kobayashi Dashboard"
 	},
-	"web_accessible_resources": [{
-	  "resources": ["popup.js"],
-	  "matches": ["<all_urls>"]
-	}]
-  }
+	"permissions": []
+}

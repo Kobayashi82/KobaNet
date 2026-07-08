@@ -21,6 +21,6 @@ fclean:
 	@docker builder prune -f
 
 init:
-	@./scripts/init.sh
+	@./scripts/initialize.sh
 
 .PHONY: all up down restart build rebuild fclean

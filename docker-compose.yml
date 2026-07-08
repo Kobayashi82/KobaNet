@@ -1,9 +1,5 @@
 services:
 
-# ┌──────────────────────────────────────────────────┐
-# │                        VPS                       │
-# └──────────────────────────────────────────────────┘
-
 # ────────── CADDY ──────────
 
   caddy:
@@ -15,8 +11,8 @@ services:
       - "443:443"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile
-      - caddy_data:/data
-      - caddy_config:/config
+      - ./caddy/data:/data
+      - ./caddy/config:/config
     networks:
       - internal
 
@@ -57,7 +53,6 @@ services:
       - "51820:51820/udp"
       - "2022:22"
       - "2023:2023"
-      - 40000-40100:40000-40100/udp
       - "47984:47984/tcp"
       - "47989:47989/tcp"
       - "48010:48010/tcp"
@@ -69,85 +64,13 @@ services:
     networks:
       - internal
 
-# ────────── PORTAINER ──────────
-
-  portainer:
-    image: portainer/portainer-ce:2.39.2
-    container_name: portainer
-    restart: unless-stopped
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - portainer_data:/data
-    networks:
-      - internal
-
-# ────────── UPTIME KUMA ──────────
-
-  uptime-kuma:
-    image: louislam/uptime-kuma:1.23.17
-    container_name: uptime-kuma
-    volumes:
-      - uptime-kuma_data:/app/data
-    environment:
-      - UPTIME_KUMA_DISABLE_AUTH=1
-    restart: unless-stopped
-    networks:
-      - internal
-
-# ────────── GUACAMOLE ──────────
-
-  postgres:
-    image: postgres:16.9-alpine
-    container_name: postgres
-    restart: unless-stopped
-    environment:
-      - POSTGRES_DB=guacamole_db
-      - POSTGRES_USER=guacamole_user
-      - POSTGRES_PASSWORD=guacamole_pass
-    volumes:
-      - guacamole_postgres_data:/var/lib/postgresql/data
-      - ./guacamole/:/docker-entrypoint-initdb.d:ro
-    networks:
-      - internal
-
-  guacd:
-    image: guacamole/guacd:1.6.0
-    container_name: guacd
-    restart: unless-stopped
-    network_mode: "service:wireguard"
-    depends_on:
-      - wireguard
-
-  guacamole:
-    image: guacamole/guacamole:1.6.0
-    container_name: guacamole
-    restart: unless-stopped
-    environment:
-      - GUACD_HOSTNAME=wireguard
-      - GUACD_PORT=4822
-      - GUACAMOLE_HOME=/etc/guacamole
-      - SERVER_PORT=8080
-      - POSTGRESQL_HOSTNAME=postgres
-      - POSTGRESQL_PORT=5432
-      - POSTGRESQL_DATABASE=guacamole_db
-      - POSTGRESQL_USERNAME=guacamole_user
-      - POSTGRESQL_PASSWORD=guacamole_pass
-      - HTTP_AUTH_HEADER=Remote-User
-      - HTTP_AUTH_AUTO_CREATE_ACCOUNTS=true
-      - QUICKCONNECT_ENABLED=false
-      - BAN_ENABLED=true
-    networks:
-      - internal
-    depends_on:
-      - postgres
-      - guacd
-
 # ────────── FILE BROWSER ──────────
 
-  filebrowser-vps:
+  filebrowser:
     image: filebrowser/filebrowser:v2.44.0
-    container_name: filebrowser-vps
+    container_name: filebrowser
     restart: unless-stopped
+    user: "1001:1001"
     environment:
       - FB_NOAUTH=true
       - FB_ROOT=/srv
@@ -155,23 +78,8 @@ services:
       - FB_PORT=8085
     volumes:
       - ~/:/srv
-      - filebrowser_config:/config
-      - filebrowser_database:/database
-    networks:
-      - internal
-
-# ────────── SEARXNG ──────────
-
-  searxng:
-    image: searxng/searxng:2026.5.9-0cba32c15
-    container_name: searxng
-    restart: unless-stopped
-    volumes:
-      - searxng_cache:/var/cache/searxng
-      - ./searxng:/etc/searxng
-    environment:
-      - SEARXNG_PORT=8888
-      - SEARXNG_BASE_URL=https://searxng.mydomain.net/
+      - ./filebrowser/data:/database
+      - ./filebrowser/config:/config
     networks:
       - internal
 
@@ -185,22 +93,9 @@ services:
       ND_SCANSCHEDULE: 1h
       ND_LOGLEVEL: info
     volumes:
-      - navidrome_data:/data
-      - "./navidrome:/music:ro"
-    networks:
-      - internal
-
-# ────────── KAVITA ──────────
-
-  kavita:
-    image: jvmilazz0/kavita:0.9.0
-    container_name: kavita
-    restart: unless-stopped
-    volumes:
-      - ./kavita/config:/kavita/config
-      - ./kavita/books:/books:ro
-    environment:
-      - TZ=Europe/Madrid
+      - ./navidrome/data:/data
+      - ./navidrome/music:/music:ro
+      - ./navidrome/music_ai:/music_ai:ro
     networks:
       - internal
 
@@ -211,61 +106,38 @@ services:
     container_name: romm
     restart: unless-stopped
     depends_on:
-      - romm-db
+      - mariadb
     environment:
-      - DB_HOST=romm-db
+      - DB_HOST=mariadb
       - DB_NAME=romm
-      - DB_USER=romm_user
-      - DB_PASSWD=romm_pass
-      - ROMM_AUTH_SECRET_KEY=
-      - IGDB_CLIENT_ID=
-      - IGDB_CLIENT_SECRET=
+      - DB_USER=${romm_user:-romm_user}
+      - DB_PASSWD=${romm_pass:-romm_pass}
+      - ROMM_AUTH_SECRET_KEY=${ROMM_AUTH_SECRET_KEY}
+      - IGDB_CLIENT_ID=${IGDB_CLIENT_ID}
+      - IGDB_CLIENT_SECRET=${IGDB_CLIENT_SECRET}
     volumes:
-      - romm_config:/romm/config
-      - romm_assets:/romm/assets
-      - romm_redis_data:/redis-data
-      - romm_library_data:/romm/library
-      - romm_resources_data:/romm/resources
-      - ./romm:/romm/library/roms
+      - ./romm/config:/romm/config
+      - ./romm/assets:/romm/assets
+      - ./romm/redis:/redis-data
+      - ./romm/library:/romm/library
+      - ./romm/resources:/romm/resources
+      - ./romm/roms:/romm/library/roms
     networks:
       - internal
 
-  romm-db:
+  mariadb:
     image: mariadb:12.2.2
-    container_name: romm-db
+    container_name: mariadb
     restart: unless-stopped
     environment:
-      - MYSQL_ROOT_PASSWORD=root_pass
       - MYSQL_DATABASE=romm
-      - MYSQL_USER=romm_user
-      - MYSQL_PASSWORD=romm_pass
+      - MYSQL_ROOT_PASSWORD=${romm_root_pass:-romm_root_pass}
+      - MYSQL_USER=${romm_user:-romm_user}
+      - MYSQL_PASSWORD=${romm_pass:-romm_pass}
     volumes:
-      - romm_database:/var/lib/mysql
+      - ./romm/data:/var/lib/mysql
     networks:
       - internal
-
-# ────────── OPEN WEBUI ──────────
-
-  openwebui:
-    image: ghcr.io/open-webui/open-webui:v0.9.4
-    container_name: openwebui
-    restart: unless-stopped
-    network_mode: "service:wireguard"
-    depends_on:
-      - wireguard
-    environment:
-      - HOST=0.0.0.0
-      - PORT=8081
-      - WEBUI_URL=https://openwebui.mydomain.net
-      - ENABLE_LOGIN_FORM=False
-      - ENABLE_SIGNUP=False
-      - ENABLE_OPENAI_API=False
-      - WEBUI_AUTH_TRUSTED_EMAIL_HEADER=Remote-Email
-      - WEBUI_AUTH_TRUSTED_NAME_HEADER=Remote-Name
-      - WEBUI_AUTH_TRUSTED_GROUPS_HEADER=Remote-Groups
-      - OLLAMA_BASE_URL=10.0.0.2:11434
-    volumes:
-      - openwebui_data:/app/backend/data
 
 # ────────── DASHBOARD ──────────
 
@@ -276,22 +148,13 @@ services:
       context: ./dashboard/front
       dockerfile: Dockerfile
       args:
-        - VITE_PORTAINER_DOMAIN=portainer.mydomain.net
-        - VITE_UPTIME_KUMA_DOMAIN=kuma.mydomain.net
-        - VITE_GUACAMOLE_DOMAIN=guacamole.mydomain.net
-        - VITE_FILEBROWSER_VPS_DOMAIN=files.vps.mydomain.net
-        - VITE_SEARXNG_DOMAIN=searxng.mydomain.net
-        - VITE_NAVIDROME_DOMAIN=navidrome.mydomain.net
-        - VITE_KAVITA_DOMAIN=kavita.mydomain.net
-        - VITE_ROMM_DOMAIN=romm.mydomain.net
-        - VITE_FILEBROWSER_RPI_DOMAIN=files.rpi.mydomain.net
-        - VITE_TORRENT_RPI_DOMAIN=torrent.rpi.mydomain.net
         - VITE_FILEBROWSER_PC_DOMAIN=files.pc.mydomain.net
-        - VITE_NAVIDROME_PC_DOMAIN=navidrome.pc.mydomain.net
-        - VITE_JELLYFIN_PC_DOMAIN=jellyfin.mydomain.net
         - VITE_TORRENT_PC_DOMAIN=torrent.mydomain.net
-        - VITE_SUNSHINE_PC_DOMAIN=sunshine.mydomain.net
+        - VITE_KAVITA_DOMAIN=kavita.mydomain.net
+        - VITE_NAVIDROME_DOMAIN=navidrome.mydomain.net
+        - VITE_JELLYFIN_PC_DOMAIN=jellyfin.mydomain.net
         - VITE_MOONLIGHT_PC_DOMAIN=moonlight.mydomain.net
+        - VITE_ROMM_DOMAIN=romm.mydomain.net
         - VITE_ACESTEP_DOMAIN=acestep.mydomain.net
         - VITE_COMFYUI_DOMAIN=comfyui.mydomain.net
         - VITE_OPENWEBUI_DOMAIN=openwebui.mydomain.net
@@ -311,37 +174,15 @@ services:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
     environment:
-      - ADMIN_USER=guaca_admin
-      - ADMIN_PASS=guaca_pass
-      - GUAC_URL=GUAC_URL=http://guacamole:8080/guacamole
-      - GUAC_PUBLIC_URL=https://guacamole.mydomain.net/guacamole
       - NODE_ENV=production
       - PORT=4000
       - PC_IP=10.0.0.2
       - RPI_IP=10.0.0.3
-      - SSH_USER_PC=user_pc
-      - SSH_USER_RPI=user_rpi
+      - SSH_USER_PC=${user_pc}
+      - SSH_USER_RPI=${user_rpi}
       - TELEMETRY_PC_PORT=8000
       - TELEMETRY_RPI_PORT=8000
 
 networks:
   internal:
     driver: bridge
-
-volumes:
-  caddy_data:
-  caddy_config:
-  portainer_data:
-  uptime-kuma_data:
-  guacamole_postgres_data:
-  filebrowser_config:
-  filebrowser_database:
-  searxng_cache:
-  navidrome_data:
-  romm_config:
-  romm_assets:
-  romm_database:
-  romm_redis_data:
-  romm_library_data:
-  romm_resources_data:
-  openwebui_data:

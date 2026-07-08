@@ -17,3 +17,5 @@ COPY --from=builder /app/privatekey ./privatekey
 RUN chmod 600 ./privatekey || true
 
 CMD ["node", "dist/index.js"]
+
+# docker compose up -d --build --no-deps --force-recreate front

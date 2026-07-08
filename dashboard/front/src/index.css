@@ -50,38 +50,6 @@
 			0 10px 40px rgba(0, 0, 0, 0.3);
 	}
 
-	.terminal-border:hover {
-		@apply border-accent/20;
-		box-shadow: 
-			0 0 0 1px rgba(0, 255, 157, 0.15),
-			inset 0 0 20px rgba(0, 255, 157, 0.05),
-			0 20px 60px rgba(0, 255, 157, 0.1);
-		transform: translateY(-2px);
-	}
-
-	.machine-card {
-		@apply terminal-border bg-gradient-to-br from-surface-card to-surface-base p-6;
-		border-radius: 12px;
-	}
-
-	.machine-card-online:hover {
-		@apply border-accent/20;
-		box-shadow:
-			0 0 0 1px rgba(0, 255, 157, 0.15),
-			inset 0 0 20px rgba(0, 255, 157, 0.05),
-			0 20px 60px rgba(0, 255, 157, 0.1);
-		transform: translateY(-2px);
-	}
-
-	.machine-card-offline:hover {
-		@apply border-red-500/30;
-		box-shadow:
-			0 0 0 1px rgba(127, 29, 29, 0.18),
-			inset 0 0 20px rgba(127, 29, 29, 0.08),
-			0 20px 60px rgba(127, 29, 29, 0.12);
-		transform: translateY(-2px);
-	}
-
 	.glow {
 		text-shadow: 0 0 15px rgba(0, 255, 157, 0.6), 0 0 30px rgba(0, 255, 157, 0.3);
 		font-weight: 700;
@@ -125,16 +93,8 @@
 		@apply border-violet-400/40 text-violet-300/80 bg-violet-400/5;
 	}
 
-	.btn-service-development {
-		@apply border-amber-400/40 text-amber-300/80 bg-amber-400/5;
-	}
-
 	.btn-service-gaming {
 		@apply border-rose-400/40 text-rose-300/80 bg-rose-400/5;
-	}
-
-	.btn-service-monitor {
-		@apply border-orange-400/40 text-orange-300/80 bg-orange-400/5;
 	}
 
 	.btn-refresh {
@@ -202,11 +162,6 @@
 		}
 	}
 
-	/* -- Section heading enhancement */
-	h3 {
-		@apply font-sans;
-	}
-
 	/* -- Custom scrollbar styling */
 	.custom-scrollbar::-webkit-scrollbar {
 		width: 6px;
@@ -243,15 +198,6 @@
 	/* -- Glow effects for important elements */
 	.shadow-glow {
 		box-shadow: 0 0 20px rgba(0, 255, 157, 0.3), 0 0 40px rgba(0, 255, 157, 0.1) !important;
-	}
-
-	/* -- Status indicator badge */
-	.status-online {
-		@apply bg-emerald-500/10 border-emerald-500/30;
-	}
-
-	.status-offline {
-		@apply bg-red-500/10 border-red-500/30;
 	}
 }
 

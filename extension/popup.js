@@ -1,2 +1,6 @@
-window.open('https://kobayashi82.net/', '_blank');
-window.close();
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      window.open(chip.dataset.alt, '_blank');
+    });
+  });
