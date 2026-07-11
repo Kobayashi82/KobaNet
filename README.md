@@ -108,12 +108,12 @@ make restart
 | `WireGuard`         | VPS  | mydomain.net (UDP)          | 51820  | Túnel `VPN` cifrado                            |
 | `File Browser`      | VPS  | files.vps.mydomain.net      | 8085   | Gestor de archivos                             |
 | `Navidrome`         | VPS  | navidrome.mydomain.net      | 4533   | Servidor de música                             |
-| `Kavita`            | VPS  | kavita.mydomain.net         | 5000   | Servidor de libros                             |
 | `RomM`              | VPS  | romm.mydomain.net           | 8080   | Emulador de consolas retro                     |
 | `API`               | VPS  | mydomain.net/api (internal) | 4000   | Backend de la aplicación                       |
 | `Front`             | VPS  | mydomain.net                | 80     | Frontend de la aplicación                      |
 | `SSH`               | VPS  | mydomain.net                | 22     | Acceso remoto a la terminal                    |
 | `SSH (PC)`          | VPS  | mydomain.net                | 2022   | Túnel SSH hacia `PC`                           |
+| `SSH (PC - WSL)`    | VPS  | mydomain.net                | 2222   | Túnel SSH hacia `PC`                           |
 | `SSH (RPI)`         | VPS  | mydomain.net                | 2023   | Túnel SSH hacia `RPI`                          |
 
 | SERVICIO            | NODO | URL                         | PUERTO | DESCRIPCIÓN                                    |
@@ -243,6 +243,8 @@ docker run --rm hello-world && docker rmi hello-world
 sudo apt update
 sudo apt install build-essential -y
 ```
+
+---
 
 ## Licencia
 
