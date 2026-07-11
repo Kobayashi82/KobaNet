@@ -165,6 +165,85 @@ make restart
 | `ComfyUI steps`     | 430                                              |
 | `ComfyUI seed`      | 430                                              |
 
+---
+
+## VPS
+
+### Creacion y Acceso
+
+1. **Crear VPS** con tu proveedor preferido y obtener IP
+2. **Usar claves SSH** en lugar de autenticacion por contraseña
+3. **Cambiar contraseña root** si es necesario: `passwd root`
+
+### Configuracion SSH
+
+**Generar clave SSH:**
+```bash
+ssh-keygen -t ed25519 -C "identificador"
+chmod 700 ~/.ssh
+chmod 600 ~/.ssh/authorized_keys
+```
+
+**Archivo de configuracion SSH** (`~/.ssh/config`):
+```ini
+Host [NombreServidor]
+  HostName [IPServidor]
+  Port 22
+  User root
+  IdentityFile ~/.ssh/identificador
+```
+
+**Hardening SSH** (`/etc/ssh/sshd_config`):
+```ini
+PermitRootLogin prohibit-password
+PubkeyAuthentication yes
+PasswordAuthentication no
+```
+
+Aplicar cambios:
+```bash
+systemctl restart ssh
+```
+
+### Usuario y Seguridad
+
+**Crear usuario con sudo:**
+```bash
+adduser [usuario]
+usermod -aG sudo [usuario]
+```
+
+**Ocultar banner de login:**
+```bash
+touch ~/.hushlogin
+```
+
+**Configurar Fail2ban:**
+```bash
+sudo apt update
+sudo apt install fail2ban -y
+sudo systemctl enable fail2ban
+sudo systemctl start fail2ban
+
+sudo fail2ban-client status sshd
+```
+
+### Docker
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker [usuario]
+newgrp docker
+docker run --rm hello-world && docker rmi hello-world
+```
+
+### Herramientas de Compilacion
+
+```bash
+sudo apt update
+sudo apt install build-essential -y
+```
+
 ## Licencia
 
 Este proyecto esta licenciado bajo la WTFPL - [Do What the Fuck You Want to Public License](http://www.wtfpl.net/about/).
