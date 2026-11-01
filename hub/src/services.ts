@@ -40,8 +40,10 @@ export interface Service {
     stream: boolean
     /** Compress the answers (encode zstd gzip). */
     compress: boolean
-    /** The hub makes no Caddy route: it's written by hand in the base Caddyfile (anything special). */
+    /** The inside of its Caddy block is written by hand (`caddy`), for anything the options don't cover. */
     manual: boolean
+    /** With manual: what goes inside `<slug>.{$DOMAIN} { … }` or `handle /<slug>/* { … }`, as written. */
+    caddy: string
     /** K-Desktop commands (their ids) that open and close the program. Never reach Caddy. */
     openCmd: string
     closeCmd: string
@@ -60,6 +62,34 @@ const HOST = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$/
 const OPEN_PATH = /^\/[A-Za-z0-9._~\-/]*\*?$/
 const COMMAND_ID = /^[A-Za-z0-9_-]{1,64}$/
 const START_PATH = /^\/[A-Za-z0-9._~\-/]*$/
+
+/**
+ * Checks a hand-written block before it goes to Caddy: its braces have to close inside it (outside quotes and
+ * comments), or it could close the block around it and change the rest of the config. Caddy checks the rest.
+ */
+export function checkRaw(raw: string): string | null {
+    if (raw.length > 8000) return 'Demasiado largo (máx. 8000 caracteres)'
+    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(raw)) return 'Tiene caracteres de control'
+    if (raw.includes('@hub:')) return 'No puede contener «@hub:» (son las marcas del hub)'
+    let depth = 0
+    let quote = ''
+    for (let i = 0; i < raw.length; i++) {
+        const c = raw[i]
+        if (quote) {
+            if (c === '\\' && quote === '"') i++
+            else if (c === quote) quote = ''
+            continue
+        }
+        if (c === '"' || c === '`') quote = c
+        else if (c === '#' && (i === 0 || /\s/.test(raw[i - 1]))) {
+            while (i < raw.length && raw[i] !== '\n') i++
+        } else if (c === '{') depth++
+        else if (c === '}' && --depth < 0) return 'Hay una «}» de más'
+    }
+    if (quote) return 'Hay unas comillas sin cerrar'
+    if (depth > 0) return depth === 1 ? 'Falta una «}» por cerrar' : `Faltan ${depth} «}» por cerrar`
+    return null
+}
 
 // -- Paths the hub itself uses, and subdomains that are already something else.
 const RESERVED_PATHS = new Set(['api', 'wake', 'icons', 'health'])
@@ -123,6 +153,14 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         throw new ValidationError('startPath', 'Ruta no válida (ej. /ui/)')
     }
 
+    const manual = bool(raw.manual, false)
+    const caddy = manual ? (typeof raw.caddy === 'string' ? raw.caddy : '').replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '') : ''
+    if (manual) {
+        if (!caddy.trim()) throw new ValidationError('caddy', 'Escribe lo que va dentro del bloque de Caddy')
+        const problem = checkRaw(caddy)
+        if (problem) throw new ValidationError('caddy', problem)
+    }
+
     const openCmd = command('openCmd')
     const closeCmd = command('closeCmd')
 
@@ -144,7 +182,8 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         openWs: auth && bool(raw.openWs, false),
         stream: bool(raw.stream, false),
         compress: bool(raw.compress, false),
-        manual: bool(raw.manual, false),
+        manual,
+        caddy,
         openCmd,
         closeCmd,
     }

@@ -46,34 +46,45 @@ function guarded(s: Service, proxyLines: string[], openPaths: string[]): string[
     return [...free, 'handle {', ...indent(['import authelia', ...proxyLines]), '}']
 }
 
-function pathBlock(s: Service): string[] {
-    const prefix = `/${s.slug}`
-    // -- With strip the app sees «/», so its open paths are written as they are; without it they live under /slug.
-    const open = s.strip ? s.open : s.open.map((p) => prefix + p)
-    return [
-        `# ${s.id}`,
-        `redir ${prefix} ${prefix}/ 308`,
-        // -- An app that starts somewhere else (llama-swap: /ui/): its root sends there.
-        ...lines(s.startPath !== '' && `redir ${prefix}/ ${prefix}${s.startPath} 302`),
-        `@hub_${s.id} path ${prefix}/*`,
-        `handle @hub_${s.id} {`,
-        ...indent(lines(s.compress && 'encode zstd gzip', s.strip && `uri strip_prefix ${prefix}`, guarded(s, proxy(s, prefix), open))),
-        '}',
-    ]
-}
-
-function siteBlock(s: Service): string[] {
-    return [
-        `# ${s.id}`,
-        `${s.slug}.{$DOMAIN} {`,
-        ...indent(lines(
+/** What goes inside a service's block: what the hub makes from its options, or what was written by hand. */
+export function inner(s: Service): string[] {
+    if (s.manual) return s.caddy.split('\n').map((l) => l.replace(/\s+$/, ''))
+    if (s.mode === 'subdomain') {
+        return lines(
             'import security_headers',
             s.compress && 'encode zstd gzip',
             s.startPath !== '' && `redir / ${s.startPath} 302`,
             guarded(s, proxy(s), s.open),
-        )),
+        )
+    }
+    const prefix = `/${s.slug}`
+    // -- With strip the app sees «/», so its open paths are written as they are; without it they live under /slug.
+    const open = s.strip ? s.open : s.open.map((p) => prefix + p)
+    return lines(
+        // -- An app that starts somewhere else (llama-swap: /ui/): its root sends there.
+        s.startPath !== '' && `redir ${prefix}/ ${prefix}${s.startPath} 302`,
+        s.compress && 'encode zstd gzip',
+        s.strip && `uri strip_prefix ${prefix}`,
+        guarded(s, proxy(s, prefix), open),
+    )
+}
+
+/** mydomain.net/<slug>/: inside the main domain's block. */
+function pathBlock(s: Service): string[] {
+    const prefix = `/${s.slug}`
+    return [
+        `# ${s.id}`,
+        `redir ${prefix} ${prefix}/ 308`,
+        `@hub_${s.id} path ${prefix}/*`,
+        `handle @hub_${s.id} {`,
+        ...indent(inner(s)),
         '}',
     ]
+}
+
+/** <slug>.mydomain.net: a site of its own. */
+function siteBlock(s: Service): string[] {
+    return [`# ${s.id}`, `${s.slug}.{$DOMAIN} {`, ...indent(inner(s)), '}']
 }
 
 /** Puts the blocks where the markers are, with the marker's own indentation. */
@@ -89,10 +100,8 @@ function fill(base: string, marker: string, blocks: string[][]): string {
 }
 
 export function render(base: string, services: Service[]): string {
-    // -- «Caddy a mano»: the hub makes no route for it; its block is written by hand in the base Caddyfile.
-    const routed = services.filter((s) => !s.manual)
-    const paths = routed.filter((s) => s.mode === 'path').map(pathBlock)
-    const sites = routed.filter((s) => s.mode === 'subdomain').map(siteBlock)
+    const paths = services.filter((s) => s.mode === 'path').map(pathBlock)
+    const sites = services.filter((s) => s.mode === 'subdomain').map(siteBlock)
     return fill(fill(base, PATHS, paths), SITES, sites)
 }
 
