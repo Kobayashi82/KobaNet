@@ -6,6 +6,7 @@
 //   # @hub:sites   at the top level              → one site block per service at <slug>.mydomain.net
 
 import { readFile } from 'node:fs/promises'
+import http from 'node:http'
 import { config } from './config.ts'
 import { hostOf, type Service } from './services.ts'
 
@@ -111,24 +112,51 @@ export async function renderFromDisk(services: Service[]): Promise<string> {
 
 export class CaddyError extends Error {}
 
+/**
+ * POST to Caddy's admin API. With node:http and not fetch: Caddy refuses admin requests without an Origin header that
+ * matches its admin address («client is not allowed to access from origin ''»), and fetch won't let us set Origin.
+ */
+function adminPost(path: string, body: string, contentType: string): Promise<{ status: number; text: string }> {
+    const url = new URL(path, `${config.caddyAdmin}/`)
+    return new Promise((resolve, reject) => {
+        const req = http.request(
+            {
+                hostname: url.hostname,
+                port: url.port,
+                path: url.pathname,
+                method: 'POST',
+                headers: {
+                    'Content-Type': contentType,
+                    'Content-Length': Buffer.byteLength(body),
+                    Origin: `${url.protocol}//${url.host}`,
+                },
+                timeout: 30_000,
+            },
+            (res) => {
+                let text = ''
+                res.setEncoding('utf8')
+                res.on('data', (chunk) => (text += chunk))
+                res.on('end', () => resolve({ status: res.statusCode ?? 0, text }))
+            },
+        )
+        req.on('timeout', () => req.destroy(new Error('sin respuesta en 30 s')))
+        req.on('error', reject)
+        req.end(body)
+    })
+}
+
 /** Loads the config into Caddy. If Caddy rejects it, Caddy keeps the one it had and this throws its reason. */
 export async function load(caddyfile: string): Promise<void> {
-    let res: Response
+    let res: { status: number; text: string }
     try {
-        res = await fetch(`${config.caddyAdmin}/load`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/caddyfile' },
-            body: caddyfile,
-            signal: AbortSignal.timeout(30_000),
-        })
+        res = await adminPost('/load', caddyfile, 'text/caddyfile')
     } catch (err) {
         throw new CaddyError(`No se puede hablar con Caddy (${(err as Error).message})`)
     }
-    if (!res.ok) {
-        const body = await res.text()
-        let reason = body
+    if (res.status < 200 || res.status >= 300) {
+        let reason = res.text
         try {
-            reason = JSON.parse(body).error ?? body
+            reason = JSON.parse(res.text).error ?? res.text
         } catch {
             // -- not JSON: keep the text
         }
