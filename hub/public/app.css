@@ -27,41 +27,39 @@
   width: min(1000px, 100%); margin: 0 auto;
   padding: 6px max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 40px) max(16px, env(safe-area-inset-left));
 }
-section { margin-top: 18px; }
+section { margin-top: 22px; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .section-title { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); margin: 0 0 12px 4px; }
 .section-head .section-title { margin-bottom: 0; }
 .edit-tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .empty { text-align: center; padding: 26px 0; }
 
-/* ── machines ──────────────────────────────────────────────── */
+/* ── machines: a slim line above the services ───────────── */
 
-.nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
-.node { margin: 0; display: flex; flex-direction: column; gap: 16px; }
-.node-head { display: flex; align-items: flex-start; gap: 13px; }
-.node-icon {
-  flex: none; width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center;
-  background: var(--accent-soft); color: var(--accent-text); transition: background .4s, color .4s, box-shadow .4s;
+.status { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.st {
+  flex: 1 1 210px; min-width: 0; display: flex; align-items: center; gap: 10px;
+  min-height: 50px; padding: 7px 8px 7px 10px; border-radius: 16px;
+  background: var(--glass); border: 1px solid var(--line);
+  -webkit-backdrop-filter: saturate(1.8) blur(22px); backdrop-filter: saturate(1.8) blur(22px);
 }
-.node.on .node-icon { background: var(--gold); color: var(--on-accent); box-shadow: 0 8px 22px var(--accent-glow); }
-.node.busy .node-icon { animation: pulse 1.4s ease-in-out infinite; }
-.node-text { flex: 1; min-width: 0; }
-.node-text h3 { font-size: 17px; }
-.node-sub { display: block; margin-top: 3px; font-size: 13.5px; color: var(--text-2); line-height: 1.35; }
-.node-actions { display: flex; gap: 10px; margin-top: auto; flex-wrap: wrap; }
-.node-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; min-height: 44px; }
-.node-actions .btn svg { width: 19px; height: 19px; }
-
-.pill {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px;
-  font-size: 12.5px; font-weight: 650; background: var(--tile); border: 1px solid var(--line); color: var(--text-2);
+.st-icon {
+  flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent-text); transition: background .4s, color .4s;
 }
-.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.pill.on { color: var(--success); border-color: color-mix(in srgb, var(--success) 30%, transparent); }
-.pill.off { color: var(--text-3); }
-.pill.warn { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 30%, transparent); }
-.pill.busy { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.pill.busy::before { animation: pulse 1s infinite; }
+.st-icon svg { width: 18px; height: 18px; }
+.st.on .st-icon { background: var(--gold); color: var(--on-accent); }
+.st.busy .st-icon { animation: pulse 1.4s ease-in-out infinite; }
+.st-text { flex: 1; min-width: 0; line-height: 1.25; }
+.st-text b { display: block; font-size: 14px; font-weight: 650; }
+.st-text small { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-text small::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.st.on small { color: var(--success); }
+.st.warn small { color: var(--warning); }
+.st.busy small { color: var(--accent-text); }
+.st.busy small::before { animation: pulse 1s infinite; }
+.st .btn.small { flex: none; padding: 7px 12px; }
+.st .btn.small svg { width: 16px; height: 16px; }
 
 /* ── services ──────────────────────────────────────────────── */
 

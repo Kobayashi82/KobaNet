@@ -127,63 +127,48 @@ function elapsed(since) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
+function statusItem(el, { kind, iconName, title, text, detail, action = '' }) {
+  el.className = `st ${kind}`
+  el.title = detail
+  el.innerHTML = `
+    <span class="st-icon">${icon(iconName)}</span>
+    <span class="st-text"><b>${title}</b><small>${esc(text)}</small></span>
+    ${action}`
+}
+
 function renderPc() {
   const { pc, rpi } = state
-  const card = $('#pcCard')
-  let pill, kind, sub
+  let kind, text, detail
   if (pc.waking) {
-    pill = 'Encendiendo…'; kind = 'busy'
-    sub = `Paquete enviado por la Raspberry · ${elapsed(pc.waking)}`
+    kind = 'busy'; text = `Encendiendo… ${elapsed(pc.waking)}`; detail = 'La Raspberry ha enviado el paquete mágico'
   } else if (pc.online) {
-    pill = 'Encendido'; kind = 'on'; sub = 'Responde por WireGuard'
+    kind = 'on'; text = 'Encendido'; detail = 'Responde por WireGuard'
   } else if (pc.lan === true) {
-    pill = 'Sin túnel'; kind = 'warn'; sub = 'Está encendido en casa, pero su WireGuard no responde'
+    kind = 'warn'; text = 'Sin túnel'; detail = 'Está encendido en casa, pero su WireGuard no responde'
+  } else if (!rpi.online) {
+    kind = 'off'; text = 'Apagado'; detail = 'La Raspberry no está conectada: ahora no se puede encender'
+  } else if (pc.wakeTimedOut) {
+    kind = 'warn'; text = 'Apagado · no respondió'; detail = 'No respondió al último intento de encenderlo. ¿Wake-on-LAN activado?'
   } else {
-    pill = 'Apagado'; kind = 'off'
-    sub = !rpi.online ? 'La Raspberry no está conectada: ahora no se puede encender'
-      : pc.wakeTimedOut ? 'No respondió al último intento de encenderlo'
-        : 'Se puede encender desde aquí'
+    kind = 'off'; text = 'Apagado'; detail = 'Se puede encender desde aquí'
   }
-
-  const kd = kdesktop()
-  let actions = ''
-  if (pc.online) {
-    if (kd) actions = `<a class="btn primary" href="${esc(serviceUrl(kd))}" target="_blank" rel="noopener">${icon('open')}Abrir K-Desktop</a>`
-    else if (me.admin) actions = `<button class="btn" type="button" data-add-kd>${icon('plus')}Añadir K-Desktop</button>`
-  } else if (pc.lan !== true) {
-    const can = rpi.online && !pc.waking
-    actions = `<button class="btn primary" type="button" data-wake ${can ? '' : 'disabled'}>${icon('power')}${pc.waking ? 'Encendiendo…' : 'Encender'}</button>`
-  }
-
-  card.className = `card node ${kind}`
-  card.innerHTML = `
-    <div class="node-head">
-      <div class="node-icon">${icon('pc')}</div>
-      <div class="node-text"><h3>PC</h3><span class="node-sub">${esc(sub)}</span></div>
-      <span class="pill ${kind}">${pill}</span>
-    </div>
-    ${actions ? `<div class="node-actions">${actions}</div>` : ''}`
+  const action = !pc.online && pc.lan !== true
+    ? `<button class="btn small primary" type="button" data-wake ${rpi.online && !pc.waking ? '' : 'disabled'}>${icon('power')}Encender</button>`
+    : ''
+  statusItem($('#pcSt'), { kind, iconName: 'pc', title: 'PC', text, detail, action })
 }
 
 function renderRpi() {
   const { pc, rpi } = state
-  const card = $('#rpiCard')
-  let pill, kind, sub
+  let kind, text, detail
   if (!rpi.configured) {
-    pill = 'Sin configurar'; kind = 'off'; sub = 'Falta KWAKE_URL en el .env del VPS'
+    kind = 'off'; text = 'Sin configurar'; detail = 'Falta KWAKE_URL en el .env del VPS'
   } else if (rpi.online) {
-    pill = 'Conectada'; kind = 'on'
-    sub = pc.lan === true ? 'Ve el PC encendido en casa' : 'Lista para encender el PC'
+    kind = 'on'; text = 'Conectada'; detail = pc.lan === true ? 'Ve el PC encendido en casa' : 'Lista para encender el PC'
   } else {
-    pill = 'Sin conexión'; kind = 'warn'; sub = 'Sin túnel o k-wake parado: no se puede encender el PC desde fuera'
+    kind = 'warn'; text = 'Sin conexión'; detail = 'Sin túnel o k-wake parado: no se puede encender el PC desde fuera'
   }
-  card.className = `card node ${kind}`
-  card.innerHTML = `
-    <div class="node-head">
-      <div class="node-icon">${icon('rpi')}</div>
-      <div class="node-text"><h3>Raspberry Pi</h3><span class="node-sub">${esc(sub)}</span></div>
-      <span class="pill ${kind}">${pill}</span>
-    </div>`
+  statusItem($('#rpiSt'), { kind, iconName: 'rpi', title: 'Raspberry', text, detail })
 }
 
 const tileClass = (s) => ['tile', s.up ? 'up' : 'off', s.target === 'pc' && state.pc.waking ? 'waking' : ''].join(' ')

@@ -55,8 +55,20 @@ apuntando al VPS. Caddy saca solo el certificado de cada subdominio nuevo la pri
 - **Authelia:** copia tu `users.yml` a `data/authelia/users.yml` y añade tu usuario al grupo `admins`. Si quieres
   conservar la base de datos (`db.sqlite3`), pon la `encryption_key` antigua en `data/authelia/secrets/storage`.
 - **Caddy:** copia `caddy/data` a `data/caddy/data` para no pedir los certificados otra vez.
-- Ya no hacen falta: `api`, `front`, `filebrowser`, `navidrome`, `romm`, `mariadb`, la clave SSH del API ni el agente
-  de telemetría.
+- Ya no hacen falta: `api`, `front`, `filebrowser`, `navidrome`, `romm`, `mariadb`, la clave SSH privada del API
+  (`scripts/keys/privatekey`: el hub no entra por SSH a ninguna máquina) ni el agente de telemetría.
+
+### Puertos directos (sin Caddy)
+
+En `config/wireguard/nat.sh`, y los mismos en `ports:` del servicio `wireguard`:
+
+| Puerto del VPS | Va a | Para |
+|---|---|---|
+| `2022/tcp` | PC `:22` | SSH al PC |
+| `2023/tcp` | Raspberry `:22` | SSH a la Raspberry |
+| `47984, 47989, 48010/tcp` · `47998-48000, 48002, 48010/udp` | PC | Sunshine / Moonlight |
+
+El SSH del propio VPS sigue en el `22`, fuera de Docker.
 
 ## La Raspberry: k-wake
 
@@ -76,8 +88,8 @@ Las dos piden la cabecera `X-KWake-Token` si `KWAKE_TOKEN` tiene valor.
 
 ## La página
 
-- **Equipos:** el PC (encendido, apagado, encendiéndose o sin túnel) con el botón de encender o el de abrir K-Desktop,
-  y la Raspberry (si está conectada, se puede encender el PC desde fuera).
+- **Equipos:** una línea fina arriba. El PC (encendido, apagado, encendiéndose o sin túnel) con su botón de encender,
+  y la Raspberry (si está conectada, se puede encender el PC desde fuera). Pasando el ratón se ve el detalle.
 - **Servicios:** una baldosa por servicio, en verde cuando responde. Si el servicio está en el PC y el PC está apagado,
   al pulsarla ofrece encenderlo.
 - **Lápiz** (solo el grupo `admins` de Authelia): añadir, cambiar, ordenar y quitar servicios; «Añadir K-Desktop»;

@@ -37,13 +37,11 @@
   </header>
 
   <main class="page">
-    <section>
-      <h2 class="section-title">Equipos</h2>
-      <div class="nodes">
-        <article class="card node" id="pcCard" aria-live="polite"></article>
-        <article class="card node" id="rpiCard" aria-live="polite"></article>
-      </div>
-    </section>
+    <!-- The machines: one slim line, the services are what matter -->
+    <div class="status" aria-live="polite">
+      <div class="st" id="pcSt"></div>
+      <div class="st" id="rpiSt"></div>
+    </div>
 
     <section>
       <div class="section-head">
