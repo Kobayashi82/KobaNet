@@ -1,6 +1,6 @@
 // The hub: the page of mydomain.net, its API and /wake. No dependencies: Node's own http server.
 //
-// It listens on 127.0.0.1 inside WireGuard's network namespace, so only Caddy (same namespace) reaches it:
+// It listens on 127.0.0.1 only, behind Caddy: nothing from the internet or the tunnel reaches it, so
 // the Remote-User / Remote-Groups headers can only be the ones Authelia gave Caddy.
 
 import { createReadStream } from 'node:fs'

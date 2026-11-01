@@ -1,4 +1,4 @@
-// Everything the hub reads from its environment (docker-compose.yml passes it from .env).
+// Everything the hub reads from its environment (its OpenRC service exports /etc/projectai/projectai.conf).
 
 import { fileURLToPath } from 'node:url'
 

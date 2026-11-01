@@ -1,3 +1,2 @@
-.env
-data/
+/projectai.conf
 node_modules/

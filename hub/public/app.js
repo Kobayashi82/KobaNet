@@ -166,7 +166,7 @@ function renderRpi() {
   const { pc, rpi } = state
   let kind, text, detail
   if (!rpi.configured) {
-    kind = 'off'; text = 'Sin configurar'; detail = 'Falta KWAKE_URL en el .env del VPS'
+    kind = 'off'; text = 'Sin configurar'; detail = 'Falta KWAKE_URL en /etc/projectai/projectai.conf'
   } else if (rpi.online) {
     kind = 'on'; text = 'Conectada'; detail = pc.lan === true ? 'Ve el PC encendido en casa' : 'Lista para encender el PC'
   } else {
@@ -700,7 +700,7 @@ async function showWakeLink() {
     return toast('error', 'No disponible', err.message)
   }
   if (!info.enabled) {
-    return openSheet(`<h2>Encender desde K-Desktop</h2><p>Falta <code>WAKE_TOKEN</code> en el <code>.env</code> del VPS. «make init» lo genera; después, «make up».</p>
+    return openSheet(`<h2>Encender desde K-Desktop</h2><p>Falta <code>WAKE_TOKEN</code> en <code>/etc/projectai/projectai.conf</code>. <code>install.sh</code> lo genera si está vacío.</p>
       <div class="sheet-buttons"><button class="btn" type="button" onclick="this.closest('.sheet-back').click()">Cerrar</button></div>`)
   }
   const url = `${location.origin}${info.path}`

@@ -1,0 +1,19 @@
+# ProjectAI: ban who keeps failing on SSH. Alpine's sshd logs through syslog to /var/log/messages.
+[DEFAULT]
+banaction = iptables-multiport
+bantime = @F2B_BANTIME@
+findtime = @F2B_FINDTIME@
+maxretry = @F2B_MAXRETRY@
+# Each new ban of the same address lasts twice as long (up to a week).
+bantime.increment = true
+bantime.factor = 2
+bantime.maxtime = 1w
+ignoreip = 127.0.0.1/8 ::1 10.0.0.0/24
+
+[sshd]
+enabled = true
+port = ssh
+backend = auto
+# With keys only, attacks show up as «Connection closed … [preauth]»: aggressive also counts those.
+mode = aggressive
+logpath = /var/log/messages

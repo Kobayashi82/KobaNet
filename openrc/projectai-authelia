@@ -1,0 +1,28 @@
+#!/sbin/openrc-run
+# ProjectAI: Authelia (sign-in), only on 127.0.0.1:9091; Caddy asks it before letting anyone through.
+
+description="Authelia (ProjectAI)"
+supervisor=supervise-daemon
+command=/usr/local/bin/authelia
+command_args="--config /etc/projectai/authelia.yml"
+command_user="authelia:authelia"
+directory=/var/lib/authelia
+output_log=/var/log/projectai/authelia.log
+error_log=/var/log/projectai/authelia.log
+respawn_delay=5
+respawn_max=0
+
+[ -r /etc/projectai/projectai.conf ] && { set -a; . /etc/projectai/projectai.conf; set +a; }
+export X_AUTHELIA_CONFIG_FILTERS=template
+export AUTHELIA_SESSION_SECRET_FILE=/var/lib/authelia/secrets/session
+export AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE=/var/lib/authelia/secrets/storage
+export AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE=/var/lib/authelia/secrets/jwt
+
+depend() {
+	need net
+}
+
+start_pre() {
+	checkpath -d -m 0755 /var/log/projectai
+	checkpath -f -o authelia:authelia -m 0640 /var/log/projectai/authelia.log
+}

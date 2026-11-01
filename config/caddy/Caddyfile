@@ -1,9 +1,10 @@
 # Base Caddyfile. The hub fills in the two «# @hub:…» markers with the services added from the page and loads the
 # result through the admin API; Caddy runs with --resume, so the last loaded config survives a restart.
-# After editing this file: «Recargar Caddy» on the page (edit mode), or `make reload`.
+# Installed as /etc/projectai/Caddyfile. After editing it: «Recargar Caddy» on the page (edit mode), or
+# `doas rc-service projectai-hub restart` (the hub loads it again with the services).
 
 {
-	# Admin API only on loopback: the hub shares the network namespace, nobody else reaches it.
+	# Admin API only on loopback: the hub (on this same machine) loads the services through it.
 	admin 127.0.0.1:2019
 }
 
@@ -18,7 +19,7 @@
 }
 
 (authelia) {
-	forward_auth authelia:9091 {
+	forward_auth 127.0.0.1:9091 {
 		uri /api/authz/forward-auth
 		copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
 	}
@@ -26,7 +27,7 @@
 
 auth.{$DOMAIN} {
 	import security_headers
-	reverse_proxy authelia:9091
+	reverse_proxy 127.0.0.1:9091
 }
 
 www.{$DOMAIN} {

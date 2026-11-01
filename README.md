@@ -5,12 +5,13 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 
 ```
                  Internet
-                    │
-  VPS ──────────────┼──────────────────────────────────────────────
-   wireguard  (80, 443, 51820/udp, SSH y Sunshine → nat.sh)
-    ├─ caddy     ─ misma red que wireguard: llega a 10.0.0.x directo
-    ├─ hub       ─ la página de mydomain.net (127.0.0.1:4000)
-    └─ authelia  ─ inicio de sesión
+                    │  22 (SSH, solo tu llave) · 80/443 · 51820/udp · 2022/2023 y Sunshine → nat.sh
+  VPS (Alpine, sin Docker) ─────────────────────────────────────────
+   projectai-wg        wg0 10.0.0.1
+   projectai-caddy     HTTPS; llega a 10.0.0.x por wg0
+   projectai-hub       la página (127.0.0.1:4000)
+   projectai-authelia  inicio de sesión (127.0.0.1:9091)
+   sshd + fail2ban
                     │ túnel WireGuard
         ┌───────────┴────────────┐
    PC 10.0.0.2                RPi 10.0.0.3
@@ -23,44 +24,81 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 - **Servicios:** se añaden desde la página (nombre, dónde está, puerto, ruta o subdominio). El hub genera las rutas
   de Caddy y las carga al momento, sin reiniciar nada.
 
+> Esta es la rama **sin Docker**: todo instalado en Alpine como servicios de OpenRC con `install.sh`. La versión con
+> Docker Compose está en la rama `ccr-8518c057-ud42jt`.
+
 ## Qué hay en el repositorio
 
 | Carpeta | Qué es |
 |---|---|
+| `install.sh` | Instala, configura y arranca todo. Repetible: volver a ejecutarlo actualiza. |
+| `projectai.conf.example` | La configuración (dominio, tu usuario, IPs, tokens). Acaba en `/etc/projectai/projectai.conf`. |
 | `hub/` | La página y su API. Node sin dependencias (ejecuta el TypeScript tal cual). |
 | `config/caddy/Caddyfile` | Caddyfile base. El hub rellena las marcas `# @hub:paths` y `# @hub:sites`. |
-| `config/authelia/` | Configuración de Authelia (dominio desde `.env`, secretos en `data/`). |
-| `config/wireguard/` | Plantilla del servidor y `nat.sh`: los puertos que van directos a una máquina. |
+| `config/authelia/` | Configuración de Authelia (dominio desde `projectai.conf`, secretos en `/var/lib/authelia/secrets`). |
+| `config/wireguard/nat.sh` | Los puertos que van directos a una máquina (SSH al PC y a la RPi, Sunshine). |
+| `config/ssh/`, `config/fail2ban/` | SSH solo con llave y sin root; baneo de quien insiste. |
+| `openrc/` | Los cuatro servicios: `projectai-wg`, `-authelia`, `-caddy`, `-hub`. |
+| `scripts/` | `add-user.sh` (usuarios de Authelia) y `wg-peer.sh` (máquinas nuevas en el túnel). |
 | `rpi/` | `k-wake` para la Raspberry: Python sin dependencias + servicio de systemd. |
-| `scripts/` | `init.sh` (primera vez) y `add-user.sh` (usuarios de Authelia). |
-| `data/` | Lo que se crea al usar: certificados, usuarios, claves de WireGuard, `services.json`. No va a git. |
 
 ## Instalación en el VPS
 
+1. **Crea el VPS** con Alpine y tu llave SSH (en Clouding, «Seleccionar llave SSH»). Abre en su cortafuegos:
+   `22/tcp`, `80/tcp`, `443/tcp+udp`, `51820/udp`, `2022/tcp`, `2023/tcp` y los de Sunshine (tabla de abajo).
+2. **DNS:** `mydomain.net`, `auth.mydomain.net` y **`*.mydomain.net`** apuntando al VPS.
+3. **Entra y ejecuta el instalador:**
+
 ```bash
-make init        # crea .env: pon tu DOMAIN y vuelve a ejecutarlo
-make init        # secretos de Authelia, tokens, plantilla de WireGuard y tu usuario
-make up
+ssh root@mydomain.net                     # la primera vez, con la llave que pusiste al crearlo
+apk add git
+git clone -b sin-docker https://github.com/Kobayashi82/ProjectAI.git && cd ProjectAI
+./install.sh                              # crea /etc/projectai/projectai.conf y se para
+vi /etc/projectai/projectai.conf          # DOMAIN y ADMIN_USER como mínimo
+./install.sh                              # instala, configura y arranca todo
 ```
 
-En el DNS: `mydomain.net`, `auth.mydomain.net` y, para los servicios por subdominio, **`*.mydomain.net`**, todos
-apuntando al VPS. Caddy saca solo el certificado de cada subdominio nuevo la primera vez que se visita.
+Si ejecutas como root, `install.sh` crea tu usuario (`ADMIN_USER`), le copia la llave de root, le pide una
+contraseña (para `doas`) y lo mete en `wheel`. Si ya tienes tu usuario con su llave, ejecútalo con `doas ./install.sh`.
 
-### Viniendo de la versión anterior
+**Lo que hace, en orden:**
 
-- **WireGuard:** copia tu carpeta `wireguard/` a `data/wireguard/` (claves y peers se conservan). `make init` pone la
-  plantilla nueva en `data/wireguard/templates/server.conf` (la anterior queda como `.bak`). Si `wg0.conf` no se
-  regenera, bórralo (`data/wireguard/wg_confs/wg0.conf`) y reinicia: se crea otra vez con las mismas claves.
-  La línea enorme de `iptables` ya no hace falta: ahora son solo los puertos de `config/wireguard/nat.sh`.
-- **Authelia:** copia tu `users.yml` a `data/authelia/users.yml` (los grupos ya no importan). Si quieres
-  conservar la base de datos (`db.sqlite3`), pon la `encryption_key` antigua en `data/authelia/secrets/storage`.
-- **Caddy:** copia `caddy/data` a `data/caddy/data` para no pedir los certificados otra vez.
-- Ya no hacen falta: `api`, `front`, `filebrowser`, `navidrome`, `romm`, `mariadb`, la clave SSH privada del API
-  (`scripts/keys/privatekey`: el hub no entra por SSH a ninguna máquina) ni el agente de telemetría.
+1. Paquetes: `openssh`, `doas`, `fail2ban`, `iptables`, `wireguard-tools`, `caddy`, `nodejs`… y Authelia (binario
+   oficial de GitHub, serie 4.39, con su suma SHA-256 si la publica).
+2. **SSH:** solo `ADMIN_USER`, solo con llave, sin contraseñas y sin root. Antes de aplicarlo comprueba que tu usuario
+   tiene llave y contraseña; si no, se para y no toca nada. La sesión abierta no se corta, pero **comprueba en otra
+   ventana que entras** (`ssh tu_usuario@mydomain.net`) antes de cerrarla.
+3. **fail2ban:** 5 fallos de SSH en 10 minutos → 1 hora de baneo, el doble cada vez que repite (hasta una semana).
+   Ajustable en `projectai.conf`. Ver baneos: `doas fail2ban-client status sshd`.
+4. **WireGuard** (`wg0`, 10.0.0.1, MTU 1280) con `nat.sh` en `PostUp`/`PostDown`.
+5. **Authelia** solo en `127.0.0.1`, con sus secretos y tu usuario web (su contraseña es aparte de la del sistema).
+6. **Caddy** y el **hub**, y arranca los cuatro servicios para que se inicien solos al encender.
+
+Para actualizar: `git pull && doas ./install.sh`. No toca claves, usuarios, secretos, servicios ni certificados.
+
+### Viniendo de la versión con Docker
+
+Copia al VPS nuevo, antes del segundo `install.sh`:
+
+- **WireGuard:** tu `wireguard/wg_confs/wg0.conf` antiguo, y pon su ruta en `WG_IMPORT`. Se conservan la clave del
+  servidor y los peers (el PC y la Raspberry no cambian nada); se sustituyen sus `PostUp`/`PostDown`. Si los peers se
+  conectaban a una IP en vez de al dominio, cambia su `Endpoint`.
+- **Authelia:** tu `users.yml` a `/var/lib/authelia/users.yml`. Para conservar la base de datos (`db.sqlite3`), pon la
+  `encryption_key` antigua en `/var/lib/authelia/secrets/storage`.
+- **El hub:** `services.json` y `kdesktop.json` a `/var/lib/projectai/` (dueño `projectai`).
+- Caddy saca certificados nuevos solo.
+
+### Máquinas nuevas en el túnel
+
+```bash
+doas ./scripts/wg-peer.sh portatil 10.0.0.4
+```
+
+Crea sus claves, la añade a `wg0` (también en caliente) y te enseña su configuración, también como QR.
 
 ### Puertos directos (sin Caddy)
 
-En `config/wireguard/nat.sh`, y los mismos en `ports:` del servicio `wireguard`:
+En `config/wireguard/nat.sh`:
 
 | Puerto del VPS | Va a | Para |
 |---|---|---|
@@ -68,14 +106,23 @@ En `config/wireguard/nat.sh`, y los mismos en `ports:` del servicio `wireguard`:
 | `2023/tcp` | Raspberry `:22` | SSH a la Raspberry |
 | `47984, 47989, 48010/tcp` · `47998-48000, 48002, 48010/udp` | PC | Sunshine / Moonlight |
 
-El SSH del propio VPS sigue en el `22`, fuera de Docker.
+El SSH del propio VPS es el `22`.
+
+### Día a día
+
+```bash
+doas rc-service projectai-hub restart     # tras editar /etc/projectai/Caddyfile (o «Recargar Caddy» en la página)
+doas rc-status                            # cómo están los servicios
+tail -f /var/log/projectai/hub.log        # registros: hub.log, caddy.log, authelia.log
+doas ./scripts/add-user.sh otro           # otro usuario de Authelia
+```
 
 ## La Raspberry: k-wake
 
 ```bash
 # En la Raspberry, con la carpeta rpi/ copiada:
 sudo ./install.sh          # la primera vez crea /etc/k-wake.env y se para
-sudo nano /etc/k-wake.env  # PC_MAC, PC_LAN_IP, BROADCAST y KWAKE_TOKEN (el mismo que en el .env del VPS)
+sudo nano /etc/k-wake.env  # PC_MAC, PC_LAN_IP, BROADCAST y KWAKE_TOKEN (el de /etc/projectai/projectai.conf)
 sudo ./install.sh          # instala y arranca el servicio
 ```
 
@@ -129,7 +176,7 @@ desde la misma dirección deja de atenderla durante 10 minutos.
 ### Abrir y cerrar programas con K-Desktop
 
 El hub se empareja con K-Desktop como un dispositivo más (lápiz → **K-Desktop** → el código de *Ajustes → Web*) y
-guarda el token en `data/hub/kdesktop.json`. Desde ahí usa la misma API que la web y la app de K-Desktop, directa al
+guarda el token en `/var/lib/projectai/kdesktop.json`. Desde ahí usa la misma API que la web y la app de K-Desktop, directa al
 PC por el túnel (`KDESKTOP_URL`, `http://10.0.0.2:2502`): `api/catalog` para la lista de comandos y `api/run` para
 ejecutarlos. K-Desktop no cambia nada: los comandos de abrir y cerrar cada programa los creas tú en K-Desktop y en el
 editor del servicio eliges cuál es cuál.
@@ -142,9 +189,12 @@ editor del servicio eliges cuál es cuál.
 
 ## Seguridad
 
-- El hub y la API de administración de Caddy escuchan solo en `127.0.0.1` dentro de la red de WireGuard: nadie más
-  llega a ellos, ni desde Internet ni desde el túnel. Por eso las cabeceras `Remote-User`/`Remote-Groups` solo pueden
-  venir de Authelia.
+- SSH solo con la llave de tu usuario (ni contraseñas ni root) y fail2ban baneando a quien insiste.
+- El hub, Authelia y la API de administración de Caddy escuchan solo en `127.0.0.1`: nadie llega a ellos ni desde
+  Internet ni desde el túnel, y las cabeceras `Remote-User` del hub solo pueden venir de Authelia. Lo que sí podría
+  usarlos es otro programa del propio VPS: por eso en él solo vive esto.
+- Cada servicio corre con su propio usuario (`projectai`, `authelia`, `caddy`); los tokens y secretos son legibles
+  solo por root o por su servicio.
 - Lo que se escribe en el formulario solo llega a Caddy si pasa la validación: rutas y subdominios de `[a-z0-9-]`,
   puertos numéricos, nombres de host sin espacios ni llaves. El nombre visible nunca llega a Caddy.
 - Si Caddy rechaza la configuración nueva, conserva la que tenía y el servicio no se guarda.

@@ -1,0 +1,35 @@
+# ProjectAI on the VPS. install.sh copies this to projectai.conf the first time; fill it in and run it again.
+# It ends up in /etc/projectai/projectai.conf (600, root): the services read it from there.
+
+# Your domain (mydomain.net, auth.mydomain.net, *.mydomain.net → this VPS).
+DOMAIN=mydomain.net
+TZ=Europe/Madrid
+
+# Your user on the VPS: the only one that can log in by SSH (with its key; no passwords, no root).
+ADMIN_USER=
+
+# WireGuard: this VPS is 10.0.0.1. The PC and the Raspberry.
+PC_IP=10.0.0.2
+RPI_IP=10.0.0.3
+WG_PORT=51820
+# Existing wg0.conf to bring over (the one of the Docker setup: wireguard/wg_confs/wg0.conf). Its keys and peers are
+# kept; its PostUp/PostDown are replaced. Empty: new keys (or keep /etc/wireguard/wg0.conf if it already exists).
+WG_IMPORT=
+
+# The PC counts as on when one of these ports answers through the tunnel (K-Desktop 2502, SSH 22).
+PC_PORTS=2502,22
+
+# k-wake on the Raspberry, and the token both share (also in /etc/k-wake.env there). Empty: install.sh creates it.
+KWAKE_URL=http://10.0.0.3:9099
+KWAKE_TOKEN=
+
+# Token of mydomain.net/wake (header X-Wake-Token), for K-Desktop's «Encender mediante URL». Empty: install.sh creates it.
+WAKE_TOKEN=
+
+# K-Desktop's web server on the PC (to open and close programs with its commands).
+KDESKTOP_URL=http://10.0.0.2:2502
+
+# fail2ban: how many failed SSH attempts in how long, and for how long they're banned (doubles each time).
+F2B_MAXRETRY=5
+F2B_FINDTIME=10m
+F2B_BANTIME=1h

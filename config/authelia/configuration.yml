@@ -1,10 +1,11 @@
-# Authelia. {{ env "DOMAIN" }} comes from .env (X_AUTHELIA_CONFIG_FILTERS=template); the secrets are files in
-# data/authelia/secrets/ that `make init` creates (AUTHELIA_*_FILE in docker-compose.yml).
+# Authelia. Installed as /etc/projectai/authelia.yml. {{ env "DOMAIN" }} comes from /etc/projectai/projectai.conf
+# (X_AUTHELIA_CONFIG_FILTERS=template, set by its service); the secrets are files in /var/lib/authelia/secrets/
+# that install.sh creates (AUTHELIA_*_FILE in openrc/projectai-authelia). Only on loopback: Caddy is in front.
 
 theme: 'auto'
 
 server:
-  address: 'tcp://:9091'
+  address: 'tcp://127.0.0.1:9091'
   endpoints:
     authz:
       forward-auth:
@@ -15,7 +16,8 @@ log:
 
 authentication_backend:
   file:
-    path: '/config/users.yml'
+    path: '/var/lib/authelia/users.yml'
+    watch: true
 
 session:
   cookies:
@@ -47,8 +49,8 @@ access_control:
 
 storage:
   local:
-    path: '/config/db.sqlite3'
+    path: '/var/lib/authelia/db.sqlite3'
 
 notifier:
   filesystem:
-    filename: '/config/notifications.txt'
+    filename: '/var/lib/authelia/notifications.txt'

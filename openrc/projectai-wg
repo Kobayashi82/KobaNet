@@ -1,0 +1,22 @@
+#!/sbin/openrc-run
+# ProjectAI: the WireGuard tunnel (wg0, 10.0.0.1) to the PC and the Raspberry. Its PostUp/PostDown call
+# /usr/local/sbin/projectai-nat, which sends SSH and Sunshine straight to the machines.
+
+description="WireGuard wg0 (ProjectAI)"
+
+depend() {
+	need net
+	after firewall
+}
+
+start() {
+	ebegin "Levantando WireGuard wg0"
+	wg-quick up wg0
+	eend $?
+}
+
+stop() {
+	ebegin "Bajando WireGuard wg0"
+	wg-quick down wg0
+	eend $?
+}
