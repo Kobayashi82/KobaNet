@@ -130,8 +130,8 @@ doas ./scripts/wg-peer.sh padre 10.0.0.2
 doas ./scripts/wg-peer.sh raspberry 10.0.0.3
 ```
 
-**La Raspberry (k-wake):** sigue la sección «La Raspberry: k-wake» del `README.md`. El token que pide es
-`KWAKE_TOKEN`, que se ve con:
+**La Raspberry:** sigue [rpi/README.md](rpi/README.md). Es copiar la carpeta `rpi/`, ejecutar `sudo ./install.sh` y
+responder sus preguntas. El token que pide es `KWAKE_TOKEN`, que se ve en el VPS con:
 
 ```sh
 doas grep KWAKE_TOKEN /etc/projectai/projectai.conf

@@ -21,7 +21,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 def env(key, default=""):
-    return os.environ.get(key, default).strip()
+    # systemd removes the quotes of /etc/k-wake.env; by hand they may still be there.
+    return os.environ.get(key, default).strip().strip('"').strip()
 
 
 def parse_mac(text):
