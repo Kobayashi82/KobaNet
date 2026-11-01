@@ -38,35 +38,14 @@ Pasos en orden, desde crear el VPS hasta tenerlo todo funcionando. Se tarda unos
 ssh root@IP_DEL_VPS
 ```
 
-El repositorio es privado: el VPS necesita permiso para leerlo. Lo mejor es una **deploy key**, una llave SSH que solo
-puede leer este repositorio y que también sirve después para actualizar con `git pull`. Dentro del VPS:
+Dentro del VPS:
 
 ```sh
-apk add git openssh-client openssh-keygen
-ssh-keygen -t ed25519 -N '' -C vps-projectai -f /root/.ssh/github_projectai
-cat /root/.ssh/github_projectai.pub
-```
-
-En GitHub, en el repositorio: **Settings → Deploy keys → Add deploy key**. Título `VPS`, pega la línea del `cat` y deja
-**sin marcar** «Allow write access». Después, otra vez en el VPS:
-
-```sh
-cat >> /root/.ssh/config <<'EOF'
-Host github.com
-    IdentityFile /root/.ssh/github_projectai
-    IdentitiesOnly yes
-EOF
-chmod 600 /root/.ssh/config
-
-git clone git@github.com:Kobayashi82/ProjectAI.git
+apk add git
+git clone https://github.com/Kobayashi82/ProjectAI.git
 cd ProjectAI
 ./install.sh
 ```
-
-La primera vez pregunta si confías en `github.com`: responde `yes`.
-
-Otras formas: `git clone https://github.com/Kobayashi82/ProjectAI.git` con un *token* de GitHub (solo lectura) como
-contraseña (lo pedirá en cada `git pull`), o copiar la carpeta desde tu ordenador con `scp -r ProjectAI root@IP_DEL_VPS:`.
 
 ## 2. Responder las preguntas
 
@@ -155,6 +134,17 @@ responder sus preguntas. El token que pide es `KWAKE_TOKEN`, que se ve en el VPS
 doas grep KWAKE_TOKEN /etc/projectai/projectai.conf
 ```
 
+**Puertos directos a una máquina:** el SSH al PC (`2022`), a la Raspberry (`2023`) y Sunshine ya van solos. Si
+usabas otros (el `wg0.conf` antiguo mandaba al PC todo lo que no fuera del VPS: torrent, juegos…), añádelos en
+`FORWARDS_EXTRA` de `/etc/projectai/projectai.conf`, ábrelos en el cortafuegos de Clouding y reinicia el túnel:
+
+```sh
+doas vi /etc/projectai/projectai.conf    # FORWARDS_EXTRA="tcp 8899 10.0.0.3; udp 51413 10.0.0.2"
+doas rc-service projectai-wg restart
+```
+
+Las webs (como la del torrent de la Raspberry) mejor como servicio en la página: así van con HTTPS y Authelia.
+
 **En la página** (lápiz arriba a la derecha):
 
 1. **Añadir K-Desktop**, y en K-Desktop, *Ajustes → Web*: acceso desde Internet y dirección pública
@@ -175,7 +165,7 @@ doas ./scripts/wg-peer.sh portatil 10.0.0.4       # otra máquina en el túnel
 doas ./scripts/add-user.sh otro                   # otro usuario de la web
 ```
 
-El repositorio queda en `/root/ProjectAI` y la deploy key es de root: por eso se actualiza con `doas sh -c '…'`.
+El repositorio queda en `/root/ProjectAI`: por eso se actualiza con `doas sh -c '…'`.
 
 ## Si algo falla
 

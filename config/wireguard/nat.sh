@@ -25,6 +25,10 @@ udp         48002         $PC
 udp         48010         $PC
 "
 
+# -- Yours, from projectai.conf: FORWARDS_EXTRA="tcp 8899 10.0.0.3; udp 51413 10.0.0.2"
+FORWARDS="$FORWARDS
+$(echo "${FORWARDS_EXTRA:-}" | tr ';' '\n')"
+
 if [ "$ACTION" = down ]; then OP=-D; else OP=-A; fi
 # -- Going down, a rule that isn't there is not an error.
 ipt() { iptables "$@" || [ "$OP" = -D ]; }
@@ -34,6 +38,7 @@ ipt "$OP" FORWARD -o "$WG" -j ACCEPT
 
 echo "$FORWARDS" | while read -r proto port dest; do
     [ -n "$proto" ] || continue
+    case "$proto" in tcp | udp) ;; *) echo "projectai-nat: «$proto $port $dest» no vale (tcp|udp puerto destino)" >&2; continue ;; esac
     ipt -t nat "$OP" PREROUTING -i "$EXT" -p "$proto" --dport "$port" -j DNAT --to-destination "$dest"
 done
 

@@ -16,6 +16,12 @@ WG_PORT=51820
 # kept; its PostUp/PostDown are replaced. Empty: new keys (or keep /etc/wireguard/wg0.conf if it already exists).
 WG_IMPORT=
 
+# More ports of the VPS straight to a machine (besides SSH 2022/2023 and Sunshine, see config/wireguard/nat.sh),
+# separated by «;»: "protocol port destination". A port range is «47998:48000»; without a port in the destination it
+# keeps the same one. Open them in Clouding's firewall too. After changing it: doas rc-service projectai-wg restart
+#   FORWARDS_EXTRA="tcp 8899 10.0.0.3; tcp 8086 10.0.0.3; tcp 51413 10.0.0.2; udp 51413 10.0.0.2"
+FORWARDS_EXTRA=
+
 # The PC counts as on when one of these ports answers through the tunnel (K-Desktop 2502, SSH 22).
 PC_PORTS=2502,22
 

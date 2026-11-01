@@ -119,7 +119,9 @@ En `config/wireguard/nat.sh`:
 | `2023/tcp` | Raspberry `:22` | SSH a la Raspberry |
 | `47984, 47989, 48010/tcp` · `47998-48000, 48002, 48010/udp` | PC | Sunshine / Moonlight |
 
-El SSH del propio VPS es el `22`.
+El SSH del propio VPS es el `22`. Para añadir más (por ejemplo el puerto de entrada del torrent del PC), sin tocar
+`nat.sh`: `FORWARDS_EXTRA="tcp 51413 10.0.0.2; udp 51413 10.0.0.2"` en `/etc/projectai/projectai.conf` y
+`doas rc-service projectai-wg restart`.
 
 ### Día a día
 
