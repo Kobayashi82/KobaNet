@@ -113,6 +113,22 @@ directo a las páginas abiertas.
 Cada servicio puede pedir Authelia o no, con rutas sin Authelia (`/rest/*` para las apps de móvil de Navidrome), y
 puede ir a un servicio HTTPS con su propio certificado (Sunshine).
 
+### Servicios con necesidades especiales
+
+En **Opciones avanzadas** del editor:
+
+| Servicio | Qué necesita | Cómo se pone |
+|---|---|---|
+| ComfyUI | Progreso en directo y recursos sin la sesión | Rutas sin Authelia `/assets/*`, **WebSockets sin Authelia**, **Sin búfer** (y **Comprimir** si quieres) |
+| llama-swap, mcpo, kokoro | Empiezan en otra ruta | **Ruta de inicio** `/ui/`, `/docs/`, `/web/` |
+| Sunshine | HTTPS con su propio certificado | **El servicio usa HTTPS** |
+| Navidrome | Apps de móvil sin la sesión | Rutas sin Authelia `/rest/*` |
+| Open WebUI | Saber quién eres (Remote-User…) | Nada: con Authelia, Caddy ya le pasa esas cabeceras |
+
+Para cualquier otra cosa, **Caddy a mano**: el hub no genera la ruta de ese servicio. Escribes su bloque en
+`config/caddy/Caddyfile` (fuera de las marcas `# @hub:…`, que se sustituyen) y `make reload`. La baldosa, su estado y
+los comandos de K-Desktop siguen funcionando igual.
+
 ### K-Desktop
 
 «Añadir K-Desktop» lo deja en `mydomain.net/kdesktop/` (puerto 2502 del PC), **sin Authelia**: K-Desktop tiene su
