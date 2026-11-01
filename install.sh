@@ -34,7 +34,7 @@ USER_RE='^[a-z_][a-z0-9_-]{0,31}$'
 KEY_RE='^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/=]+( .*)?$'
 
 if [ ! -f "$CONF" ]; then
-    install -d -m 700 /etc/projectai
+    install -d -m 755 /etc/projectai
     install -m 600 projectai.conf.example "$CONF"
     set_conf DOMAIN ''
 fi
@@ -232,6 +232,9 @@ for key in KWAKE_TOKEN WAKE_TOKEN; do
         ok "Generado $key en $CONF"
     fi
 done
+# -- The folder can be entered by the services (Caddy and Authelia read their files in it as their own users);
+# -- projectai.conf, with the tokens, only by root (the services get it from their init scripts, which run as root).
+chmod 755 /etc/projectai
 chmod 600 "$CONF"
 # shellcheck disable=SC1090
 . "$CONF"
@@ -468,8 +471,19 @@ sleep 4
 for svc in projectai-wg projectai-authelia projectai-caddy projectai-hub sshd fail2ban; do
     if rc-service "$svc" status >/dev/null 2>&1; then ok "$svc en marcha"; else warn "$svc no está en marcha (rc-service $svc status)"; fi
 done
-curl -fsS http://127.0.0.1:4000/health >/dev/null 2>&1 && ok "El hub responde" || warn "El hub no responde (/var/log/projectai/hub.log)"
-netstat -tln 2>/dev/null | grep -q ':443 ' && ok "Caddy escucha en 443" || warn "Nada escucha en 443 (/var/log/projectai/caddy.log)"
+# -- «started» isn't enough (a service that fails keeps being restarted): each one has to be listening.
+listening() { netstat -tln 2>/dev/null | grep -Eq "[:.]$1 "; }
+check_port() {
+    if listening "$2"; then
+        ok "$1 escucha en el puerto $2"
+    else
+        warn "$1 no escucha en el puerto $2. Últimas líneas de /var/log/projectai/$3:"
+        tail -n 5 "/var/log/projectai/$3" 2>/dev/null | sed 's/^/      /'
+    fi
+}
+check_port Authelia 9091 authelia.log
+check_port Caddy 443 caddy.log
+check_port "El hub" 4000 hub.log
 wg show wg0 >/dev/null 2>&1 && ok "wg0 levantado: $(wg show wg0 peers | wc -l) peers" || warn "wg0 no está levantado"
 
 say "Listo"
