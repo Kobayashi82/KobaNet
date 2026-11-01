@@ -1,0 +1,107 @@
+# VPS: WireGuard, Caddy, Authelia and the hub. Caddy and the hub live in WireGuard's network namespace
+# (network_mode: service:wireguard): they reach 10.0.0.x directly and the hub's port and Caddy's admin API
+# stay on loopback. That's why 80/443 are published on the wireguard service.
+# If the wireguard container is recreated, restart caddy and hub too (`make restart`).
+
+services:
+
+  wireguard:
+    image: linuxserver/wireguard:1.0.20250521-r1-ls109
+    container_name: wireguard
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Madrid}
+      - SERVERURL=${DOMAIN}
+      - SERVERPORT=51820
+      - PEERS=${WG_PEERS:-padre,raspberry}
+      - PEERDNS=auto
+      - INTERNAL_SUBNET=10.0.0.0
+      - ALLOWEDIPS=10.0.0.0/24
+      - PC_IP=${PC_IP:-10.0.0.2}
+      - RPI_IP=${RPI_IP:-10.0.0.3}
+    volumes:
+      - ./data/wireguard:/config
+      - ./config/wireguard/nat.sh:/usr/local/bin/projectai-nat:ro
+      - /lib/modules:/lib/modules:ro
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+      - "51820:51820/udp"
+      # -- Straight to a machine (config/wireguard/nat.sh): SSH and Sunshine.
+      - "2022:2022"
+      - "2023:2023"
+      - "47984:47984"
+      - "47989:47989"
+      - "48010:48010"
+      - "47998-48000:47998-48000/udp"
+      - "48002:48002/udp"
+      - "48010:48010/udp"
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+      - net.ipv4.ip_forward=1
+    networks:
+      - internal
+
+  caddy:
+    image: caddy:2.11.2
+    container_name: caddy
+    restart: unless-stopped
+    network_mode: service:wireguard
+    depends_on:
+      - wireguard
+    command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile --resume
+    environment:
+      - DOMAIN=${DOMAIN}
+    volumes:
+      - ./config/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/caddy/data:/data
+      - ./data/caddy/config:/config
+
+  authelia:
+    image: authelia/authelia:4.39
+    container_name: authelia
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ:-Europe/Madrid}
+      - DOMAIN=${DOMAIN}
+      - X_AUTHELIA_CONFIG_FILTERS=template
+      - AUTHELIA_SESSION_SECRET_FILE=/config/secrets/session
+      - AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE=/config/secrets/storage
+      - AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE=/config/secrets/jwt
+    volumes:
+      - ./data/authelia:/config
+      - ./config/authelia/configuration.yml:/config/configuration.yml:ro
+    networks:
+      - internal
+
+  hub:
+    build: ./hub
+    container_name: hub
+    restart: unless-stopped
+    network_mode: service:wireguard
+    depends_on:
+      - wireguard
+      - caddy
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      - TZ=${TZ:-Europe/Madrid}
+      - PC_IP=${PC_IP:-10.0.0.2}
+      - RPI_IP=${RPI_IP:-10.0.0.3}
+      - PC_PORTS=${PC_PORTS:-2502,22}
+      - KWAKE_URL=${KWAKE_URL:-http://10.0.0.3:9099}
+      - KWAKE_TOKEN=${KWAKE_TOKEN}
+      - WAKE_TOKEN=${WAKE_TOKEN}
+      - ADMIN_GROUP=${ADMIN_GROUP:-admins}
+    volumes:
+      - ./data/hub:/data
+      - ./config/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+
+networks:
+  internal:
+    driver: bridge

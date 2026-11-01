@@ -1,0 +1,20 @@
+{
+	"name": "projectai-hub",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Página principal del VPS: estado de los equipos, encender el PC y los servicios que enruta Caddy",
+	"engines": {
+		"node": ">=22.18"
+	},
+	"scripts": {
+		"start": "node src/server.ts",
+		"dev": "HUB_DEV=1 HUB_DATA=./.dev CADDYFILE=../config/caddy/Caddyfile node --watch src/server.ts",
+		"check": "tsc",
+		"test": "node --test test/*.test.ts"
+	},
+	"devDependencies": {
+		"@types/node": "^24.0.0",
+		"typescript": "^5.9.0"
+	}
+}

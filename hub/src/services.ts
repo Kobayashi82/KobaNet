@@ -1,0 +1,145 @@
+// The services the page shows and Caddy routes: what they are, how they are checked, and where they are kept.
+//
+// Nothing a person types reaches Caddy as text except values that passed these checks: slugs of [a-z0-9-],
+// whole numbers, a host name of letters, digits, dots and dashes, and paths without spaces or braces.
+// The display name never reaches Caddy.
+
+import { randomBytes } from 'node:crypto'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { config } from './config.ts'
+
+export type Target = 'pc' | 'rpi' | 'host'
+export type Mode = 'path' | 'subdomain'
+export type Kind = 'web' | 'kdesktop'
+
+export interface Service {
+    id: string
+    name: string
+    kind: Kind
+    target: Target
+    /** Only with target «host»: a container of the VPS (its name) or any address the VPS reaches. */
+    host: string
+    port: number
+    /** The service itself speaks HTTPS (its own certificate, not checked). */
+    tls: boolean
+    mode: Mode
+    /** «navidrome» → mydomain.net/navidrome/ or navidrome.mydomain.net. */
+    slug: string
+    /** Path mode only: remove /slug before passing the request on (for apps without a base path setting). */
+    strip: boolean
+    /** Ask Authelia first. */
+    auth: boolean
+    /** With auth: paths of the service that skip Authelia («/rest/*» for Subsonic clients…). */
+    open: string[]
+}
+
+export class ValidationError extends Error {
+    field: string
+    constructor(field: string, message: string) {
+        super(message)
+        this.field = field
+    }
+}
+
+const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
+const HOST = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$/
+const OPEN_PATH = /^\/[A-Za-z0-9._~\-/]*\*?$/
+
+// -- Paths the hub itself uses, and subdomains that are already something else.
+const RESERVED_PATHS = new Set(['api', 'wake', 'icons', 'health'])
+const RESERVED_SUBDOMAINS = new Set(['www', 'auth'])
+
+export function hostOf(s: Service): string {
+    if (s.target === 'pc') return config.pcIp
+    if (s.target === 'rpi') return config.rpiIp
+    return s.host
+}
+
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback)
+
+/** Checks what came from the form and returns a clean service, or throws a ValidationError. */
+export function validate(input: unknown, others: Service[], id?: string): Service {
+    if (!input || typeof input !== 'object') throw new ValidationError('', 'Datos no válidos')
+    const raw = input as Record<string, unknown>
+
+    const name = text(raw.name).replace(/[\u0000-\u001f\u007f]/g, '')
+    if (!name) throw new ValidationError('name', 'Ponle un nombre')
+    if (name.length > 40) throw new ValidationError('name', 'Máximo 40 caracteres')
+
+    const kind: Kind = raw.kind === 'kdesktop' ? 'kdesktop' : 'web'
+
+    const target = raw.target
+    if (target !== 'pc' && target !== 'rpi' && target !== 'host') throw new ValidationError('target', 'Elige dónde está')
+    const host = target === 'host' ? text(raw.host) : ''
+    if (target === 'host' && !HOST.test(host)) throw new ValidationError('host', 'Nombre de contenedor o dirección no válidos')
+
+    const port = Number(raw.port)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new ValidationError('port', 'Puerto entre 1 y 65535')
+
+    const mode = raw.mode
+    if (mode !== 'path' && mode !== 'subdomain') throw new ValidationError('mode', 'Elige ruta o subdominio')
+
+    const slug = text(raw.slug).toLowerCase().replace(/^\/+|\/+$/g, '')
+    if (!SLUG.test(slug)) throw new ValidationError('slug', 'Solo minúsculas, números y guiones (máx. 40)')
+    if (mode === 'path' && RESERVED_PATHS.has(slug)) throw new ValidationError('slug', `/${slug} la usa el propio hub`)
+    if (mode === 'subdomain' && RESERVED_SUBDOMAINS.has(slug)) throw new ValidationError('slug', `${slug}. ya está en uso`)
+    const clash = others.find((o) => o.id !== id && o.mode === mode && o.slug === slug)
+    if (clash) throw new ValidationError('slug', `Ya lo usa «${clash.name}»`)
+
+    const auth = bool(raw.auth, true)
+    const openList = Array.isArray(raw.open) ? raw.open : text(raw.open).split(/[\s,]+/)
+    const open = auth ? [...new Set(openList.map(text).filter(Boolean))] : []
+    if (open.length > 10) throw new ValidationError('open', 'Máximo 10 rutas')
+    for (const p of open) {
+        if (!OPEN_PATH.test(p) || p.length > 100) throw new ValidationError('open', `«${p}» no es una ruta válida (ej. /rest/*)`)
+    }
+
+    return {
+        // -- The id goes into Caddy matcher names: only ever 8 hex digits.
+        id: id && /^[a-f0-9]{8}$/.test(id) ? id : randomBytes(4).toString('hex'),
+        name,
+        kind,
+        target,
+        host,
+        port,
+        tls: bool(raw.tls, false),
+        mode,
+        slug,
+        strip: mode === 'path' && bool(raw.strip, false),
+        auth,
+        open,
+    }
+}
+
+// ── store ────────────────────────────────────────────────────────────
+
+const file = () => join(config.dataDir, 'services.json')
+
+export async function loadServices(): Promise<Service[]> {
+    try {
+        const data = JSON.parse(await readFile(file(), 'utf8'))
+        const list: unknown[] = Array.isArray(data?.services) ? data.services : []
+        const services: Service[] = []
+        for (const item of list) {
+            try {
+                services.push(validate(item, services, (item as Service).id))
+            } catch (err) {
+                console.warn(`services.json: entry skipped (${(err as Error).message})`)
+            }
+        }
+        return services
+    } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return []
+        throw err
+    }
+}
+
+/** Writes to a temporary file first: a crash halfway never leaves a broken services.json. */
+export async function saveServices(services: Service[]): Promise<void> {
+    await mkdir(config.dataDir, { recursive: true })
+    const tmp = `${file()}.tmp`
+    await writeFile(tmp, JSON.stringify({ version: 1, services }, null, 2) + '\n')
+    await rename(tmp, file())
+}

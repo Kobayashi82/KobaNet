@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0d0d0f" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ProjectAI">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="kd.css">
+  <link rel="stylesheet" href="app.css">
+  <title>ProjectAI</title>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="top" id="top">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="">
+      <div>
+        <h1>ProjectAI</h1>
+        <span id="host"></span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="conn-dot" id="conn" title="Conectando…"></span>
+      <button class="icon-btn" id="editToggle" type="button" title="Editar servicios" aria-pressed="false" hidden></button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section>
+      <h2 class="section-title">Equipos</h2>
+      <div class="nodes">
+        <article class="card node" id="pcCard" aria-live="polite"></article>
+        <article class="card node" id="rpiCard" aria-live="polite"></article>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2 class="section-title">Servicios</h2>
+        <div class="edit-tools" id="editTools" hidden>
+          <button class="btn small" id="wakeLinkBtn" type="button"></button>
+          <button class="btn small" id="reloadBtn" type="button"></button>
+        </div>
+      </div>
+      <div class="grid services" id="services"></div>
+      <p class="empty muted" id="empty" hidden>Todavía no hay servicios.</p>
+    </section>
+  </main>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>

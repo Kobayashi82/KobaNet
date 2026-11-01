@@ -1,0 +1,18 @@
+[Unit]
+Description=k-wake: encender el PC desde el túnel WireGuard
+After=network-online.target wg-quick@wg0.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/k-wake.env
+ExecStart=/usr/bin/python3 /opt/k-wake/k-wake.py
+# Until WireGuard is up its address doesn't exist: it keeps trying.
+Restart=always
+RestartSec=5
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

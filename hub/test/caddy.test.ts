@@ -1,0 +1,85 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { render } from '../src/caddy.ts'
+import { validate, ValidationError, type Service } from '../src/services.ts'
+
+const base = readFileSync(new URL('../../config/caddy/Caddyfile', import.meta.url), 'utf8')
+
+const svc = (over: Record<string, unknown>, others: Service[] = []) =>
+    validate({ name: 'X', target: 'pc', port: 80, mode: 'subdomain', slug: 'x', ...over }, others)
+
+test('subdomain service with Authelia and an open path', () => {
+    const s = svc({ name: 'Navidrome', port: 4533, slug: 'navidrome', open: '/rest/*' })
+    const out = render(base, [s])
+    assert.match(out, /^navidrome\.\{\$DOMAIN\} \{$/m)
+    assert.match(out, new RegExp(`@hub_${s.id}_open path /rest/\\*`))
+    assert.match(out, /reverse_proxy 10\.0\.0\.2:4533/)
+    assert.ok(!out.includes('# @hub:sites\n'), 'marker replaced')
+})
+
+test('path service keeps the prefix and tells the app (X-Forwarded-Prefix)', () => {
+    const s = svc({ name: 'K-Desktop', kind: 'kdesktop', port: 2502, mode: 'path', slug: 'kdesktop', auth: false })
+    const out = render(base, [s])
+    assert.match(out, /\tredir \/kdesktop \/kdesktop\/ 308/)
+    assert.match(out, new RegExp(`\\t@hub_${s.id} path /kdesktop/\\*`))
+    assert.match(out, /header_up X-Forwarded-Prefix \/kdesktop/)
+    assert.ok(!/import authelia\n\t\treverse_proxy 10\.0\.0\.2:2502/.test(out), 'no Authelia')
+    // -- the paths go inside the main domain block, before the hub's catch-all
+    assert.ok(out.indexOf('/kdesktop/*') < out.indexOf("# The hub's page and API."))
+})
+
+test('path service with strip and HTTPS upstream', () => {
+    const s = svc({ name: 'Sunshine', port: 47990, mode: 'path', slug: 'sunshine', strip: true, tls: true, open: '/api/*' })
+    const out = render(base, [s])
+    assert.match(out, /uri strip_prefix \/sunshine/)
+    assert.match(out, /reverse_proxy https:\/\/10\.0\.0\.2:47990 \{/)
+    assert.match(out, /tls_insecure_skip_verify/)
+    assert.match(out, new RegExp(`@hub_${s.id}_open path /api/\\*`), 'open paths relative after strip')
+})
+
+test('open paths under the prefix without strip', () => {
+    const s = svc({ mode: 'path', slug: 'music', open: ['/rest/*'] })
+    assert.match(render(base, [s]), new RegExp(`@hub_${s.id}_open path /music/rest/\\*`))
+})
+
+test('braces, spaces and newlines never get through', () => {
+    const bad: [Record<string, unknown>, string][] = [
+        [{ slug: 'a}b' }, 'slug'],
+        [{ slug: 'a b' }, 'slug'],
+        [{ target: 'host', host: 'x {\n}' }, 'host'],
+        [{ open: '/a {' }, 'open'],
+        [{ open: '/a\nimport x' }, 'open'],
+        [{ port: '80; x' }, 'port'],
+        [{ port: 70000 }, 'port'],
+        [{ mode: 'path', slug: 'api' }, 'slug'],
+        [{ slug: 'auth' }, 'slug'],
+        [{ name: '' }, 'name'],
+    ]
+    for (const [over, field] of bad) {
+        assert.throws(() => svc(over), (e: unknown) => e instanceof ValidationError && e.field === field, JSON.stringify(over))
+    }
+})
+
+test('the name never reaches Caddy', () => {
+    const s = svc({ name: 'Evil }\nimport x {', slug: 'evil' })
+    const out = render(base, [s])
+    assert.ok(!out.includes('Evil'))
+})
+
+test('ids from a tampered services.json are replaced', () => {
+    const s = validate({ name: 'X', target: 'pc', port: 80, mode: 'subdomain', slug: 'x' }, [], 'x {')
+    assert.match(s.id, /^[a-f0-9]{8}$/)
+})
+
+test('two services cannot share a route', () => {
+    const a = svc({ slug: 'same' })
+    assert.throws(() => svc({ slug: 'same' }, [a]), /Ya lo usa/)
+    assert.doesNotThrow(() => svc({ slug: 'same', mode: 'path' }, [a]))
+})
+
+test('without services the markers stay as comments', () => {
+    const out = render(base, [])
+    assert.match(out, /# @hub:paths \(sin servicios\)/)
+    assert.match(out, /# @hub:sites \(sin servicios\)/)
+})

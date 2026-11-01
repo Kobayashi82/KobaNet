@@ -1,0 +1,57 @@
+# Base Caddyfile. The hub fills in the two «# @hub:…» markers with the services added from the page and loads the
+# result through the admin API; Caddy runs with --resume, so the last loaded config survives a restart.
+# After editing this file: «Recargar Caddy» on the page (edit mode), or `make reload`.
+
+{
+	# Admin API only on loopback: the hub shares the network namespace, nobody else reaches it.
+	admin 127.0.0.1:2019
+}
+
+(security_headers) {
+	header {
+		defer
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+(authelia) {
+	forward_auth authelia:9091 {
+		uri /api/authz/forward-auth
+		copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
+	}
+}
+
+auth.{$DOMAIN} {
+	import security_headers
+	reverse_proxy authelia:9091
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+{$DOMAIN} {
+	import security_headers
+
+	# Waking the PC without Authelia (K-Desktop's «Encender mediante URL»): the hub checks the token.
+	handle /wake {
+		request_header -Remote-User
+		request_header -Remote-Groups
+		reverse_proxy 127.0.0.1:4000
+	}
+
+	# Services under mydomain.net/<ruta>/ (added from the page):
+	# @hub:paths
+
+	# The hub's page and API.
+	handle {
+		import authelia
+		reverse_proxy 127.0.0.1:4000
+	}
+}
+
+# Services at <subdominio>.mydomain.net (added from the page):
+# @hub:sites

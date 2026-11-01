@@ -1,0 +1,133 @@
+# ProjectAI
+
+Puerta de entrada del VPS: **encender el PC desde cualquier sitio** y **entrar a los servicios** que Caddy reenvía
+por WireGuard. Con el aspecto de K-Desktop.
+
+```
+                 Internet
+                    │
+  VPS ──────────────┼──────────────────────────────────────────────
+   wireguard  (80, 443, 51820/udp, SSH y Sunshine → nat.sh)
+    ├─ caddy     ─ misma red que wireguard: llega a 10.0.0.x directo
+    ├─ hub       ─ la página de mydomain.net (127.0.0.1:4000)
+    └─ authelia  ─ inicio de sesión
+                    │ túnel WireGuard
+        ┌───────────┴────────────┐
+   PC 10.0.0.2                RPi 10.0.0.3
+   K-Desktop + servicios      k-wake ── paquete mágico ──► PC (red de casa)
+```
+
+- **Encender:** el hub le pide a `k-wake` (en la Raspberry, por el túnel) que mande el paquete mágico en la red de
+  casa. El CG-NAT no importa: el túnel lo abre la Raspberry hacia el VPS.
+- **Apagar, reiniciar, suspender:** desde K-Desktop (su web o su app).
+- **Servicios:** se añaden desde la página (nombre, dónde está, puerto, ruta o subdominio). El hub genera las rutas
+  de Caddy y las carga al momento, sin reiniciar nada.
+
+## Qué hay en el repositorio
+
+| Carpeta | Qué es |
+|---|---|
+| `hub/` | La página y su API. Node sin dependencias (ejecuta el TypeScript tal cual). |
+| `config/caddy/Caddyfile` | Caddyfile base. El hub rellena las marcas `# @hub:paths` y `# @hub:sites`. |
+| `config/authelia/` | Configuración de Authelia (dominio desde `.env`, secretos en `data/`). |
+| `config/wireguard/` | Plantilla del servidor y `nat.sh`: los puertos que van directos a una máquina. |
+| `rpi/` | `k-wake` para la Raspberry: Python sin dependencias + servicio de systemd. |
+| `scripts/` | `init.sh` (primera vez) y `add-user.sh` (usuarios de Authelia). |
+| `data/` | Lo que se crea al usar: certificados, usuarios, claves de WireGuard, `services.json`. No va a git. |
+
+## Instalación en el VPS
+
+```bash
+make init        # crea .env: pon tu DOMAIN y vuelve a ejecutarlo
+make init        # secretos de Authelia, tokens, plantilla de WireGuard y tu usuario (grupo admins)
+make up
+```
+
+En el DNS: `mydomain.net`, `auth.mydomain.net` y, para los servicios por subdominio, **`*.mydomain.net`**, todos
+apuntando al VPS. Caddy saca solo el certificado de cada subdominio nuevo la primera vez que se visita.
+
+### Viniendo de la versión anterior
+
+- **WireGuard:** copia tu carpeta `wireguard/` a `data/wireguard/` (claves y peers se conservan). `make init` pone la
+  plantilla nueva en `data/wireguard/templates/server.conf` (la anterior queda como `.bak`). Si `wg0.conf` no se
+  regenera, bórralo (`data/wireguard/wg_confs/wg0.conf`) y reinicia: se crea otra vez con las mismas claves.
+  La línea enorme de `iptables` ya no hace falta: ahora son solo los puertos de `config/wireguard/nat.sh`.
+- **Authelia:** copia tu `users.yml` a `data/authelia/users.yml` y añade tu usuario al grupo `admins`. Si quieres
+  conservar la base de datos (`db.sqlite3`), pon la `encryption_key` antigua en `data/authelia/secrets/storage`.
+- **Caddy:** copia `caddy/data` a `data/caddy/data` para no pedir los certificados otra vez.
+- Ya no hacen falta: `api`, `front`, `filebrowser`, `navidrome`, `romm`, `mariadb`, la clave SSH del API ni el agente
+  de telemetría.
+
+## La Raspberry: k-wake
+
+```bash
+# En la Raspberry, con la carpeta rpi/ copiada:
+sudo ./install.sh          # la primera vez crea /etc/k-wake.env y se para
+sudo nano /etc/k-wake.env  # PC_MAC, PC_LAN_IP, BROADCAST y KWAKE_TOKEN (el mismo que en el .env del VPS)
+sudo ./install.sh          # instala y arranca el servicio
+```
+
+Escucha solo en su dirección de WireGuard (`10.0.0.3:9099`):
+
+- `POST /wake`: manda el paquete mágico a la red de casa (al broadcast que pongas y a `255.255.255.255`, puertos 9 y 7).
+- `GET /status`: si el PC responde en la red de casa. Así la página distingue «apagado» de «encendido pero sin túnel».
+
+Las dos piden la cabecera `X-KWake-Token` si `KWAKE_TOKEN` tiene valor.
+
+## La página
+
+- **Equipos:** el PC (encendido, apagado, encendiéndose o sin túnel) con el botón de encender o el de abrir K-Desktop,
+  y la Raspberry (si está conectada, se puede encender el PC desde fuera).
+- **Servicios:** una baldosa por servicio, en verde cuando responde. Si el servicio está en el PC y el PC está apagado,
+  al pulsarla ofrece encenderlo.
+- **Lápiz** (solo el grupo `admins` de Authelia): añadir, cambiar, ordenar y quitar servicios; «Añadir K-Desktop»;
+  «Encender desde K-Desktop» (los datos para su opción «Encender mediante URL») y «Recargar Caddy».
+
+El estado lo comprueba el hub una vez para todos (cada 5 s con la página abierta, cada 30 s sin ella) y lo manda en
+directo a las páginas abiertas.
+
+### Ruta o subdominio
+
+- **Subdominio** (`navidrome.mydomain.net`): funciona con cualquier app.
+- **Ruta** (`mydomain.net/navidrome/`): solo con apps que tienen opción de ruta base, porque si no sus enlaces
+  (`/assets/…`) caen fuera de la ruta. Navidrome (`ND_BASEURL=/navidrome`), Jellyfin, qBittorrent y K-Desktop la
+  tienen; ComfyUI, Open WebUI o la web de Sunshine, no. El hub pasa `X-Forwarded-Prefix` con la ruta. Para apps sin
+  ruta base existe «Quitar la ruta al pasarla a la app», pero solo funciona si la app usa enlaces relativos.
+
+Cada servicio puede pedir Authelia o no, con rutas sin Authelia (`/rest/*` para las apps de móvil de Navidrome), y
+puede ir a un servicio HTTPS con su propio certificado (Sunshine).
+
+### K-Desktop
+
+«Añadir K-Desktop» lo deja en `mydomain.net/kdesktop/` (puerto 2502 del PC), **sin Authelia**: K-Desktop tiene su
+propio emparejamiento, y con Authelia delante su app de Android no podría entrar. En K-Desktop, **Ajustes → Web**:
+
+1. Acceso desde Internet activado y dirección pública `https://mydomain.net/kdesktop/`.
+2. **Encender mediante URL:** `https://mydomain.net/wake`, método `POST`, cabecera `X-Wake-Token` con el valor de
+   `WAKE_TOKEN`. Los datos exactos, con botón de copiar, están en la página (lápiz → «Encender desde K-Desktop»).
+
+Con eso, la app de Android de K-Desktop enciende el PC desde fuera de casa: llama a `/wake`, el hub se lo pide a la
+Raspberry y la Raspberry manda el paquete. `/wake` no pasa por Authelia, solo comprueba el token. Tras 5 tokens malos
+desde la misma dirección deja de atenderla durante 10 minutos.
+
+## Seguridad
+
+- El hub y la API de administración de Caddy escuchan solo en `127.0.0.1` dentro de la red de WireGuard: nadie más
+  llega a ellos, ni desde Internet ni desde el túnel. Por eso las cabeceras `Remote-User`/`Remote-Groups` solo pueden
+  venir de Authelia.
+- Lo que se escribe en el formulario solo llega a Caddy si pasa la validación: rutas y subdominios de `[a-z0-9-]`,
+  puertos numéricos, nombres de host sin espacios ni llaves. El nombre visible nunca llega a Caddy.
+- Si Caddy rechaza la configuración nueva, conserva la que tenía y el servicio no se guarda.
+- Los cambios desde la página exigen JSON y el mismo origen: otra web no puede hacerlos con tu sesión.
+
+## Desarrollo
+
+```bash
+cd hub
+npm install            # solo TypeScript y los tipos, para comprobar
+npm run check          # tsc
+npm test               # validación y Caddyfile generado
+npm run dev            # sin Authelia, todo el mundo es admin; necesita algo en 127.0.0.1:2019 para /load
+```
+
+`hub/public/kd.css` es el de K-Desktop (`src/KDesktop.Core/Web/kd.css`): si cambia allí, se copia aquí.
