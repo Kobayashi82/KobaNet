@@ -130,15 +130,27 @@ section { margin-top: 22px; }
 .tile.add .tile-icon { color: var(--accent-text); }
 .tile.add .tile-icon svg { width: 30px; height: 30px; }
 
-/* -- The «…» of a tile with a program: open / close it. */
-.tile-wrap { position: relative; display: grid; }
-.tile-more {
-  position: absolute; top: 5px; left: 5px; width: 26px; height: 26px; border-radius: 9px;
-  display: grid; place-items: center; color: var(--text-2); background: var(--tile); border: 1px solid var(--line);
-  transition: background .2s, transform .2s var(--spring);
+/* -- A tile's menu with a mouse (right click): small, next to the pointer. On a phone it's a sheet. */
+.ctx {
+  position: fixed; z-index: 30; min-width: 220px; max-width: 280px; padding: 6px; border-radius: 16px;
+  background: var(--glass-strong); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lift);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
+  animation: ctx-in .16s var(--ease);
 }
-.tile-more svg { width: 14px; height: 14px; stroke-width: 2.8; }
-.tile-more:active { background: var(--line); transform: scale(.9); }
+@keyframes ctx-in { from { opacity: 0; transform: scale(.96); } }
+.ctx-head { padding: 6px 10px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.ctx-head b { display: block; font-size: 14px; }
+.ctx-head span { font-size: 12px; color: var(--text-3); font-weight: 550; }
+.ctx-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 10px;
+  font-size: 14px; font-weight: 550; text-align: left; transition: background .15s;
+}
+.ctx-item svg { width: 17px; height: 17px; flex: none; color: var(--text-2); }
+.ctx-item:hover:not(:disabled), .ctx-item:focus-visible { background: var(--line); outline: none; }
+.ctx-item.accent svg { color: var(--accent-text); }
+.ctx-item.danger { color: var(--danger); }
+.ctx-item.danger svg { color: var(--danger); }
+.ctx-item:disabled { opacity: .45; cursor: default; }
 .tile.waking .tile-where { color: var(--accent-text); }
 
 /* ── editor ────────────────────────────────────────────────── */
@@ -193,3 +205,6 @@ section { margin-top: 22px; }
   .services { grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .field-row > .field.port { flex-basis: 96px; }
 }
+
+/* -- Holding a tile opens its menu: not the phone's own link menu or a text selection. */
+.services a.tile { -webkit-touch-callout: none; -webkit-user-drag: none; touch-action: manipulation; }

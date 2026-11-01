@@ -13,7 +13,6 @@ const ICONS = {
   alert: '<path d="M12 8v5M12 16.5v.5"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
-  dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   play: '<path d="M7 5l12 7-12 7z"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
   open: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
@@ -213,19 +212,15 @@ function renderServices() {
     const art = s.kind === 'kdesktop'
       ? '<img class="app" src="icons/kdesktop.png" alt="">'
       : `<span class="mono" style="--tint:${tint(s.name)}">${esc(monogram(s.name))}</span>`
-    const more = !editing && hasProgram(s)
-      ? `<button class="tile-more" type="button" data-more="${s.id}" title="Programa" aria-label="Opciones de ${esc(s.name)}">${icon('dots')}</button>`
-      : ''
     return `
       <div class="tile-wrap" style="--n:${n}">
-        <a class="${tileClass(s)}" style="--n:${n};--tint:${tileTint(s)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}">
+        <a class="${tileClass(s)}" style="--n:${n};--tint:${tileTint(s)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}" title="${esc(s.name)} · clic derecho: más opciones">
           ${editing ? `<span class="tile-badge">${icon('edit')}</span>` : ''}
           <span class="tile-dot"></span>
           <span class="tile-icon">${art}</span>
           <span class="tile-label">${esc(s.name)}</span>
           <span class="tile-where">${esc(tileWhere(s))}</span>
         </a>
-        ${more}
       </div>`
   })
   if (editing) {
@@ -301,19 +296,6 @@ async function wake() {
   }
 }
 
-async function offerWake(s) {
-  if (!state.rpi.online) {
-    toast('warning', `${s.name} está en el PC, que está apagado`, 'Y la Raspberry no está conectada para encenderlo')
-    return
-  }
-  const yes = await confirmSheet({
-    title: 'El PC está apagado',
-    text: `${s.name} está en el PC. ¿Lo enciendo? Tarda un poco; el servicio se pondrá en verde cuando responda.`,
-    ok: 'Encender',
-  })
-  if (yes) wake()
-}
-
 // ── a service's program (K-Desktop commands) ────────────────────────
 
 async function program(s, what) {
@@ -327,50 +309,153 @@ async function program(s, what) {
   }
 }
 
-function row(attr, iconName, label, sub, cls = '') {
-  return `<button class="row row-button ${cls}" type="button" ${attr}><span class="row-icon">${icon(iconName)}</span>
-    <span class="row-label">${esc(label)}${sub ? `<span class="row-sub">${esc(sub)}</span>` : ''}</span></button>`
-}
+// ── the menu of a tile: right click on a computer, long press on a phone ──
 
-function programSheet(s) {
-  const paired = !!state.kdesktop?.paired
+/** What can be done with a service right now. */
+function menuItems(s) {
   const pcOff = s.target === 'pc' && !state.pc.online
   const canWake = state.rpi.online
-  const rows = []
-  if (s.up || !pcOff) rows.push(row('data-go="web"', 'open', 'Abrir la web', serviceWhere(s)))
+  const paired = !!state.kdesktop?.paired
+  const items = []
+  if (s.up || !pcOff) items.push({ go: 'web', icon: 'open', label: 'Abrir la web', sub: serviceWhere(s) })
   if (s.openCmd && !s.up) {
-    if (pcOff) rows.push(row(`data-go="open" ${canWake ? '' : 'disabled'}`, 'power', 'Encender y abrir', canWake ? 'Enciende el PC y abre el programa con K-Desktop' : 'La Raspberry no está conectada', 'accent'))
-    else rows.push(row('data-go="open"', 'play', 'Abrir programa', 'Con su comando de K-Desktop', 'accent'))
+    if (!paired) items.push({ go: 'open', icon: 'play', label: 'Abrir programa', sub: 'Falta emparejar el hub con K-Desktop', disabled: true })
+    else if (pcOff) items.push({ go: 'open', icon: 'power', label: 'Encender y abrir', sub: canWake ? 'Enciende el PC y abre el programa' : 'La Raspberry no está conectada', cls: 'accent', disabled: !canWake })
+    else items.push({ go: 'open', icon: 'play', label: 'Abrir programa', sub: 'Con su comando de K-Desktop', cls: 'accent' })
   }
-  if (s.closeCmd && s.up) rows.push(row('data-go="close"', 'stop', 'Cerrar programa', 'Con su comando de K-Desktop', 'danger'))
-  if (pcOff && !s.openCmd) rows.push(row(`data-go="wake" ${canWake ? '' : 'disabled'}`, 'power', 'Encender el PC', canWake ? '' : 'La Raspberry no está conectada', 'accent'))
+  if (s.closeCmd && s.up) {
+    items.push({ go: 'close', icon: 'stop', label: 'Cerrar programa', sub: paired ? 'Con su comando de K-Desktop' : 'Falta emparejar el hub con K-Desktop', cls: 'danger', disabled: !paired })
+  }
+  if (pcOff && !s.openCmd) items.push({ go: 'wake', icon: 'power', label: 'Encender el PC', sub: canWake ? '' : 'La Raspberry no está conectada', cls: 'accent', disabled: !canWake })
+  if (me.admin) items.push({ go: 'edit', icon: 'edit', label: 'Editar', sub: '' })
+  return items
+}
 
-  const state_ = s.up ? 'En marcha' : pcOff ? 'El PC está apagado' : 'Cerrado'
+function doMenu(s, go) {
+  if (go === 'web') window.open(serviceUrl(s), '_blank', 'noopener')
+  else if (go === 'wake') wake()
+  else if (go === 'edit') editService(s)
+  else program(s, go)
+}
+
+const stateText = (s) => (busyOf(s) ? tileWhere(s) : s.up ? 'En marcha' : s.target === 'pc' && !state.pc.online ? 'El PC está apagado' : 'Cerrado')
+
+/** Phone: the menu comes up from the bottom. */
+function menuSheet(s) {
+  const rows = menuItems(s).map((i) => `<button class="row row-button ${i.cls ?? ''}" type="button" data-go="${i.go}" ${i.disabled ? 'disabled' : ''}>
+      <span class="row-icon">${icon(i.icon)}</span>
+      <span class="row-label">${esc(i.label)}${i.sub ? `<span class="row-sub">${esc(i.sub)}</span>` : ''}</span></button>`)
   const { el, close } = openSheet(`
     <h2>${esc(s.name)}</h2>
-    <p>${state_}</p>
-    ${paired || !hasProgram(s) ? '' : '<div class="note">Para abrir y cerrar el programa, empareja el hub con K-Desktop: lápiz → <b>K-Desktop</b>.</div>'}
+    <p>${esc(stateText(s))}</p>
     <div class="group">${rows.join('')}</div>
     <div class="sheet-buttons"><button class="btn" type="button" data-cancel>Cerrar</button></div>`)
   $('[data-cancel]', el).onclick = close
   el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
     close()
-    const go = b.dataset.go
-    if (go === 'web') window.open(serviceUrl(s), '_blank', 'noopener')
-    else if (go === 'wake') wake()
-    else program(s, go)
+    doMenu(s, b.dataset.go)
   }))
 }
 
+/** Computer: a small menu where the pointer is. */
+let closeCtx = null
+
+function menuAt(s, x, y) {
+  closeCtx?.()
+  const menu = document.createElement('div')
+  menu.className = 'ctx'
+  menu.setAttribute('role', 'menu')
+  menu.innerHTML = `<div class="ctx-head"><b>${esc(s.name)}</b><span>${esc(stateText(s))}</span></div>` +
+    menuItems(s).map((i) => `<button class="ctx-item ${i.cls ?? ''}" type="button" role="menuitem" data-go="${i.go}" ${i.disabled ? 'disabled' : ''} title="${esc(i.sub ?? '')}">
+      ${icon(i.icon)}<span>${esc(i.label)}</span></button>`).join('')
+  document.body.append(menu)
+  // -- Next to the pointer, but always inside the window.
+  const { width, height } = menu.getBoundingClientRect()
+  menu.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`
+  menu.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`
+
+  const close = () => {
+    menu.remove()
+    document.removeEventListener('pointerdown', outside, true)
+    document.removeEventListener('keydown', key)
+    removeEventListener('scroll', close, true)
+    removeEventListener('resize', close)
+    removeEventListener('blur', close)
+    closeCtx = null
+  }
+  const outside = (e) => !menu.contains(e.target) && close()
+  const key = (e) => e.key === 'Escape' && close()
+  document.addEventListener('pointerdown', outside, true)
+  document.addEventListener('keydown', key)
+  addEventListener('scroll', close, true)
+  addEventListener('resize', close)
+  addEventListener('blur', close)
+  closeCtx = close
+  menu.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+    close()
+    doMenu(s, b.dataset.go)
+  }))
+  menu.querySelector('.ctx-item:not([disabled])')?.focus()
+}
+
+// -- Long press on a phone (iOS doesn't send «contextmenu» for it): 500 ms without moving.
+let press = null
+// -- When a long press opened the menu: the «contextmenu» and the click that come right after are ignored.
+let pressOpened = 0
+const justPressed = () => Date.now() - pressOpened < 900
+
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' || editing) return
+  const tile = e.target.closest('.services a.tile[data-id]')
+  if (!tile) return
+  press = {
+    x: e.clientX, y: e.clientY,
+    timer: setTimeout(() => {
+      const s = state.services.find((x) => x.id === tile.dataset.id)
+      if (!s) return
+      pressOpened = Date.now()
+      press = null
+      navigator.vibrate?.(12)
+      menuSheet(s)
+    }, 500),
+  }
+})
+const cancelPress = () => {
+  if (press) clearTimeout(press.timer)
+  press = null
+}
+document.addEventListener('pointerup', cancelPress)
+document.addEventListener('pointercancel', cancelPress)
+document.addEventListener('pointermove', (e) => {
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress()
+})
+
+document.addEventListener('contextmenu', (e) => {
+  const tile = e.target.closest('.services a.tile[data-id]')
+  if (!tile || editing) return
+  e.preventDefault()
+  const s = state.services.find((x) => x.id === tile.dataset.id)
+  if (!s || justPressed()) return // -- the long press already opened it
+  // -- Android sends «contextmenu» on a long press too: a sheet there (once), the small menu with a mouse.
+  if (e.pointerType === 'touch' || e.pointerType === 'pen' || e.sourceCapabilities?.firesTouchEvents) {
+    cancelPress()
+    pressOpened = Date.now()
+    menuSheet(s)
+  } else {
+    menuAt(s, e.clientX, e.clientY)
+  }
+})
+
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-wake], [data-add], [data-add-kd], [data-more], .services a.tile')
+  // -- The click that ends a long press doesn't open the link.
+  if (justPressed() && e.target.closest('.services a.tile')) return void e.preventDefault()
+  const t = e.target.closest('[data-wake], [data-add], [data-add-kd], .services a.tile')
   if (!t) return
   if (t.matches('[data-wake]')) return void wake()
   if (t.matches('[data-add]')) return void editService(null)
   if (t.matches('[data-add-kd]')) return void editService(null, KDESKTOP_DEFAULTS)
-  const s = state.services.find((x) => x.id === (t.dataset.more ?? t.dataset.id))
+  const s = state.services.find((x) => x.id === t.dataset.id)
   if (!s) return
-  if (t.matches('[data-more]')) return void programSheet(s)
   if (editing) {
     e.preventDefault()
     return void editService(s)
@@ -381,13 +466,12 @@ document.addEventListener('click', (e) => {
     return void toast('info', s.name, tileWhere(s))
   }
   if (s.up) return // -- the link opens the web
-  const pcOff = s.target === 'pc' && !state.pc.online
-  if (s.openCmd && state.kdesktop?.paired) {
+  // -- Closed or on a PC that is off: the menu, with what can be done.
+  if (s.openCmd || (s.target === 'pc' && !state.pc.online)) {
     e.preventDefault()
-    programSheet(s)
-  } else if (pcOff) {
-    e.preventDefault()
-    offerWake(s)
+    const mouse = e.pointerType ? e.pointerType === 'mouse' : matchMedia('(hover: hover)').matches
+    if (mouse) menuAt(s, e.clientX, e.clientY)
+    else menuSheet(s)
   }
 })
 

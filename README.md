@@ -92,8 +92,10 @@ Las dos piden la cabecera `X-KWake-Token` si `KWAKE_TOKEN` tiene valor.
   y la Raspberry (si está conectada, se puede encender el PC desde fuera). Pasando el ratón se ve el detalle.
 - **Servicios:** una baldosa por servicio, en verde cuando responde. Si el servicio está en el PC y el PC está apagado,
   al pulsarla ofrece encenderlo.
-- **Programas:** si el servicio tiene comandos de K-Desktop para abrir y cerrar, su baldosa lleva un «⋯» con
-  *Abrir programa*, *Cerrar programa* o, con el PC apagado, *Encender y abrir* (ver más abajo).
+- **Menú de cada baldosa:** clic derecho en el ordenador (un menú junto al ratón) o dejar pulsado en el móvil (sube
+  desde abajo). Tiene *Abrir la web*, *Abrir programa* / *Cerrar programa* si el servicio tiene comandos de K-Desktop,
+  *Encender y abrir* con el PC apagado (ver más abajo) y, para `admins`, *Editar*. Pulsar un servicio cerrado también
+  lo abre.
 - **Lápiz** (solo el grupo `admins` de Authelia): añadir, cambiar, ordenar y quitar servicios; «Añadir K-Desktop»;
   «Encender desde K-Desktop» (los datos para su opción «Encender mediante URL») y «Recargar Caddy».
 
