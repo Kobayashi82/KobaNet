@@ -327,14 +327,12 @@ function menuItems(s) {
     items.push({ go: 'close', icon: 'stop', label: 'Cerrar programa', sub: paired ? 'Con su comando de K-Desktop' : 'Falta emparejar el hub con K-Desktop', cls: 'danger', disabled: !paired })
   }
   if (pcOff && !s.openCmd) items.push({ go: 'wake', icon: 'power', label: 'Encender el PC', sub: canWake ? '' : 'La Raspberry no está conectada', cls: 'accent', disabled: !canWake })
-  items.push({ go: 'edit', icon: 'edit', label: 'Editar', sub: '' })
   return items
 }
 
 function doMenu(s, go) {
   if (go === 'web') window.open(serviceUrl(s), '_blank', 'noopener')
   else if (go === 'wake') wake()
-  else if (go === 'edit') editService(s)
   else program(s, go)
 }
 

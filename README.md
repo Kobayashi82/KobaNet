@@ -94,7 +94,7 @@ Las dos piden la cabecera `X-KWake-Token` si `KWAKE_TOKEN` tiene valor.
   al pulsarla ofrece encenderlo.
 - **Menú de cada baldosa:** clic derecho en el ordenador (un menú junto al ratón) o dejar pulsado en el móvil (sube
   desde abajo). Tiene *Abrir la web*, *Abrir programa* / *Cerrar programa* si el servicio tiene comandos de K-Desktop,
-  *Encender y abrir* con el PC apagado (ver más abajo) y *Editar*. Pulsar un servicio cerrado también
+  *Encender y abrir* con el PC apagado (ver más abajo). Editar, solo desde el lápiz de arriba a la derecha. Pulsar un servicio cerrado también
   lo abre.
 - **Lápiz:** añadir, cambiar, ordenar y quitar servicios; «Añadir K-Desktop»;
   «Encender desde K-Desktop» (los datos para su opción «Encender mediante URL») y «Recargar Caddy».
