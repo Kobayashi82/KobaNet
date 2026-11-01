@@ -1,7 +1,7 @@
 # ProjectAI
 
 Puerta de entrada del VPS: **encender el PC desde cualquier sitio** y **entrar a los servicios** que Caddy reenvía
-por WireGuard. Con el aspecto de K-Desktop.
+por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 
 ```
                  Internet
