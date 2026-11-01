@@ -56,16 +56,20 @@ git clone -b sin-docker https://github.com/Kobayashi82/ProjectAI.git && cd Proje
 ./install.sh                              # pregunta lo que falta, instala, configura y arranca todo
 ```
 
-La primera vez pregunta, en este orden:
+La primera vez lo pregunta todo al principio y después instala sin preguntar nada más:
 
-1. **Tu dominio** y **tu usuario** del VPS (el único que entrará por SSH).
-2. **La contraseña de ese usuario**, si no tiene: solo para `doas`; por SSH se entra con la llave.
-3. **La ruta de tu `wg0.conf` antiguo,** para conservar claves y peers (vacío = claves nuevas).
-4. **La contraseña web de Authelia** (el usuario es el mismo nombre).
+1. **Tu usuario** (nombre y contraseña). La contraseña es para `doas`; por SSH se entra solo con la llave.
+2. **Tu llave SSH:** pegar una llave pública (el contenido del `.pub` de tu ordenador), usar la de root (la que pusiste
+   al crear el VPS) o generar una nueva. Si la genera, al final te dice dónde está la privada
+   (`/root/<usuario>_ed25519`), te la muestra para copiarla y te recuerda borrarla del VPS cuando ya entres con ella.
+3. **Tu dominio.**
+4. **WireGuard:** pegar el contenido de tu `wg0.conf` antiguo (y Ctrl-D), dar la ruta de un fichero del VPS, o empezar
+   con claves nuevas. Con el antiguo se conservan claves y peers: el PC y la Raspberry no cambian nada.
+5. **La contraseña de la web** (Authelia, mismo usuario): la misma que la del paso 1 u otra.
 
 Lo guarda en `/etc/projectai/projectai.conf` (el resto de ajustes ya traen valores y se pueden cambiar ahí) y no lo
-vuelve a preguntar. Si ejecutas como root, crea tu usuario, le copia la llave de root y lo mete en `wheel`. Si ya
-tienes tu usuario con su llave, ejecútalo con `doas ./install.sh`.
+vuelve a preguntar: al ejecutarlo otra vez solo pregunta lo que falte. Si ya tienes tu usuario con su llave, ejecútalo
+con `doas ./install.sh` y se salta esos pasos.
 
 **Lo que hace, en orden:**
 
@@ -86,7 +90,7 @@ Para actualizar: `git pull && doas ./install.sh`. No toca claves, usuarios, secr
 
 Copia al VPS nuevo antes de ejecutar `install.sh`:
 
-- **WireGuard:** tu `wireguard/wg_confs/wg0.conf` antiguo; `install.sh` pregunta su ruta. Se conservan la clave del
+- **WireGuard:** tu `wireguard/wg_confs/wg0.conf` antiguo: lo pegas cuando `install.sh` lo pide (o das su ruta). Se conservan la clave del
   servidor y los peers (el PC y la Raspberry no cambian nada); se sustituyen sus `PostUp`/`PostDown`. Si los peers se
   conectaban a una IP en vez de al dominio, cambia su `Endpoint`.
 - **Authelia:** tu `users.yml` a `/var/lib/authelia/users.yml` (así no pregunta usuario web). Para conservar la base de datos (`db.sqlite3`), pon la

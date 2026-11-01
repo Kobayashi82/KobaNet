@@ -4,8 +4,9 @@
 #
 #   doas ./install.sh        (or as root)
 #
-# The first time it creates /etc/projectai/projectai.conf and stops: fill it in and run it again. Running it again
-# later updates everything and keeps what is already set up (keys, users, secrets, services, certificates).
+# The first time it asks everything at the start (your user and password, your SSH key, the domain, WireGuard and the
+# web password) and then installs without asking anything else. Running it again later updates everything and keeps
+# what is already set up (keys, users, secrets, services, certificates); it only asks for what is missing.
 set -eu
 cd "$(dirname "$0")"
 REPO=$(pwd)
@@ -26,51 +27,180 @@ set_conf() {
 [ "$(id -u)" = 0 ] || die "Ejecútalo como root: doas ./install.sh"
 [ -f /etc/alpine-release ] || die "Este script es para Alpine Linux"
 
-# ── configuration ────────────────────────────────────────────────────
+# ── questions: all at the start, only what is missing ───────────────
+
+DOMAIN_RE='^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$'
+USER_RE='^[a-z_][a-z0-9_-]{0,31}$'
+KEY_RE='^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/=]+( .*)?$'
 
 if [ ! -f "$CONF" ]; then
     install -d -m 700 /etc/projectai
     install -m 600 projectai.conf.example "$CONF"
     set_conf DOMAIN ''
-    say "Creado $CONF (lo demás de ese fichero ya tiene valores; se puede cambiar luego)"
 fi
+# shellcheck disable=SC1090
+. "$CONF"
 
-# -- Asks for a value until it's valid: ask KEY "question" default regex "what's wrong"
+interactive() { [ -t 0 ] || die "$1 (ejecútalo en una terminal para que lo pregunte)"; }
+
+# -- ask "question" default regex "what's wrong" → $answer (lowercase)
 ask() {
     while :; do
-        if [ -n "$3" ]; then printf '  %s [%s]: ' "$2" "$3"; else printf '  %s: ' "$2"; fi
+        if [ -n "$2" ]; then printf '  %s [%s]: ' "$1" "$2"; else printf '  %s: ' "$1"; fi
         read -r answer
-        answer=$(echo "${answer:-$3}" | tr 'A-Z' 'a-z')
-        if echo "$answer" | grep -Eq "$4" && [ "$answer" != root ]; then
-            set_conf "$1" "$answer"
-            return
-        fi
-        echo "  $5"
+        answer=$(echo "${answer:-$2}" | tr 'A-Z' 'a-z')
+        echo "$answer" | grep -Eq "$3" && [ "$answer" != root ] && return
+        echo "  $4"
     done
 }
 
-# shellcheck disable=SC1090
-. "$CONF"
-DOMAIN_RE='^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$'
-USER_RE='^[a-z_][a-z0-9_-]{0,31}$'
-need_domain=; need_user=
-echo "${DOMAIN:-}" | grep -Eq "$DOMAIN_RE" && [ "$DOMAIN" != mydomain.net ] || need_domain=1
-echo "${ADMIN_USER:-}" | grep -Eq "$USER_RE" && [ "$ADMIN_USER" != root ] || need_user=1
-if [ -n "$need_domain$need_user" ]; then
-    [ -t 0 ] || die "Faltan DOMAIN o ADMIN_USER en $CONF (o ejecútalo en una terminal para que los pregunte)"
-    say "Configuración"
-    if [ -n "$need_domain" ]; then ask DOMAIN "Tu dominio (sin www ni https)" "" "$DOMAIN_RE" "No parece un dominio (ej. kobayashi82.net)"; fi
-    if [ -n "$need_user" ]; then
-        # -- Whoever ran doas/sudo is most likely the one.
-        caller=${DOAS_USER:-${SUDO_USER:-}}
-        [ "$caller" = root ] && caller=
-        ask ADMIN_USER "Tu usuario en el VPS (el único que entrará por SSH, con su llave)" "$caller" "$USER_RE" \
-            "Solo minúsculas, números, - y _ (y no root: root no podrá entrar por SSH)"
-    fi
-    # shellcheck disable=SC1090
-    . "$CONF"
-    ok "Guardado en $CONF"
+# -- ask_secret "question" → $answer (typed twice, hidden, not empty)
+ask_secret() {
+    while :; do
+        stty -echo
+        printf '  %s: ' "$1"; read -r first_try
+        printf '\n  Repítela: '; read -r second_try
+        stty echo
+        echo
+        if [ -n "$first_try" ] && [ "$first_try" = "$second_try" ]; then answer=$first_try; return; fi
+        echo "  No coinciden, o está vacía. Otra vez."
+    done
+}
+
+# -- choose "question" "option" … → $choice (1, 2…)
+choose() {
+    question=$1; shift
+    while :; do
+        echo "  $question"
+        n=0
+        for option; do n=$((n + 1)); echo "    $n) $option"; done
+        printf '  Elige [1]: '; read -r choice
+        choice=${choice:-1}
+        case $choice in '' | *[!0-9]*) ;; *) [ "$choice" -ge 1 ] && [ "$choice" -le "$n" ] && return ;; esac
+        echo "  Escribe uno de los números"
+    done
+}
+
+user_pass=
+key_mode=
+key_text=
+wg_src=
+wg_tmp=
+web_pass=
+asked=
+# -- A pasted wg0.conf has the server's private key: never left behind in /tmp, even if something fails.
+trap '[ -z "$wg_tmp" ] || rm -f "$wg_tmp"' EXIT
+
+# -- 1. Your user and its password (the password is for doas: SSH won't take it).
+if ! echo "${ADMIN_USER:-}" | grep -Eq "$USER_RE" || [ "$ADMIN_USER" = root ]; then
+    interactive "Falta ADMIN_USER en $CONF"
+    say "1/5 · Tu usuario en el VPS"
+    caller=${DOAS_USER:-${SUDO_USER:-}}
+    [ "$caller" != root ] || caller=
+    ask "Nombre (el único que podrá entrar por SSH)" "$caller" "$USER_RE" "Solo minúsculas, números, - y _ (y no root)"
+    ADMIN_USER=$answer
+    set_conf ADMIN_USER "$ADMIN_USER"
+    asked=1
 fi
+user_pw=$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $2 }' /etc/shadow)
+case "$user_pw" in
+    '' | '!'* | '*'*)
+        interactive "$ADMIN_USER no tiene contraseña"
+        [ -n "$asked" ] || say "1/5 · Tu usuario en el VPS"
+        echo "  La contraseña de $ADMIN_USER sirve para doas (por SSH se entra solo con la llave)."
+        ask_secret "Contraseña de $ADMIN_USER"
+        user_pass=$answer
+        asked=1
+        ;;
+esac
+
+# -- 2. Your SSH key: pasted, root's, or a new one made here.
+home=$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $6 }' /etc/passwd)
+home=${home:-/home/$ADMIN_USER}
+keys="$home/.ssh/authorized_keys"
+if [ ! -s "$keys" ]; then
+    interactive "$ADMIN_USER no tiene llave SSH"
+    say "2/5 · Tu llave SSH (solo se podrá entrar con ella)"
+    if [ -s /root/.ssh/authorized_keys ]; then
+        choose "¿Qué llave usará $ADMIN_USER?" "Pegar una llave pública (la .pub de tu ordenador)" \
+            "La de root (la que pusiste al crear el VPS)" "Generar una nueva aquí (te digo dónde queda la privada)"
+        case $choice in 1) key_mode=paste ;; 2) key_mode=root ;; 3) key_mode=generate ;; esac
+    else
+        choose "¿Qué llave usará $ADMIN_USER?" "Pegar una llave pública (la .pub de tu ordenador)" \
+            "Generar una nueva aquí (te digo dónde queda la privada)"
+        case $choice in 1) key_mode=paste ;; 2) key_mode=generate ;; esac
+    fi
+    if [ "$key_mode" = paste ]; then
+        while :; do
+            printf '  Pega la llave pública (una línea, «ssh-ed25519 AAAA… comentario»): '
+            read -r key_text
+            echo "$key_text" | grep -Eq "$KEY_RE" && break
+            echo "  Eso no parece una llave pública (es el contenido del .pub, no la privada)"
+        done
+    fi
+    asked=1
+fi
+
+# -- 3. The domain.
+if ! echo "${DOMAIN:-}" | grep -Eq "$DOMAIN_RE" || [ "$DOMAIN" = mydomain.net ]; then
+    interactive "Falta DOMAIN en $CONF"
+    say "3/5 · Tu dominio"
+    ask "Dominio (sin www ni https)" "" "$DOMAIN_RE" "No parece un dominio (ej. kobayashi82.net)"
+    DOMAIN=$answer
+    set_conf DOMAIN "$DOMAIN"
+    asked=1
+fi
+
+# -- 4. WireGuard: the old wg0.conf (pasted or a file) keeps keys and peers; the PC and the RPi change nothing.
+if [ ! -f /etc/wireguard/wg0.conf ]; then
+    if [ -n "${WG_IMPORT:-}" ]; then
+        [ -f "$WG_IMPORT" ] || die "WG_IMPORT: no existe $WG_IMPORT"
+        wg_src=$WG_IMPORT
+    else
+        interactive "Falta la configuración de WireGuard"
+        say "4/5 · WireGuard"
+        choose "¿Traes el wg0.conf de antes? (conserva claves y peers: el PC y la Raspberry no cambian nada)" \
+            "Pegar su contenido" "Está en un fichero de este VPS" "No: claves nuevas (los peers se añaden luego con wg-peer.sh)"
+        case $choice in
+            1)
+                wg_tmp=$(mktemp)
+                chmod 600 "$wg_tmp"
+                while :; do
+                    echo "  Pega el contenido de wg0.conf y pulsa Ctrl-D en una línea vacía:"
+                    cat > "$wg_tmp"
+                    grep -q '^\[Interface\]' "$wg_tmp" && grep -q '^PrivateKey' "$wg_tmp" && break
+                    echo "  No tiene [Interface] y PrivateKey: ¿es el wg0.conf del servidor? Otra vez."
+                done
+                wg_src=$wg_tmp
+                ok "Recibido ($(grep -c '^\[Peer\]' "$wg_tmp" || true) peers)"
+                ;;
+            2)
+                while :; do
+                    printf '  Ruta del fichero: '; read -r wg_src
+                    [ -f "$wg_src" ] && grep -q '^PrivateKey' "$wg_src" && break
+                    echo "  No existe, o no es un wg0.conf de servidor"
+                done
+                set_conf WG_IMPORT "$wg_src"
+                ;;
+        esac
+    fi
+    asked=1
+fi
+
+# -- 5. The web password (Authelia; the user name is the same).
+if [ ! -s /var/lib/authelia/users.yml ]; then
+    interactive "Falta el usuario de Authelia"
+    say "5/5 · Contraseña de la web (Authelia, usuario $ADMIN_USER)"
+    if [ -n "$user_pass" ]; then
+        choose "¿Qué contraseña para entrar en https://$DOMAIN?" "La misma que la de $ADMIN_USER" "Otra"
+    else
+        choice=2
+    fi
+    if [ "$choice" = 1 ]; then web_pass=$user_pass; else ask_secret "Contraseña web"; web_pass=$answer; fi
+    asked=1
+fi
+
+[ -z "$asked" ] || say "Ya está todo: instalo sin preguntar nada más"
 
 # ── packages ─────────────────────────────────────────────────────────
 
@@ -111,25 +241,39 @@ if ! id "$ADMIN_USER" >/dev/null 2>&1; then
     ok "Creado el usuario $ADMIN_USER"
 fi
 addgroup "$ADMIN_USER" wheel 2>/dev/null || true
+if [ -n "$user_pass" ]; then
+    printf '%s:%s\n' "$ADMIN_USER" "$user_pass" | chpasswd -c sha512 2>/dev/null ||
+        printf '%s:%s\n' "$ADMIN_USER" "$user_pass" | chpasswd -c SHA512
+    ok "Contraseña de $ADMIN_USER puesta"
+fi
 home=$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $6 }' /etc/passwd)
 keys="$home/.ssh/authorized_keys"
-if [ ! -s "$keys" ] && [ -s /root/.ssh/authorized_keys ]; then
-    install -d -m 700 -o "$ADMIN_USER" -g "$ADMIN_USER" "$home/.ssh"
-    install -m 600 -o "$ADMIN_USER" -g "$ADMIN_USER" /root/.ssh/authorized_keys "$keys"
-    ok "Copiadas a $ADMIN_USER las llaves SSH de root"
-fi
-# -- Before closing passwords and root: your key has to be there, or you'd be locked out.
-[ -s "$keys" ] || die "$ADMIN_USER no tiene llave SSH ($keys). Añádela y vuelve a ejecutar: no cierro el acceso sin ella"
-grep -Eq '^(ssh-|ecdsa-|sk-)' "$keys" || die "$keys no parece tener ninguna llave pública"
-
-# -- A password for doas (SSH won't ask for it). A locked account (no password) can't even log in with a key.
-pw=$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $2 }' /etc/shadow)
-case "$pw" in
-    '' | '!'* | '*'*)
-        [ -t 0 ] || die "$ADMIN_USER no tiene contraseña: ponle una (passwd $ADMIN_USER) y vuelve a ejecutar"
-        echo "  $ADMIN_USER necesita una contraseña para doas (SSH entrará solo con la llave):"
-        until passwd "$ADMIN_USER"; do :; done
+install -d -m 700 -o "$ADMIN_USER" -g "$ADMIN_USER" "$home/.ssh"
+keyfile=
+case $key_mode in
+    paste)
+        printf '%s\n' "$key_text" >> "$keys"
+        ok "Añadida la llave pública que has pegado"
         ;;
+    root)
+        cat /root/.ssh/authorized_keys >> "$keys"
+        ok "Copiada la llave de root"
+        ;;
+    generate)
+        keyfile=/root/${ADMIN_USER}_ed25519
+        rm -f "$keyfile" "$keyfile.pub"
+        ssh-keygen -q -t ed25519 -N '' -C "$ADMIN_USER@$DOMAIN" -f "$keyfile"
+        cat "$keyfile.pub" >> "$keys"
+        ok "Generada una llave nueva (la privada te la enseño al final)"
+        ;;
+esac
+[ -f "$keys" ] && chown "$ADMIN_USER:$ADMIN_USER" "$keys" && chmod 600 "$keys"
+# -- Before closing passwords and root: your key has to be there, or you'd be locked out.
+[ -s "$keys" ] || die "$ADMIN_USER no tiene llave SSH ($keys): no cierro el acceso sin ella"
+ssh-keygen -l -f "$keys" >/dev/null 2>&1 || die "$keys no tiene ninguna llave pública válida"
+# -- And a password: doas needs it, and a locked account (no password) can't even log in with a key.
+case "$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $2 }' /etc/shadow)" in
+    '' | '!'* | '*'*) die "$ADMIN_USER no tiene contraseña: no sigo" ;;
 esac
 install -d -m 755 /etc/doas.d
 echo 'permit persist :wheel' > /etc/doas.d/projectai.conf
@@ -186,20 +330,10 @@ rc-update add sysctl boot >/dev/null 2>&1 || true
 install -m 755 config/wireguard/nat.sh /usr/local/sbin/projectai-nat
 install -d -m 700 /etc/wireguard /etc/wireguard/peers
 wgconf=/etc/wireguard/wg0.conf
-# -- First time, in a terminal: bring the old wg0.conf over? (keys and peers kept: the PC and the RPi change nothing)
-if [ ! -f "$wgconf" ] && [ -z "${WG_IMPORT:-}" ] && [ -t 0 ]; then
-    while :; do
-        printf '  ¿Ruta de tu wg0.conf antiguo para conservar claves y peers? (vacío = claves nuevas): '
-        read -r WG_IMPORT
-        [ -z "$WG_IMPORT" ] || [ -f "$WG_IMPORT" ] && break
-        echo "  No existe $WG_IMPORT"
-    done
-    if [ -n "$WG_IMPORT" ]; then set_conf WG_IMPORT "$WG_IMPORT"; fi
-fi
-if [ -n "${WG_IMPORT:-}" ] && [ ! -f "$wgconf" ]; then
-    [ -f "$WG_IMPORT" ] || die "WG_IMPORT: no existe $WG_IMPORT"
-    install -m 600 "$WG_IMPORT" "$wgconf"
-    ok "Traído $WG_IMPORT (claves y peers)"
+if [ ! -f "$wgconf" ] && [ -n "$wg_src" ]; then
+    install -m 600 "$wg_src" "$wgconf"
+    [ -z "$wg_tmp" ] || rm -f "$wg_tmp"
+    ok "Traído tu wg0.conf (claves y peers)"
 elif [ ! -f "$wgconf" ]; then
     umask 077
     printf '[Interface]\nPrivateKey = %s\n' "$(wg genkey)" > "$wgconf"
@@ -274,8 +408,8 @@ chown authelia:authelia /var/lib/authelia/secrets/*
 chmod 600 /var/lib/authelia/secrets/*
 install -m 640 -o root -g authelia config/authelia/configuration.yml /etc/projectai/authelia.yml
 if [ ! -s /var/lib/authelia/users.yml ]; then
-    echo "  Tu usuario de Authelia (el de la web; su contraseña es aparte de la del sistema):"
-    "$REPO/scripts/add-user.sh" "$ADMIN_USER"
+    PA_PASSWORD=$web_pass "$REPO/scripts/add-user.sh" "$ADMIN_USER" >/dev/null
+    ok "Usuario web $ADMIN_USER creado"
 fi
 env DOMAIN="$DOMAIN" X_AUTHELIA_CONFIG_FILTERS=template \
     AUTHELIA_SESSION_SECRET_FILE=/var/lib/authelia/secrets/session \
@@ -344,3 +478,19 @@ cat <<EOF
 
   Antes de cerrar esta sesión, comprueba en otra ventana que entras: ssh $ADMIN_USER@$DOMAIN
 EOF
+
+if [ -n "$keyfile" ]; then
+    say "Tu llave privada nueva"
+    cat <<EOF
+  Está en $keyfile (solo root puede leerla). Cópiala a tu ordenador ANTES de cerrar esta sesión:
+  guárdala como ~/.ssh/${ADMIN_USER}_vps (en Windows: C:\Users\<tú>\.ssh\\${ADMIN_USER}_vps) y entra con
+      ssh -i ~/.ssh/${ADMIN_USER}_vps $ADMIN_USER@$DOMAIN
+  En Linux o macOS, antes: chmod 600 ~/.ssh/${ADMIN_USER}_vps. Si quieres ponerle frase: ssh-keygen -p -f ~/.ssh/${ADMIN_USER}_vps
+  Cuando ya entres con ella, bórrala del VPS: doas rm $keyfile $keyfile.pub
+EOF
+    if [ -t 0 ]; then
+        printf '  ¿La muestro ahora para copiarla? [S/n]: '
+        read -r show
+        case $show in n | N) ;; *) echo; cat "$keyfile"; echo ;; esac
+    fi
+fi

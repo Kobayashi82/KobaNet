@@ -20,7 +20,9 @@ if [ -f "$file" ] && grep -q "^  $user:" "$file"; then
     exit 1
 fi
 
-while :; do
+# -- install.sh passes the password it already asked for; otherwise it's asked here.
+pass=${PA_PASSWORD:-}
+while [ -z "$pass" ]; do
     stty -echo 2>/dev/null || true
     printf 'Contraseña web de %s: ' "$user"
     read -r pass
@@ -29,6 +31,7 @@ while :; do
     stty echo 2>/dev/null || true
     echo
     [ -n "$pass" ] && [ "$pass" = "$again" ] && break
+    pass=
     echo "No coinciden (o está vacía). Otra vez."
 done
 
