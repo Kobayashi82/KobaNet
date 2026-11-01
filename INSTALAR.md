@@ -38,17 +38,35 @@ Pasos en orden, desde crear el VPS hasta tenerlo todo funcionando. Se tarda unos
 ssh root@IP_DEL_VPS
 ```
 
-Dentro del VPS:
+El repositorio es privado: el VPS necesita permiso para leerlo. Lo mejor es una **deploy key**, una llave SSH que solo
+puede leer este repositorio y que también sirve después para actualizar con `git pull`. Dentro del VPS:
 
 ```sh
-apk add git
-git clone https://github.com/Kobayashi82/ProjectAI.git
+apk add git openssh-client openssh-keygen
+ssh-keygen -t ed25519 -N '' -C vps-projectai -f /root/.ssh/github_projectai
+cat /root/.ssh/github_projectai.pub
+```
+
+En GitHub, en el repositorio: **Settings → Deploy keys → Add deploy key**. Título `VPS`, pega la línea del `cat` y deja
+**sin marcar** «Allow write access». Después, otra vez en el VPS:
+
+```sh
+cat >> /root/.ssh/config <<'EOF'
+Host github.com
+    IdentityFile /root/.ssh/github_projectai
+    IdentitiesOnly yes
+EOF
+chmod 600 /root/.ssh/config
+
+git clone git@github.com:Kobayashi82/ProjectAI.git
 cd ProjectAI
 ./install.sh
 ```
 
-Si el repositorio es privado, `git clone` te pedirá tu usuario de GitHub y un *token* como contraseña. También puedes
-copiar la carpeta desde tu ordenador con `scp -r ProjectAI root@IP_DEL_VPS:`.
+La primera vez pregunta si confías en `github.com`: responde `yes`.
+
+Otras formas: `git clone https://github.com/Kobayashi82/ProjectAI.git` con un *token* de GitHub (solo lectura) como
+contraseña (lo pedirá en cada `git pull`), o copiar la carpeta desde tu ordenador con `scp -r ProjectAI root@IP_DEL_VPS:`.
 
 ## 2. Responder las preguntas
 
@@ -148,7 +166,7 @@ doas grep KWAKE_TOKEN /etc/projectai/projectai.conf
 ## Día a día
 
 ```sh
-cd ~/ProjectAI && git pull && doas ./install.sh   # actualizar (no pregunta nada: ya está todo)
+doas sh -c 'cd /root/ProjectAI && git pull && ./install.sh'   # actualizar (no pregunta nada)
 doas rc-status                                    # cómo están los servicios
 tail -f /var/log/projectai/hub.log                # registros: hub.log, caddy.log, authelia.log
 doas fail2ban-client status sshd                  # quién está baneado
@@ -157,8 +175,7 @@ doas ./scripts/wg-peer.sh portatil 10.0.0.4       # otra máquina en el túnel
 doas ./scripts/add-user.sh otro                   # otro usuario de la web
 ```
 
-Si clonaste el repositorio como root, para actualizar desde tu usuario clónalo otra vez en tu carpeta, o usa
-`doas sh -c 'cd /root/ProjectAI && git pull && ./install.sh'`.
+El repositorio queda en `/root/ProjectAI` y la deploy key es de root: por eso se actualiza con `doas sh -c '…'`.
 
 ## Si algo falla
 
