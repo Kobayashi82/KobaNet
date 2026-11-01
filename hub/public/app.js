@@ -478,10 +478,12 @@ document.addEventListener('click', (e) => {
 const KDESKTOP_DEFAULTS = {
   name: 'K-Desktop', kind: 'kdesktop', target: 'pc', host: '', port: 2502, tls: false,
   mode: 'path', slug: 'kdesktop', strip: false, auth: false, open: [],
+  startPath: '', openWs: false, stream: false, compress: false, manual: false,
 }
 const NEW_DEFAULTS = {
   name: '', kind: 'web', target: 'pc', host: '', port: '', tls: false,
   mode: 'subdomain', slug: '', strip: false, auth: true, open: [], openCmd: '', closeCmd: '',
+  startPath: '', openWs: false, stream: false, compress: false, manual: false,
 }
 
 function seg(name, options, value) {
@@ -561,6 +563,18 @@ function editService(existing, defaults = NEW_DEFAULTS) {
         <small class="hint">Separadas por comas, dentro del servicio. Ej. <code>/rest/*</code> para las apps de móvil de Navidrome.</small>
       </label>
 
+      <details class="adv" ${s.startPath || s.openWs || s.stream || s.compress || s.manual ? 'open' : ''}>
+        <summary>Opciones avanzadas</summary>
+        <label class="field" data-field="startPath"><span>Ruta de inicio (opcional)</span>
+          <input name="startPath" value="${esc(s.startPath ?? '')}" placeholder="/ui/" spellcheck="false" autocapitalize="off">
+          <small class="hint">Si la app no empieza en «/»: su raíz te lleva ahí (llama-swap <code>/ui/</code>, mcpo <code>/docs/</code>, kokoro <code>/web/</code>).</small>
+        </label>
+        ${switchRow('openWs', 'WebSockets sin Authelia', 'Para apps que abren conexiones en directo sin la sesión (ComfyUI y su progreso).', s.openWs)}
+        ${switchRow('stream', 'Sin búfer', 'Las respuestas salen según llegan (<code>flush_interval -1</code>): ComfyUI, chats de IA.', s.stream)}
+        ${switchRow('compress', 'Comprimir', 'Respuestas comprimidas (<code>encode zstd gzip</code>).', s.compress)}
+        ${switchRow('manual', 'Caddy a mano', 'El hub no crea su ruta: la escribes tú en el Caddyfile base, fuera de las marcas <code># @hub</code>. La baldosa, el estado y los comandos siguen igual.', s.manual)}
+      </details>
+
       ${isKd ? '' : `
       <div class="prog">
         <span class="prog-title">Programa en el PC (comandos de K-Desktop)</span>
@@ -591,6 +605,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     $('[data-hint="subdomain"]', el).hidden = path
     $('[data-row="strip"]', el).hidden = !path
     $('[data-field="open"]', el).hidden = !F.auth.checked
+    $('[data-row="openWs"]', el).hidden = !F.auth.checked
     const kdUrl = $('.kd-url', el)
     if (kdUrl) kdUrl.textContent = serviceUrl({ mode: values.mode, slug: F.slug.value.trim() || 'kdesktop' })
   }
@@ -648,6 +663,11 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       strip: F.strip.checked,
       auth: F.auth.checked,
       open: F.open.value,
+      startPath: F.startPath.value,
+      openWs: F.openWs.checked,
+      stream: F.stream.checked,
+      compress: F.compress.checked,
+      manual: F.manual.checked,
       openCmd: F.openCmd?.value ?? '',
       closeCmd: F.closeCmd?.value ?? '',
     }
