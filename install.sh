@@ -87,6 +87,7 @@ key_text=
 wg_src=
 wg_tmp=
 web_pass=
+web_user=
 asked=
 # -- A pasted wg0.conf has the server's private key: never left behind in /tmp, even if something fails.
 trap '[ -z "$wg_tmp" ] || rm -f "$wg_tmp"' EXIT
@@ -187,12 +188,14 @@ if [ ! -f /etc/wireguard/wg0.conf ]; then
     asked=1
 fi
 
-# -- 5. The web password (Authelia; the user name is the same).
+# -- 5. Your user on the web (Authelia): its name (yours on the VPS is only the suggestion) and its password.
 if [ ! -s /var/lib/authelia/users.yml ]; then
     interactive "Falta el usuario de Authelia"
-    say "5/5 · Contraseña de la web (Authelia, usuario $ADMIN_USER)"
+    say "5/5 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
+    ask "Usuario de la web" "$ADMIN_USER" '^[a-z0-9._-]{1,64}$' "Solo minúsculas, números, punto, guion y guion bajo"
+    web_user=$answer
     if [ -n "$user_pass" ]; then
-        choose "¿Qué contraseña para entrar en https://$DOMAIN?" "La misma que la de $ADMIN_USER" "Otra"
+        choose "¿Qué contraseña para la web?" "La misma que la de $ADMIN_USER en el VPS" "Otra"
     else
         choice=2
     fi
@@ -303,6 +306,7 @@ ok "SSH: solo $ADMIN_USER, solo con llave, sin root (esta sesión sigue abierta)
 rc-update add syslog boot >/dev/null 2>&1 || true
 rc-service syslog start >/dev/null 2>&1 || true
 touch /var/log/messages
+install -d -m 755 /etc/fail2ban/jail.d
 sed -e "s/@F2B_MAXRETRY@/${F2B_MAXRETRY:-5}/" -e "s/@F2B_FINDTIME@/${F2B_FINDTIME:-10m}/" -e "s/@F2B_BANTIME@/${F2B_BANTIME:-1h}/" \
     config/fail2ban/projectai.local > /etc/fail2ban/jail.d/projectai.local
 rc-update add fail2ban default >/dev/null 2>&1 || true
@@ -323,11 +327,12 @@ install -d -m 755 /var/log/projectai /opt/projectai
 # ── WireGuard ────────────────────────────────────────────────────────
 
 say "WireGuard"
+install -d -m 755 /etc/sysctl.d
 echo 'net.ipv4.ip_forward = 1' > /etc/sysctl.d/90-projectai.conf
 sysctl -q -p /etc/sysctl.d/90-projectai.conf
 rc-update add sysctl boot >/dev/null 2>&1 || true
 
-install -m 755 config/wireguard/nat.sh /usr/local/sbin/projectai-nat
+install -D -m 755 config/wireguard/nat.sh /usr/local/sbin/projectai-nat
 install -d -m 700 /etc/wireguard /etc/wireguard/peers
 wgconf=/etc/wireguard/wg0.conf
 if [ ! -f "$wgconf" ] && [ -n "$wg_src" ]; then
@@ -390,7 +395,7 @@ elif [ "$installed" != "$latest" ]; then
     tar -xzf "$work/a.tgz" -C "$work"
     bin=$(find "$work" -type f -name 'authelia*' ! -name '*.tar.gz' ! -name '*.sha256' ! -name '*.yml' ! -name '*.md' | head -n1)
     [ -n "$bin" ] || die "No encuentro el ejecutable de Authelia dentro de $asset"
-    install -m 755 "$bin" /usr/local/bin/authelia
+    install -D -m 755 "$bin" /usr/local/bin/authelia
     rm -rf "$work"
     ok "Authelia $latest${installed:+ (antes $installed)}"
 else
@@ -408,8 +413,8 @@ chown authelia:authelia /var/lib/authelia/secrets/*
 chmod 600 /var/lib/authelia/secrets/*
 install -m 640 -o root -g authelia config/authelia/configuration.yml /etc/projectai/authelia.yml
 if [ ! -s /var/lib/authelia/users.yml ]; then
-    PA_PASSWORD=$web_pass "$REPO/scripts/add-user.sh" "$ADMIN_USER" >/dev/null
-    ok "Usuario web $ADMIN_USER creado"
+    PA_PASSWORD=$web_pass "$REPO/scripts/add-user.sh" "$web_user" >/dev/null
+    ok "Usuario web $web_user creado"
 fi
 env DOMAIN="$DOMAIN" X_AUTHELIA_CONFIG_FILTERS=template \
     AUTHELIA_SESSION_SECRET_FILE=/var/lib/authelia/secrets/session \
