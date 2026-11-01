@@ -1,5 +1,8 @@
 # ProjectAI
 
+> Esta es la rama **con-docker**: la misma idea con Docker Compose. La versión principal, instalada en Alpine sin
+> Docker con `install.sh`, está en `main`.
+
 Puerta de entrada del VPS: **encender el PC desde cualquier sitio** y **entrar a los servicios** que Caddy reenvía
 por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 
