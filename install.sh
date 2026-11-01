@@ -31,20 +31,46 @@ set_conf() {
 if [ ! -f "$CONF" ]; then
     install -d -m 700 /etc/projectai
     install -m 600 projectai.conf.example "$CONF"
-    # -- Whoever ran doas/sudo is most likely the admin user.
-    caller=${DOAS_USER:-${SUDO_USER:-}}
-    [ -n "$caller" ] && [ "$caller" != root ] && set_conf ADMIN_USER "$caller"
-    say "Creado $CONF"
-    echo "  Rellena al menos DOMAIN y ADMIN_USER (doas vi $CONF) y vuelve a ejecutar: doas ./install.sh"
-    exit 0
+    set_conf DOMAIN ''
+    say "Creado $CONF (lo demás de ese fichero ya tiene valores; se puede cambiar luego)"
 fi
+
+# -- Asks for a value until it's valid: ask KEY "question" default regex "what's wrong"
+ask() {
+    while :; do
+        if [ -n "$3" ]; then printf '  %s [%s]: ' "$2" "$3"; else printf '  %s: ' "$2"; fi
+        read -r answer
+        answer=$(echo "${answer:-$3}" | tr 'A-Z' 'a-z')
+        if echo "$answer" | grep -Eq "$4" && [ "$answer" != root ]; then
+            set_conf "$1" "$answer"
+            return
+        fi
+        echo "  $5"
+    done
+}
 
 # shellcheck disable=SC1090
 . "$CONF"
-[ -n "${DOMAIN:-}" ] && [ "$DOMAIN" != mydomain.net ] || die "Pon tu dominio en DOMAIN ($CONF)"
-[ -n "${ADMIN_USER:-}" ] || die "Pon tu usuario en ADMIN_USER ($CONF)"
-echo "$ADMIN_USER" | grep -Eq '^[a-z_][a-z0-9_-]*$' || die "ADMIN_USER no es un nombre de usuario válido"
-[ "$ADMIN_USER" != root ] || die "ADMIN_USER no puede ser root: root no podrá entrar por SSH"
+DOMAIN_RE='^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$'
+USER_RE='^[a-z_][a-z0-9_-]{0,31}$'
+need_domain=; need_user=
+echo "${DOMAIN:-}" | grep -Eq "$DOMAIN_RE" && [ "$DOMAIN" != mydomain.net ] || need_domain=1
+echo "${ADMIN_USER:-}" | grep -Eq "$USER_RE" && [ "$ADMIN_USER" != root ] || need_user=1
+if [ -n "$need_domain$need_user" ]; then
+    [ -t 0 ] || die "Faltan DOMAIN o ADMIN_USER en $CONF (o ejecútalo en una terminal para que los pregunte)"
+    say "Configuración"
+    if [ -n "$need_domain" ]; then ask DOMAIN "Tu dominio (sin www ni https)" "" "$DOMAIN_RE" "No parece un dominio (ej. kobayashi82.net)"; fi
+    if [ -n "$need_user" ]; then
+        # -- Whoever ran doas/sudo is most likely the one.
+        caller=${DOAS_USER:-${SUDO_USER:-}}
+        [ "$caller" = root ] && caller=
+        ask ADMIN_USER "Tu usuario en el VPS (el único que entrará por SSH, con su llave)" "$caller" "$USER_RE" \
+            "Solo minúsculas, números, - y _ (y no root: root no podrá entrar por SSH)"
+    fi
+    # shellcheck disable=SC1090
+    . "$CONF"
+    ok "Guardado en $CONF"
+fi
 
 # ── packages ─────────────────────────────────────────────────────────
 
@@ -160,6 +186,16 @@ rc-update add sysctl boot >/dev/null 2>&1 || true
 install -m 755 config/wireguard/nat.sh /usr/local/sbin/projectai-nat
 install -d -m 700 /etc/wireguard /etc/wireguard/peers
 wgconf=/etc/wireguard/wg0.conf
+# -- First time, in a terminal: bring the old wg0.conf over? (keys and peers kept: the PC and the RPi change nothing)
+if [ ! -f "$wgconf" ] && [ -z "${WG_IMPORT:-}" ] && [ -t 0 ]; then
+    while :; do
+        printf '  ¿Ruta de tu wg0.conf antiguo para conservar claves y peers? (vacío = claves nuevas): '
+        read -r WG_IMPORT
+        [ -z "$WG_IMPORT" ] || [ -f "$WG_IMPORT" ] && break
+        echo "  No existe $WG_IMPORT"
+    done
+    if [ -n "$WG_IMPORT" ]; then set_conf WG_IMPORT "$WG_IMPORT"; fi
+fi
 if [ -n "${WG_IMPORT:-}" ] && [ ! -f "$wgconf" ]; then
     [ -f "$WG_IMPORT" ] || die "WG_IMPORT: no existe $WG_IMPORT"
     install -m 600 "$WG_IMPORT" "$wgconf"

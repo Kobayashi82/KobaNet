@@ -1,5 +1,5 @@
-# ProjectAI on the VPS. install.sh copies this to projectai.conf the first time; fill it in and run it again.
-# It ends up in /etc/projectai/projectai.conf (600, root): the services read it from there.
+# ProjectAI on the VPS: /etc/projectai/projectai.conf (600, root); the services read it from there.
+# install.sh creates it from this file the first time and asks for DOMAIN and ADMIN_USER (and WG_IMPORT).
 
 # Your domain (mydomain.net, auth.mydomain.net, *.mydomain.net → this VPS).
 DOMAIN=mydomain.net
