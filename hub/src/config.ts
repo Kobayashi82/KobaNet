@@ -38,6 +38,9 @@ export const config = {
     // -- Authelia group that may add, change and remove services.
     adminGroup: env('ADMIN_GROUP', 'admins'),
 
+    // -- K-Desktop's web server on the PC, through the tunnel (open and close programs with its commands).
+    kdesktopUrl: env('KDESKTOP_URL', `http://${env('PC_IP', '10.0.0.2')}:2502`).replace(/\/+$/, ''),
+
     // -- Local development: no Authelia in front, every request is an admin.
     dev: env('HUB_DEV') === '1',
 }

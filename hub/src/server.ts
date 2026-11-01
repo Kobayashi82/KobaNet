@@ -10,13 +10,18 @@ import { extname, join, normalize } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
 import { apply, CaddyError } from './caddy.ts'
 import { config } from './config.ts'
+import { ActionError, Actions, type Notice } from './actions.ts'
+import * as kd from './kdesktop.ts'
 import { Monitor } from './monitor.ts'
 import { loadServices, saveServices, validate, ValidationError, type Service } from './services.ts'
 
 let services: Service[] = await loadServices()
+await kd.loadPairing()
 const monitor = new Monitor()
+monitor.setPaired(kd.isPaired())
 monitor.setServices(services)
 monitor.start()
+const actions = new Actions(monitor, () => services, notice)
 
 // ── helpers ──────────────────────────────────────────────────────────
 
@@ -126,6 +131,8 @@ function snapshot() {
     return {
         pc: monitor.state.pc,
         rpi: monitor.state.rpi,
+        kdesktop: monitor.state.kdesktop,
+        busy: monitor.state.busy,
         services: services.map(publicService),
     }
 }
@@ -155,6 +162,13 @@ const streams = new Set<http.ServerResponse>()
 
 function broadcast() {
     const data = `event: state\ndata: ${JSON.stringify(snapshot())}\n\n`
+    for (const res of streams) res.write(data)
+}
+
+/** A toast on every open page (how an «open» or «wake and open» ended). */
+function notice(n: Notice) {
+    console.log(`notice: ${n.title}${n.text ? ` (${n.text})` : ''}`)
+    const data = `event: notice\ndata: ${JSON.stringify(n)}\n\n`
     for (const res of streams) res.write(data)
 }
 
@@ -279,6 +293,59 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
                 await commit(services.filter((_, i) => i !== index))
                 console.log(`services: ${me.user} quita «${gone.name}»`)
                 return send(res, 200, { ok: true })
+            }
+        }
+
+        // -- Open / close a service's program with its K-Desktop commands (any signed-in user).
+        const act = path.match(/^\/api\/services\/([a-f0-9]{8})\/(open|close)$/)
+        if (act && method === 'POST') {
+            await readJson(req)
+            const s = services.find((x) => x.id === act[1])
+            if (!s) throw new HttpError(404, 'Ese servicio ya no existe')
+            try {
+                const result = act[2] === 'open' ? await actions.open(s) : await actions.close(s)
+                console.log(`kdesktop: ${me.user} ${act[2] === 'open' ? 'abre' : 'cierra'} «${s.name}» → ${result.status}`)
+                return send(res, 200, result)
+            } catch (err) {
+                if (err instanceof ActionError) throw new HttpError(err.status, err.message)
+                throw err
+            }
+        }
+
+        // -- Pairing with K-Desktop and its commands (admins).
+        if (path === '/api/kdesktop') {
+            requireAdmin(me)
+            if (method === 'GET') return send(res, 200, { ...kd.pairingInfo(), online: monitor.state.kdesktop.online })
+            if (method === 'POST') {
+                const body = (await readJson(req)) as { code?: unknown }
+                const code = typeof body.code === 'string' ? body.code.trim() : ''
+                if (!/^[A-Za-z0-9-]{4,20}$/.test(code)) throw new HttpError(422, 'Escribe el código que muestra K-Desktop', 'code')
+                await kd.pair(code).catch((err) => {
+                    throw new HttpError(err instanceof kd.KdError ? 502 : 500, (err as Error).message, 'code')
+                })
+                monitor.setPaired(true)
+                monitor.kick()
+                console.log(`kdesktop: ${me.user} empareja el hub`)
+                return send(res, 200, kd.pairingInfo())
+            }
+            if (method === 'DELETE') {
+                await kd.unpair()
+                monitor.setPaired(false)
+                console.log(`kdesktop: ${me.user} desempareja el hub`)
+                return send(res, 200, { paired: false })
+            }
+        }
+
+        if (method === 'GET' && path === '/api/kdesktop/commands') {
+            requireAdmin(me)
+            try {
+                return send(res, 200, { commands: await kd.catalog() })
+            } catch (err) {
+                if (err instanceof kd.KdError && err.unpaired) {
+                    await kd.unpair()
+                    monitor.setPaired(false)
+                }
+                throw new HttpError(502, (err as Error).message)
             }
         }
 

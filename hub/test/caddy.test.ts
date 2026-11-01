@@ -83,3 +83,11 @@ test('without services the markers stay as comments', () => {
     assert.match(out, /# @hub:paths \(sin servicios\)/)
     assert.match(out, /# @hub:sites \(sin servicios\)/)
 })
+
+test('K-Desktop commands: only ids, and never in the Caddyfile', () => {
+    assert.throws(() => svc({ openCmd: 'a b' }), (e: unknown) => e instanceof ValidationError && e.field === 'openCmd')
+    assert.throws(() => svc({ closeCmd: 'x}\n{' }), (e: unknown) => e instanceof ValidationError && e.field === 'closeCmd')
+    const s = svc({ openCmd: '3f2a9c1b7d4e', closeCmd: '' })
+    assert.equal(s.openCmd, '3f2a9c1b7d4e')
+    assert.ok(!render(base, [s]).includes('3f2a9c1b7d4e'))
+})

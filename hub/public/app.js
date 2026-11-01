@@ -13,6 +13,9 @@ const ICONS = {
   alert: '<path d="M12 8v5M12 16.5v.5"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  play: '<path d="M7 5l12 7-12 7z"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
   open: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 }
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`
@@ -141,8 +144,10 @@ function renderPc() {
   let kind, text, detail
   if (pc.waking) {
     kind = 'busy'; text = `Encendiendo… ${elapsed(pc.waking)}`; detail = 'La Raspberry ha enviado el paquete mágico'
+  } else if (pc.online && state.kdesktop?.paired && !state.kdesktop.online) {
+    kind = 'warn'; text = 'Encendido · sin K-Desktop'; detail = 'Responde por WireGuard, pero K-Desktop no (¿sesión de Windows sin iniciar?)'
   } else if (pc.online) {
-    kind = 'on'; text = 'Encendido'; detail = 'Responde por WireGuard'
+    kind = 'on'; text = 'Encendido'; detail = state.kdesktop?.online ? 'Responde por WireGuard · K-Desktop listo' : 'Responde por WireGuard'
   } else if (pc.lan === true) {
     kind = 'warn'; text = 'Sin túnel'; detail = 'Está encendido en casa, pero su WireGuard no responde'
   } else if (!rpi.online) {
@@ -171,8 +176,19 @@ function renderRpi() {
   statusItem($('#rpiSt'), { kind, iconName: 'rpi', title: 'Raspberry', text, detail })
 }
 
-const tileClass = (s) => ['tile', s.up ? 'up' : 'off', s.target === 'pc' && state.pc.waking ? 'waking' : ''].join(' ')
+const busyOf = (s) => state.busy?.[s.id] ?? null
+const tileClass = (s) => ['tile', s.up ? 'up' : 'off', busyOf(s) || (s.target === 'pc' && state.pc.waking) ? 'waking' : ''].join(' ')
 const tileTint = (s) => (s.up ? tint(s.name) : '140,140,140')
+const hasProgram = (s) => !!(s.openCmd || s.closeCmd)
+
+/** What the line under the name says: where it lives, or what its program is doing. */
+function tileWhere(s) {
+  const busy = busyOf(s)
+  if (!busy) return serviceWhere(s)
+  if (busy.action === 'opening') return 'Abriendo…'
+  if (busy.action === 'closing') return 'Cerrando…'
+  return state.pc.online ? 'Esperando a K-Desktop…' : 'Encendiendo el PC…'
+}
 
 // -- What the tiles are made of (not their state): when it doesn't change, only their state is updated,
 // -- so the tiles don't play their entrance again every few seconds.
@@ -181,30 +197,36 @@ let tilesKey = ''
 function renderServices() {
   const grid = $('#services')
   const list = state.services
-  const key = JSON.stringify([editing, !!kdesktop(), list.map((s) => [s.id, s.name, s.kind, s.mode, s.slug])])
+  const key = JSON.stringify([editing, !!kdesktop(), list.map((s) => [s.id, s.name, s.kind, s.mode, s.slug, hasProgram(s)])])
   if (key === tilesKey) {
     for (const s of list) {
-      const tile = grid.querySelector(`[data-id="${s.id}"]`)
+      const tile = grid.querySelector(`a[data-id="${s.id}"]`)
       if (!tile) continue
       tile.className = tileClass(s)
       tile.style.setProperty('--tint', tileTint(s))
+      tile.querySelector('.tile-where').textContent = tileWhere(s)
     }
     return
   }
   tilesKey = key
   const tiles = list.map((s, n) => {
-    const cls = tileClass(s)
     const art = s.kind === 'kdesktop'
       ? '<img class="app" src="icons/kdesktop.png" alt="">'
       : `<span class="mono" style="--tint:${tint(s.name)}">${esc(monogram(s.name))}</span>`
+    const more = !editing && hasProgram(s)
+      ? `<button class="tile-more" type="button" data-more="${s.id}" title="Programa" aria-label="Opciones de ${esc(s.name)}">${icon('dots')}</button>`
+      : ''
     return `
-      <a class="${cls}" style="--n:${n};--tint:${tileTint(s)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}">
-        ${editing ? `<span class="tile-badge">${icon('edit')}</span>` : ''}
-        <span class="tile-dot"></span>
-        <span class="tile-icon">${art}</span>
-        <span class="tile-label">${esc(s.name)}</span>
-        <span class="tile-where">${esc(serviceWhere(s))}</span>
-      </a>`
+      <div class="tile-wrap" style="--n:${n}">
+        <a class="${tileClass(s)}" style="--n:${n};--tint:${tileTint(s)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}">
+          ${editing ? `<span class="tile-badge">${icon('edit')}</span>` : ''}
+          <span class="tile-dot"></span>
+          <span class="tile-icon">${art}</span>
+          <span class="tile-label">${esc(s.name)}</span>
+          <span class="tile-where">${esc(tileWhere(s))}</span>
+        </a>
+        ${more}
+      </div>`
   })
   if (editing) {
     tiles.push(`<button class="tile add" type="button" data-add style="--n:${list.length}"><span class="tile-icon">${icon('plus')}</span><span class="tile-label">Añadir servicio</span></button>`)
@@ -250,6 +272,10 @@ function connect() {
     conn.title = 'En directo'
     applyState({ ...JSON.parse(e.data) })
   })
+  events.addEventListener('notice', (e) => {
+    const n = JSON.parse(e.data)
+    toast(n.kind, n.title, n.text)
+  })
   events.onerror = async () => {
     conn.className = 'conn-dot lost'
     conn.title = 'Reconectando…'
@@ -288,18 +314,78 @@ async function offerWake(s) {
   if (yes) wake()
 }
 
+// ── a service's program (K-Desktop commands) ────────────────────────
+
+async function program(s, what) {
+  try {
+    const r = await api(`api/services/${s.id}/${what}`, { method: 'POST', body: {} })
+    if (r.status === 'waiting') toast('info', state.pc.online ? `Esperando a K-Desktop` : 'Encendiendo el PC', `Abriré ${s.name} en cuanto K-Desktop responda`)
+    else if (r.status === 'opening') toast('info', `Abriendo ${s.name}`, 'Se pondrá en verde cuando responda')
+    else if (r.status === 'closing') toast('info', `Cerrando ${s.name}`)
+  } catch (err) {
+    toast('error', what === 'open' ? `No se pudo abrir ${s.name}` : `No se pudo cerrar ${s.name}`, err.message)
+  }
+}
+
+function row(attr, iconName, label, sub, cls = '') {
+  return `<button class="row row-button ${cls}" type="button" ${attr}><span class="row-icon">${icon(iconName)}</span>
+    <span class="row-label">${esc(label)}${sub ? `<span class="row-sub">${esc(sub)}</span>` : ''}</span></button>`
+}
+
+function programSheet(s) {
+  const paired = !!state.kdesktop?.paired
+  const pcOff = s.target === 'pc' && !state.pc.online
+  const canWake = state.rpi.online
+  const rows = []
+  if (s.up || !pcOff) rows.push(row('data-go="web"', 'open', 'Abrir la web', serviceWhere(s)))
+  if (s.openCmd && !s.up) {
+    if (pcOff) rows.push(row(`data-go="open" ${canWake ? '' : 'disabled'}`, 'power', 'Encender y abrir', canWake ? 'Enciende el PC y abre el programa con K-Desktop' : 'La Raspberry no está conectada', 'accent'))
+    else rows.push(row('data-go="open"', 'play', 'Abrir programa', 'Con su comando de K-Desktop', 'accent'))
+  }
+  if (s.closeCmd && s.up) rows.push(row('data-go="close"', 'stop', 'Cerrar programa', 'Con su comando de K-Desktop', 'danger'))
+  if (pcOff && !s.openCmd) rows.push(row(`data-go="wake" ${canWake ? '' : 'disabled'}`, 'power', 'Encender el PC', canWake ? '' : 'La Raspberry no está conectada', 'accent'))
+
+  const state_ = s.up ? 'En marcha' : pcOff ? 'El PC está apagado' : 'Cerrado'
+  const { el, close } = openSheet(`
+    <h2>${esc(s.name)}</h2>
+    <p>${state_}</p>
+    ${paired || !hasProgram(s) ? '' : '<div class="note">Para abrir y cerrar el programa, empareja el hub con K-Desktop: lápiz → <b>K-Desktop</b>.</div>'}
+    <div class="group">${rows.join('')}</div>
+    <div class="sheet-buttons"><button class="btn" type="button" data-cancel>Cerrar</button></div>`)
+  $('[data-cancel]', el).onclick = close
+  el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+    close()
+    const go = b.dataset.go
+    if (go === 'web') window.open(serviceUrl(s), '_blank', 'noopener')
+    else if (go === 'wake') wake()
+    else program(s, go)
+  }))
+}
+
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-wake], [data-add], [data-add-kd], .services a.tile')
+  const t = e.target.closest('[data-wake], [data-add], [data-add-kd], [data-more], .services a.tile')
   if (!t) return
   if (t.matches('[data-wake]')) return void wake()
   if (t.matches('[data-add]')) return void editService(null)
   if (t.matches('[data-add-kd]')) return void editService(null, KDESKTOP_DEFAULTS)
-  const s = state.services.find((x) => x.id === t.dataset.id)
+  const s = state.services.find((x) => x.id === (t.dataset.more ?? t.dataset.id))
   if (!s) return
+  if (t.matches('[data-more]')) return void programSheet(s)
   if (editing) {
     e.preventDefault()
-    editService(s)
-  } else if (!s.up && s.target === 'pc' && !state.pc.online) {
+    return void editService(s)
+  }
+  const busy = busyOf(s)
+  if (busy) {
+    e.preventDefault()
+    return void toast('info', s.name, tileWhere(s))
+  }
+  if (s.up) return // -- the link opens the web
+  const pcOff = s.target === 'pc' && !state.pc.online
+  if (s.openCmd && state.kdesktop?.paired) {
+    e.preventDefault()
+    programSheet(s)
+  } else if (pcOff) {
     e.preventDefault()
     offerWake(s)
   }
@@ -313,7 +399,7 @@ const KDESKTOP_DEFAULTS = {
 }
 const NEW_DEFAULTS = {
   name: '', kind: 'web', target: 'pc', host: '', port: '', tls: false,
-  mode: 'subdomain', slug: '', strip: false, auth: true, open: [],
+  mode: 'subdomain', slug: '', strip: false, auth: true, open: [], openCmd: '', closeCmd: '',
 }
 
 function seg(name, options, value) {
@@ -324,6 +410,34 @@ function seg(name, options, value) {
 function switchRow(name, title, text, checked) {
   return `<label class="switch-row" data-row="${name}"><div><b>${title}</b><small>${text}</small></div>
     <input class="switch" type="checkbox" name="${name}" ${checked ? 'checked' : ''}></label>`
+}
+
+/** Fills the two command lists from K-Desktop; what was saved stays selectable even if the list can't be read. */
+async function fillCommands(el, s) {
+  const note = $('[data-prog-note]', el)
+  const selects = [['openCmd', s.openCmd], ['closeCmd', s.closeCmd]].map(([name, value]) => [$(`select[name="${name}"]`, el), value])
+  const fill = (commands, missing) => {
+    for (const [select, value] of selects) {
+      const options = ['<option value="">— Ninguno —</option>', ...commands.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)]
+      if (value && !commands.some((c) => c.id === value)) options.push(`<option value="${esc(value)}">${esc(missing)}</option>`)
+      select.innerHTML = options.join('')
+      select.value = value || ''
+    }
+  }
+  fill([], 'Comando guardado')
+  if (!state.kdesktop?.paired) {
+    note.textContent = 'Empareja el hub con K-Desktop (botón «K-Desktop» en modo edición) para elegir sus comandos.'
+    selects.forEach(([select]) => (select.disabled = true))
+    return
+  }
+  note.textContent = 'Cargando los comandos de K-Desktop…'
+  try {
+    const { commands } = await api('api/kdesktop/commands')
+    fill(commands, 'Comando que ya no existe en K-Desktop')
+    note.textContent = 'Créalos en K-Desktop (abrir el programa, cerrarlo) y elígelos aquí. Opcional.'
+  } catch (err) {
+    note.textContent = `No se pueden leer los comandos ahora (${err.message}). Se conservan los que ya tenía.`
+  }
 }
 
 function editService(existing, defaults = NEW_DEFAULTS) {
@@ -364,6 +478,14 @@ function editService(existing, defaults = NEW_DEFAULTS) {
         <input name="open" value="${esc(s.open.join(', '))}" placeholder="/rest/*" spellcheck="false" autocapitalize="off">
         <small class="hint">Separadas por comas, dentro del servicio. Ej. <code>/rest/*</code> para las apps de móvil de Navidrome.</small>
       </label>
+
+      ${isKd ? '' : `
+      <div class="prog">
+        <span class="prog-title">Programa en el PC (comandos de K-Desktop)</span>
+        <p class="hint" data-prog-note></p>
+        <label class="field" data-field="openCmd"><span>Comando para abrir</span><select name="openCmd"><option value="">— Ninguno —</option></select></label>
+        <label class="field" data-field="closeCmd"><span>Comando para cerrar</span><select name="closeCmd"><option value="">— Ninguno —</option></select></label>
+      </div>`}
 
       <p class="form-error" role="alert"></p>
       ${existing && state.services.length > 1 ? `<div class="sheet-move"><button class="btn small" type="button" data-move="-1" ${index === 0 ? 'disabled' : ''}>← Antes</button><button class="btn small" type="button" data-move="1" ${index === state.services.length - 1 ? 'disabled' : ''}>Después →</button></div>` : ''}
@@ -414,6 +536,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
   }
   sync()
   setTimeout(() => (existing ? null : F.name.focus()), 350)
+  if (!isKd) fillCommands(el, s)
 
   $('[data-cancel]', el).onclick = close
 
@@ -443,6 +566,8 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       strip: F.strip.checked,
       auth: F.auth.checked,
       open: F.open.value,
+      openCmd: F.openCmd?.value ?? '',
+      closeCmd: F.closeCmd?.value ?? '',
     }
     try {
       if (existing) await api(`api/services/${existing.id}`, { method: 'PUT', body })
@@ -519,6 +644,67 @@ async function showWakeLink() {
   }))
 }
 
+async function kdesktopSheet() {
+  let info
+  try {
+    info = await api('api/kdesktop')
+  } catch (err) {
+    return toast('error', 'No disponible', err.message)
+  }
+  if (info.paired) {
+    const { el, close } = openSheet(`
+      <h2>K-Desktop</h2>
+      <p>El hub está emparejado con <b>${esc(info.machine)}</b> como «${esc(info.device)}» desde el ${esc(new Date(info.pairedAt).toLocaleDateString('es-ES'))}.
+      ${info.online ? 'K-Desktop responde ahora.' : 'Ahora mismo K-Desktop no responde.'}</p>
+      <div class="sheet-buttons">
+        <button class="btn" type="button" data-close>Cerrar</button>
+        <button class="btn danger" type="button" data-unpair>Desemparejar</button>
+      </div>`)
+    $('[data-close]', el).onclick = close
+    $('[data-unpair]', el).onclick = async () => {
+      close()
+      try {
+        await api('api/kdesktop', { method: 'DELETE' })
+        toast('ok', 'Hub desemparejado', 'También se quita de los dispositivos de K-Desktop si respondía')
+      } catch (err) {
+        toast('error', 'No se pudo desemparejar', err.message)
+      }
+    }
+    return
+  }
+  const { el, close } = openSheet(`
+    <h2>Emparejar con K-Desktop</h2>
+    <p>Así el hub puede abrir y cerrar programas con tus comandos de K-Desktop. En K-Desktop: <b>Ajustes → Web</b>, crea un
+      código para emparejar un dispositivo y escríbelo aquí.</p>
+    ${state.pc.online ? '' : '<div class="note">El PC está apagado: enciéndelo primero.</div>'}
+    <form novalidate autocomplete="off">
+      <label class="field" data-field="code"><span>Código</span><input name="code" maxlength="20" placeholder="XXXX-XXXX" autocapitalize="characters" spellcheck="false"></label>
+      <p class="form-error" role="alert"></p>
+      <div class="sheet-buttons">
+        <button class="btn" type="button" data-close>Cancelar</button>
+        <button class="btn primary" type="submit">Emparejar</button>
+      </div>
+    </form>`)
+  const form = $('form', el)
+  $('[data-close]', el).onclick = close
+  setTimeout(() => form.elements.namedItem('code').focus(), 350)
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const submit = $('button[type="submit"]', form)
+    submit.disabled = true
+    try {
+      const r = await api('api/kdesktop', { method: 'POST', body: { code: form.elements.namedItem('code').value } })
+      close()
+      toast('ok', 'Emparejado con K-Desktop', r.machine)
+    } catch (err) {
+      $('.form-error', el).textContent = err.message
+      $('[data-field="code"]', el).classList.add('error')
+    } finally {
+      submit.disabled = false
+    }
+  })
+}
+
 async function reloadCaddy() {
   try {
     await api('api/caddy/reload', { method: 'POST', body: {} })
@@ -550,6 +736,8 @@ function setupChrome() {
   $('#wakeLinkBtn').onclick = showWakeLink
   $('#reloadBtn').innerHTML = `${icon('refresh')}Recargar Caddy`
   $('#reloadBtn').onclick = reloadCaddy
+  $('#kdBtn').innerHTML = '<img class="btn-img" src="icons/kdesktop.png" alt="">K-Desktop'
+  $('#kdBtn').onclick = kdesktopSheet
 }
 
 async function start() {

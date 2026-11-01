@@ -4,7 +4,14 @@
 import { EventEmitter } from 'node:events'
 import net from 'node:net'
 import { config } from './config.ts'
+import * as kd from './kdesktop.ts'
 import { hostOf, type Service } from './services.ts'
+
+/** What a service's program is doing because someone asked: waiting for the PC/K-Desktop, opening, closing. */
+export interface Busy {
+    action: 'waiting' | 'opening' | 'closing'
+    since: number
+}
 
 export interface State {
     pc: {
@@ -23,8 +30,16 @@ export interface State {
         /** k-wake answers through WireGuard: waking the PC from outside is possible. */
         online: boolean
     }
+    kdesktop: {
+        /** The hub has a token of K-Desktop (it can run its commands). */
+        paired: boolean
+        /** K-Desktop answers on the PC. */
+        online: boolean
+    }
     /** Service id → it answers (true), it doesn't (false). */
     up: Record<string, boolean>
+    /** Service id → what its program is doing. */
+    busy: Record<string, Busy>
 }
 
 export function tcpCheck(host: string, port: number, timeoutMs = 1500): Promise<boolean> {
@@ -63,7 +78,9 @@ export class Monitor extends EventEmitter {
     state: State = {
         pc: { online: false, lan: null, waking: null, wakeTimedOut: false },
         rpi: { configured: !!config.kwakeUrl, online: false },
+        kdesktop: { paired: false, online: false },
         up: {},
+        busy: {},
     }
 
     private services: Service[] = []
@@ -92,7 +109,7 @@ export class Monitor extends EventEmitter {
     }
 
     private interval(): number {
-        if (this.state.pc.waking) return 2000
+        if (this.state.pc.waking || Object.keys(this.state.busy).length) return 2000
         return this.watchers > 0 ? 5000 : 30000
     }
 
@@ -136,7 +153,23 @@ export class Monitor extends EventEmitter {
             }),
         )
 
-        this.update({ pc, rpi: { configured: !!config.kwakeUrl, online: rpi.online }, up })
+        const kdesktop = { paired: kd.isPaired(), online: pc.online ? (await kd.ping()) !== null : false }
+
+        this.update({ ...this.state, pc, rpi: { configured: !!config.kwakeUrl, online: rpi.online }, kdesktop, up })
+        this.emit('checked', this.state)
+    }
+
+    /** Marks (or clears, with null) what a service's program is doing, and tells the pages. */
+    setBusy(id: string, busy: Busy | null) {
+        const next = { ...this.state.busy }
+        if (busy) next[id] = busy
+        else delete next[id]
+        this.update({ ...this.state, busy: next })
+    }
+
+    /** After pairing or unpairing: the pages learn it at once. */
+    setPaired(paired: boolean) {
+        this.update({ ...this.state, kdesktop: { ...this.state.kdesktop, paired } })
     }
 
     private update(next: State) {

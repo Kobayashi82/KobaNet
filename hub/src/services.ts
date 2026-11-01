@@ -32,6 +32,9 @@ export interface Service {
     auth: boolean
     /** With auth: paths of the service that skip Authelia («/rest/*» for Subsonic clients…). */
     open: string[]
+    /** K-Desktop commands (their ids) that open and close the program. Never reach Caddy. */
+    openCmd: string
+    closeCmd: string
 }
 
 export class ValidationError extends Error {
@@ -45,6 +48,7 @@ export class ValidationError extends Error {
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
 const HOST = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$/
 const OPEN_PATH = /^\/[A-Za-z0-9._~\-/]*\*?$/
+const COMMAND_ID = /^[A-Za-z0-9_-]{1,64}$/
 
 // -- Paths the hub itself uses, and subdomains that are already something else.
 const RESERVED_PATHS = new Set(['api', 'wake', 'icons', 'health'])
@@ -96,6 +100,14 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         if (!OPEN_PATH.test(p) || p.length > 100) throw new ValidationError('open', `«${p}» no es una ruta válida (ej. /rest/*)`)
     }
 
+    const command = (field: 'openCmd' | 'closeCmd') => {
+        const value = text(raw[field])
+        if (value && !COMMAND_ID.test(value)) throw new ValidationError(field, 'Comando de K-Desktop no válido')
+        return value
+    }
+    const openCmd = command('openCmd')
+    const closeCmd = command('closeCmd')
+
     return {
         // -- The id goes into Caddy matcher names: only ever 8 hex digits.
         id: id && /^[a-f0-9]{8}$/.test(id) ? id : randomBytes(4).toString('hex'),
@@ -110,6 +122,8 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         strip: mode === 'path' && bool(raw.strip, false),
         auth,
         open,
+        openCmd,
+        closeCmd,
     }
 }
 

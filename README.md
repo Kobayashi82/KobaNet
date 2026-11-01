@@ -92,6 +92,8 @@ Las dos piden la cabecera `X-KWake-Token` si `KWAKE_TOKEN` tiene valor.
   y la Raspberry (si está conectada, se puede encender el PC desde fuera). Pasando el ratón se ve el detalle.
 - **Servicios:** una baldosa por servicio, en verde cuando responde. Si el servicio está en el PC y el PC está apagado,
   al pulsarla ofrece encenderlo.
+- **Programas:** si el servicio tiene comandos de K-Desktop para abrir y cerrar, su baldosa lleva un «⋯» con
+  *Abrir programa*, *Cerrar programa* o, con el PC apagado, *Encender y abrir* (ver más abajo).
 - **Lápiz** (solo el grupo `admins` de Authelia): añadir, cambiar, ordenar y quitar servicios; «Añadir K-Desktop»;
   «Encender desde K-Desktop» (los datos para su opción «Encender mediante URL») y «Recargar Caddy».
 
@@ -121,6 +123,21 @@ propio emparejamiento, y con Authelia delante su app de Android no podría entra
 Con eso, la app de Android de K-Desktop enciende el PC desde fuera de casa: llama a `/wake`, el hub se lo pide a la
 Raspberry y la Raspberry manda el paquete. `/wake` no pasa por Authelia, solo comprueba el token. Tras 5 tokens malos
 desde la misma dirección deja de atenderla durante 10 minutos.
+
+### Abrir y cerrar programas con K-Desktop
+
+El hub se empareja con K-Desktop como un dispositivo más (lápiz → **K-Desktop** → el código de *Ajustes → Web*) y
+guarda el token en `data/hub/kdesktop.json`. Desde ahí usa la misma API que la web y la app de K-Desktop, directa al
+PC por el túnel (`KDESKTOP_URL`, `http://10.0.0.2:2502`): `api/catalog` para la lista de comandos y `api/run` para
+ejecutarlos. K-Desktop no cambia nada: los comandos de abrir y cerrar cada programa los creas tú en K-Desktop y en el
+editor del servicio eliges cuál es cuál.
+
+- **Abrir programa:** ejecuta el comando y la baldosa dice «Abriendo…» hasta que el puerto del servicio responde.
+- **Cerrar programa:** igual, hasta que deja de responder.
+- **Encender y abrir:** con el PC apagado, lo enciende por la Raspberry, espera a que K-Desktop responda y entonces
+  abre el programa. Si K-Desktop no aparece (por ejemplo, Windows se queda en la pantalla de inicio de sesión), avisa.
+- Abrir y cerrar lo puede hacer cualquier usuario de Authelia; emparejar y elegir comandos, solo `admins`.
+- El token nunca llega al navegador. Si se revoca en K-Desktop, el hub lo olvida y pide emparejar otra vez.
 
 ## Seguridad
 
