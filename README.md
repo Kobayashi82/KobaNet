@@ -125,9 +125,10 @@ En **Opciones avanzadas** del editor:
 | Navidrome | Apps de móvil sin la sesión | Rutas sin Authelia `/rest/*` |
 | Open WebUI | Saber quién eres (Remote-User…) | Nada: con Authelia, Caddy ya le pasa esas cabeceras |
 
-Para cualquier otra cosa, **Caddy a mano**: el hub no genera la ruta de ese servicio. Escribes su bloque en
-`config/caddy/Caddyfile` (fuera de las marcas `# @hub:…`, que se sustituyen) y `make reload`. La baldosa, su estado y
-los comandos de K-Desktop siguen funcionando igual.
+Para cualquier otra cosa, **Caddy a mano**: aparece un cuadro con lo que va dentro del bloque de Caddy de ese servicio
+(`servicio.mydomain.net { … }` o `handle /servicio/* { … }`), relleno con lo que el hub generaría, y lo editas a tu
+gusto. Se añade tal cual. Antes de mandarlo se comprueba que sus llaves cierran; lo demás lo valida Caddy, y si no lo
+acepta no se guarda y ves su error en el formulario. La baldosa, su estado y los comandos de K-Desktop siguen igual.
 
 ### K-Desktop
 
