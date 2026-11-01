@@ -22,24 +22,28 @@ function proxy(s: Service, prefix?: string): string[] {
     const inner = lines(
         s.tls && ['transport http {', '\ttls_insecure_skip_verify', '}'],
         prefix !== undefined && `header_up X-Forwarded-Prefix ${prefix}`,
+        // -- No buffering: answers that arrive bit by bit (ComfyUI's previews, LLM replies) go out as they come.
+        s.stream && 'flush_interval -1',
     )
     const upstream = `reverse_proxy ${scheme}${hostOf(s)}:${s.port}`
     return inner.length ? [`${upstream} {`, ...indent(inner), '}'] : [upstream]
 }
 
-/** Authelia in front, except for the service's open paths (already relative to what the matcher sees). */
+/**
+ * Authelia in front, except for what skips it: the service's open paths (already relative to what the matcher sees)
+ * and, with openWs, WebSocket connections (ComfyUI's live progress).
+ */
 function guarded(s: Service, proxyLines: string[], openPaths: string[]): string[] {
     if (!s.auth) return proxyLines
-    if (!openPaths.length) return ['import authelia', ...proxyLines]
-    return [
-        `@hub_${s.id}_open path ${openPaths.join(' ')}`,
-        `handle @hub_${s.id}_open {`,
-        ...indent(proxyLines),
-        '}',
-        'handle {',
-        ...indent(['import authelia', ...proxyLines]),
-        '}',
-    ]
+    const free: string[] = []
+    if (openPaths.length) {
+        free.push(`@hub_${s.id}_open path ${openPaths.join(' ')}`, `handle @hub_${s.id}_open {`, ...indent(proxyLines), '}')
+    }
+    if (s.openWs) {
+        free.push(`@hub_${s.id}_ws header Upgrade websocket`, `handle @hub_${s.id}_ws {`, ...indent(proxyLines), '}')
+    }
+    if (!free.length) return ['import authelia', ...proxyLines]
+    return [...free, 'handle {', ...indent(['import authelia', ...proxyLines]), '}']
 }
 
 function pathBlock(s: Service): string[] {
@@ -49,9 +53,11 @@ function pathBlock(s: Service): string[] {
     return [
         `# ${s.id}`,
         `redir ${prefix} ${prefix}/ 308`,
+        // -- An app that starts somewhere else (llama-swap: /ui/): its root sends there.
+        ...lines(s.startPath !== '' && `redir ${prefix}/ ${prefix}${s.startPath} 302`),
         `@hub_${s.id} path ${prefix}/*`,
         `handle @hub_${s.id} {`,
-        ...indent(lines(s.strip && `uri strip_prefix ${prefix}`, guarded(s, proxy(s, prefix), open))),
+        ...indent(lines(s.compress && 'encode zstd gzip', s.strip && `uri strip_prefix ${prefix}`, guarded(s, proxy(s, prefix), open))),
         '}',
     ]
 }
@@ -60,7 +66,12 @@ function siteBlock(s: Service): string[] {
     return [
         `# ${s.id}`,
         `${s.slug}.{$DOMAIN} {`,
-        ...indent(['import security_headers', ...guarded(s, proxy(s), s.open)]),
+        ...indent(lines(
+            'import security_headers',
+            s.compress && 'encode zstd gzip',
+            s.startPath !== '' && `redir / ${s.startPath} 302`,
+            guarded(s, proxy(s), s.open),
+        )),
         '}',
     ]
 }
@@ -78,8 +89,10 @@ function fill(base: string, marker: string, blocks: string[][]): string {
 }
 
 export function render(base: string, services: Service[]): string {
-    const paths = services.filter((s) => s.mode === 'path').map(pathBlock)
-    const sites = services.filter((s) => s.mode === 'subdomain').map(siteBlock)
+    // -- «Caddy a mano»: the hub makes no route for it; its block is written by hand in the base Caddyfile.
+    const routed = services.filter((s) => !s.manual)
+    const paths = routed.filter((s) => s.mode === 'path').map(pathBlock)
+    const sites = routed.filter((s) => s.mode === 'subdomain').map(siteBlock)
     return fill(fill(base, PATHS, paths), SITES, sites)
 }
 

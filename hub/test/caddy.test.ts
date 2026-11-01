@@ -91,3 +91,36 @@ test('K-Desktop commands: only ids, and never in the Caddyfile', () => {
     assert.equal(s.openCmd, '3f2a9c1b7d4e')
     assert.ok(!render(base, [s]).includes('3f2a9c1b7d4e'))
 })
+
+test('ComfyUI like the old Caddyfile: WebSockets and /assets without Authelia, no buffering, compressed', () => {
+    const s = svc({ name: 'ComfyUI', port: 8188, slug: 'comfyui', open: '/assets/*', openWs: true, stream: true, compress: true })
+    const out = render(base, [s])
+    const block = out.slice(out.indexOf('comfyui.{$DOMAIN} {'))
+    assert.match(block, /encode zstd gzip/)
+    assert.match(block, new RegExp(`@hub_${s.id}_open path /assets/\\*`))
+    assert.match(block, new RegExp(`@hub_${s.id}_ws header Upgrade websocket\\n\\thandle @hub_${s.id}_ws \\{`))
+    assert.equal(block.match(/flush_interval -1/g)?.length, 3, 'open paths, websockets and the rest')
+    assert.ok(block.indexOf('import authelia') > block.indexOf(`handle @hub_${s.id}_ws`), 'Authelia only in the catch-all')
+})
+
+test('start path: the root redirects there (subdomain and path)', () => {
+    const a = svc({ name: 'llama-swap', port: 8080, slug: 'llama-swap', startPath: 'ui/' })
+    assert.equal(a.startPath, '/ui/')
+    assert.match(render(base, [a]), /\tredir \/ \/ui\/ 302/)
+    const b = svc({ name: 'mcpo', port: 8200, mode: 'path', slug: 'mcpo', startPath: '/docs/' }, [a])
+    assert.match(render(base, [b]), /\tredir \/mcpo\/ \/mcpo\/docs\/ 302/)
+    assert.equal(svc({ startPath: '/' }).startPath, '')
+    assert.throws(() => svc({ startPath: '/a b' }), (e: unknown) => e instanceof ValidationError && e.field === 'startPath')
+    assert.throws(() => svc({ startPath: '/x}' }), (e: unknown) => e instanceof ValidationError && e.field === 'startPath')
+})
+
+test('WebSockets without Authelia only matter with Authelia on', () => {
+    assert.equal(svc({ auth: false, openWs: true }).openWs, false)
+})
+
+test('«Caddy a mano»: no route generated for it', () => {
+    const s = svc({ name: 'Raro', slug: 'raro', manual: true })
+    const out = render(base, [s])
+    assert.ok(!out.includes('raro.{$DOMAIN}'))
+    assert.match(out, /# @hub:sites \(sin servicios\)/)
+})

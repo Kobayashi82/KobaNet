@@ -32,6 +32,16 @@ export interface Service {
     auth: boolean
     /** With auth: paths of the service that skip Authelia («/rest/*» for Subsonic clients…). */
     open: string[]
+    /** The app starts at another path (llama-swap «/ui/», kokoro «/web/»): its root redirects there. '' = no. */
+    startPath: string
+    /** With auth: WebSocket connections skip Authelia (what ComfyUI needs for its live progress). */
+    openWs: boolean
+    /** No buffering in Caddy (flush_interval -1): answers that arrive bit by bit. */
+    stream: boolean
+    /** Compress the answers (encode zstd gzip). */
+    compress: boolean
+    /** The hub makes no Caddy route: it's written by hand in the base Caddyfile (anything special). */
+    manual: boolean
     /** K-Desktop commands (their ids) that open and close the program. Never reach Caddy. */
     openCmd: string
     closeCmd: string
@@ -49,6 +59,7 @@ const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
 const HOST = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$/
 const OPEN_PATH = /^\/[A-Za-z0-9._~\-/]*\*?$/
 const COMMAND_ID = /^[A-Za-z0-9_-]{1,64}$/
+const START_PATH = /^\/[A-Za-z0-9._~\-/]*$/
 
 // -- Paths the hub itself uses, and subdomains that are already something else.
 const RESERVED_PATHS = new Set(['api', 'wake', 'icons', 'health'])
@@ -105,6 +116,13 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         if (value && !COMMAND_ID.test(value)) throw new ValidationError(field, 'Comando de K-Desktop no válido')
         return value
     }
+    let startPath = text(raw.startPath)
+    if (startPath && !startPath.startsWith('/')) startPath = `/${startPath}`
+    if (startPath === '/') startPath = ''
+    if (startPath && (!START_PATH.test(startPath) || startPath.length > 100)) {
+        throw new ValidationError('startPath', 'Ruta no válida (ej. /ui/)')
+    }
+
     const openCmd = command('openCmd')
     const closeCmd = command('closeCmd')
 
@@ -122,6 +140,11 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         strip: mode === 'path' && bool(raw.strip, false),
         auth,
         open,
+        startPath,
+        openWs: auth && bool(raw.openWs, false),
+        stream: bool(raw.stream, false),
+        compress: bool(raw.compress, false),
+        manual: bool(raw.manual, false),
         openCmd,
         closeCmd,
     }
