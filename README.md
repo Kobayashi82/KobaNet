@@ -24,8 +24,8 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 - **Servicios:** se añaden desde la página (nombre, dónde está, puerto, ruta o subdominio). El hub genera las rutas
   de Caddy y las carga al momento, sin reiniciar nada.
 
-> Esta es la rama **sin Docker**: todo instalado en Alpine como servicios de OpenRC con `install.sh`. La versión con
-> Docker Compose está en la rama `ccr-8518c057-ud42jt`.
+> Todo se instala en Alpine como servicios de OpenRC con `install.sh`, sin Docker. Hay otras dos ramas: `con-docker`,
+> la misma idea con Docker Compose, y `antiguo`, la versión anterior del proyecto.
 
 ## Qué hay en el repositorio
 
@@ -55,7 +55,7 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 ```bash
 ssh root@mydomain.net                     # la primera vez, con la llave que pusiste al crearlo
 apk add git
-git clone -b sin-docker https://github.com/Kobayashi82/ProjectAI.git && cd ProjectAI
+git clone https://github.com/Kobayashi82/ProjectAI.git && cd ProjectAI
 ./install.sh                              # pregunta lo que falta, instala, configura y arranca todo
 ```
 

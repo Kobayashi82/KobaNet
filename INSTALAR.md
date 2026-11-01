@@ -42,7 +42,7 @@ Dentro del VPS:
 
 ```sh
 apk add git
-git clone -b sin-docker https://github.com/Kobayashi82/ProjectAI.git
+git clone https://github.com/Kobayashi82/ProjectAI.git
 cd ProjectAI
 ./install.sh
 ```
