@@ -72,19 +72,16 @@ El SSH del propio VPS sigue en el `22`, fuera de Docker.
 
 ## La Raspberry: k-wake
 
-```bash
-# En la Raspberry, con la carpeta rpi/ copiada:
-sudo ./install.sh          # la primera vez crea /etc/k-wake.env y se para
-sudo nano /etc/k-wake.env  # PC_MAC, PC_LAN_IP, BROADCAST y KWAKE_TOKEN (el mismo que en el .env del VPS)
-sudo ./install.sh          # instala y arranca el servicio
-```
+Lo que hay que poner en la Raspberry, paso a paso: **[rpi/README.md](rpi/README.md)**. En resumen: WireGuard conectado
+como `10.0.0.3`, copiar la carpeta `rpi/` y `sudo ./install.sh`. Pregunta lo que necesita y propone lo que puede
+averiguar solo: su IP de WireGuard, la MAC del PC si está encendido y el broadcast de la red de casa.
 
-Escucha solo en su dirección de WireGuard (`10.0.0.3:9099`):
+`k-wake` escucha solo en su dirección de WireGuard (`10.0.0.3:9099`):
 
-- `POST /wake`: manda el paquete mágico a la red de casa (al broadcast que pongas y a `255.255.255.255`, puertos 9 y 7).
+- `POST /wake`: manda el paquete mágico a la red de casa (al broadcast y a `255.255.255.255`, puertos 9 y 7).
 - `GET /status`: si el PC responde en la red de casa. Así la página distingue «apagado» de «encendido pero sin túnel».
 
-Las dos piden la cabecera `X-KWake-Token` si `KWAKE_TOKEN` tiene valor.
+Las dos piden la cabecera `X-KWake-Token`.
 
 ## La página
 
