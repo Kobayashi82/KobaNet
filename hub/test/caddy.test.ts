@@ -118,9 +118,28 @@ test('WebSockets without Authelia only matter with Authelia on', () => {
     assert.equal(svc({ auth: false, openWs: true }).openWs, false)
 })
 
-test('«Caddy a mano»: no route generated for it', () => {
-    const s = svc({ name: 'Raro', slug: 'raro', manual: true })
+test('«Caddy a mano»: what was written goes inside its block, as it is', () => {
+    const raw = 'import security_headers\n@ws header Upgrade websocket\nhandle @ws {\n\treverse_proxy 10.0.0.2:8188\n}\nhandle {\n\timport authelia\n\treverse_proxy 10.0.0.2:8188 # comentario }\n}'
+    const s = svc({ name: 'Raro', slug: 'raro', manual: true, caddy: raw })
     const out = render(base, [s])
-    assert.ok(!out.includes('raro.{$DOMAIN}'))
-    assert.match(out, /# @hub:sites \(sin servicios\)/)
+    assert.match(out, /^raro\.\{\$DOMAIN\} \{\n\timport security_headers\n\t@ws header Upgrade websocket\n\thandle @ws \{\n\t\treverse_proxy/m)
+    const p = svc({ name: 'Ruta', mode: 'path', slug: 'ruta', manual: true, caddy: 'reverse_proxy 10.0.0.2:9000' })
+    assert.match(render(base, [p]), new RegExp(`\thandle @hub_${p.id} \{\n\t\treverse_proxy 10\.0\.0\.2:9000\n\t\}`))
+})
+
+test('«Caddy a mano»: braces have to close inside it', () => {
+    const bad: [string, RegExp][] = [
+        ['}\nexample.com {\n\trespond hola', /de más/],
+        ['handle {\n\treverse_proxy x:1', /Falta una/],
+        ['respond "sin cerrar', /comillas/],
+        ['# @hub:sites', /@hub:/],
+        ['', /Escribe/],
+    ]
+    for (const [caddy, why] of bad) {
+        assert.throws(() => svc({ manual: true, caddy }), (e: unknown) => e instanceof ValidationError && e.field === 'caddy' && why.test(e.message), caddy)
+    }
+    // -- Braces inside quotes, placeholders and comments are fine.
+    assert.doesNotThrow(() => svc({ manual: true, caddy: 'respond "{ no cuenta" 200\nheader X-A {http.request.uri} # }}}' }))
+    // -- Without «a mano», whatever is in the field is dropped.
+    assert.equal(svc({ manual: false, caddy: 'x {' }).caddy, '')
 })

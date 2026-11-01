@@ -182,6 +182,13 @@ section { margin-top: 22px; }
 .switch-row b { display: block; font-size: 15px; font-weight: 600; }
 .switch-row small { display: block; font-size: 12.5px; color: var(--text-3); line-height: 1.4; margin-top: 2px; }
 
+.field textarea {
+  width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--glass-strong);
+  outline: 0; resize: vertical; font: 13px/1.5 ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; tab-size: 4;
+  white-space: pre; overflow-x: auto; user-select: text; -webkit-user-select: text; transition: border-color .2s, box-shadow .2s;
+}
+.field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.field.error textarea { border-color: var(--danger); }
 .adv { margin: 2px 0 12px; border-radius: 18px; border: 1px solid var(--line); background: var(--tile); }
 .adv summary { padding: 12px 14px; font-size: 14px; font-weight: 650; color: var(--text-2); cursor: pointer; list-style: none; }
 .adv summary::-webkit-details-marker { display: none; }

@@ -478,7 +478,7 @@ document.addEventListener('click', (e) => {
 const KDESKTOP_DEFAULTS = {
   name: 'K-Desktop', kind: 'kdesktop', target: 'pc', host: '', port: 2502, tls: false,
   mode: 'path', slug: 'kdesktop', strip: false, auth: false, open: [],
-  startPath: '', openWs: false, stream: false, compress: false, manual: false,
+  startPath: '', openWs: false, stream: false, compress: false, manual: false, caddy: '', caddy: '',
 }
 const NEW_DEFAULTS = {
   name: '', kind: 'web', target: 'pc', host: '', port: '', tls: false,
@@ -572,7 +572,12 @@ function editService(existing, defaults = NEW_DEFAULTS) {
         ${switchRow('openWs', 'WebSockets sin Authelia', 'Para apps que abren conexiones en directo sin la sesión (ComfyUI y su progreso).', s.openWs)}
         ${switchRow('stream', 'Sin búfer', 'Las respuestas salen según llegan (<code>flush_interval -1</code>): ComfyUI, chats de IA.', s.stream)}
         ${switchRow('compress', 'Comprimir', 'Respuestas comprimidas (<code>encode zstd gzip</code>).', s.compress)}
-        ${switchRow('manual', 'Caddy a mano', 'El hub no crea su ruta: la escribes tú en el Caddyfile base, fuera de las marcas <code># @hub</code>. La baldosa, el estado y los comandos siguen igual.', s.manual)}
+        ${switchRow('manual', 'Caddy a mano', 'Escribes tú lo que va dentro de su bloque de Caddy, para lo que estas opciones no cubren. Empieza con lo que el hub pondría.', s.manual)}
+        <label class="field" data-field="caddy" ${s.manual ? '' : 'hidden'}>
+          <span>Bloque de Caddy</span>
+          <textarea name="caddy" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off">${esc(s.caddy ?? '')}</textarea>
+          <small class="hint" data-caddy-hint></small>
+        </label>
       </details>
 
       ${isKd ? '' : `
@@ -604,8 +609,17 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     $('[data-hint="path"]', el).hidden = !path
     $('[data-hint="subdomain"]', el).hidden = path
     $('[data-row="strip"]', el).hidden = !path
-    $('[data-field="open"]', el).hidden = !F.auth.checked
-    $('[data-row="openWs"]', el).hidden = !F.auth.checked
+    // -- Written by hand: the options that build the block don't apply (the port still tells whether it's up).
+    const manual = F.manual.checked
+    $('[data-field="open"]', el).hidden = manual || !F.auth.checked
+    $('[data-row="openWs"]', el).hidden = manual || !F.auth.checked
+    for (const name of ['tls', 'auth', 'openWs', 'stream', 'compress']) if (manual) $(`[data-row="${name}"]`, el).hidden = true
+    if (!manual) for (const name of ['tls', 'auth', 'stream', 'compress']) $(`[data-row="${name}"]`, el).hidden = false
+    $('[data-row="strip"]', el).hidden = manual || !path
+    $('[data-field="startPath"]', el).hidden = manual
+    $('[data-field="caddy"]', el).hidden = !manual
+    const where = path ? `handle /${F.slug.value.trim() || 'ruta'}/* { … }` : `${F.slug.value.trim() || 'subdominio'}.${location.hostname} { … }`
+    $('[data-caddy-hint]', el).innerHTML = `Va tal cual dentro de <code>${esc(where)}</code>. <code>import authelia</code> pide la sesión${path ? '' : '; <code>import security_headers</code>, las cabeceras de seguridad'}. Si Caddy no lo acepta, no se guarda y verás por qué.`
     const kdUrl = $('.kd-url', el)
     if (kdUrl) kdUrl.textContent = serviceUrl({ mode: values.mode, slug: F.slug.value.trim() || 'kdesktop' })
   }
@@ -637,6 +651,43 @@ function editService(existing, defaults = NEW_DEFAULTS) {
 
   $('[data-cancel]', el).onclick = close
 
+  // -- What the form says, for saving and for the starting point of a hand-written block.
+  const formBody = () => ({
+    id: existing?.id,
+    name: F.name.value,
+    kind: s.kind,
+    target: values.target,
+    host: F.host.value,
+    port: Number(F.port.value),
+    tls: F.tls.checked,
+    mode: values.mode,
+    slug: F.slug.value,
+    strip: F.strip.checked,
+    auth: F.auth.checked,
+    open: F.open.value,
+    startPath: F.startPath.value,
+    openWs: F.openWs.checked,
+    stream: F.stream.checked,
+    compress: F.compress.checked,
+    manual: F.manual.checked,
+    caddy: F.caddy.value,
+    openCmd: F.openCmd?.value ?? '',
+    closeCmd: F.closeCmd?.value ?? '',
+  })
+
+  // -- Switching to «a mano» starts from what the hub would write with the options set so far.
+  F.manual.addEventListener('change', async () => {
+    sync()
+    if (!F.manual.checked || F.caddy.value.trim()) return
+    try {
+      const { caddy } = await api('api/services/preview', { method: 'POST', body: formBody() })
+      F.caddy.value = caddy
+      $('.form-error', el).textContent = ''
+    } catch (err) {
+      fail(new Error(`Para empezar desde lo que generaría el hub, completa antes lo de arriba: ${err.message}`))
+    }
+  })
+
   const fail = (err) => {
     el.querySelectorAll('.field.error').forEach((f) => f.classList.remove('error'))
     $('.form-error', el).textContent = err.message
@@ -651,26 +702,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     e.preventDefault()
     const submit = $('button[type="submit"]', form)
     submit.disabled = true
-    const body = {
-      name: F.name.value,
-      kind: s.kind,
-      target: values.target,
-      host: F.host.value,
-      port: Number(F.port.value),
-      tls: F.tls.checked,
-      mode: values.mode,
-      slug: F.slug.value,
-      strip: F.strip.checked,
-      auth: F.auth.checked,
-      open: F.open.value,
-      startPath: F.startPath.value,
-      openWs: F.openWs.checked,
-      stream: F.stream.checked,
-      compress: F.compress.checked,
-      manual: F.manual.checked,
-      openCmd: F.openCmd?.value ?? '',
-      closeCmd: F.closeCmd?.value ?? '',
-    }
+    const body = formBody()
     try {
       if (existing) await api(`api/services/${existing.id}`, { method: 'PUT', body })
       else await api('api/services', { method: 'POST', body })

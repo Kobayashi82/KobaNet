@@ -8,7 +8,7 @@ import { stat } from 'node:fs/promises'
 import http from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
-import { apply, CaddyError } from './caddy.ts'
+import { apply, CaddyError, inner } from './caddy.ts'
 import { config } from './config.ts'
 import { ActionError, Actions, type Notice } from './actions.ts'
 import * as kd from './kdesktop.ts'
@@ -335,6 +335,20 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
                 }
                 throw new HttpError(502, (err as Error).message)
             }
+        }
+
+        // -- What the hub would put inside the service's Caddy block: the starting point for writing it by hand.
+        if (method === 'POST' && path === '/api/services/preview') {
+            const body = (await readJson(req)) as Record<string, unknown>
+            const id = typeof body.id === 'string' ? body.id : undefined
+            const service = validateOr422({ ...body, manual: false }, [], id)
+            let text = inner(service).join('\n')
+            // -- A subdomain is a site of its own: friendlier names. Under a path they share the main domain's block
+            // -- with every other service, so there they keep the id to stay unique.
+            if (service.mode === 'subdomain') {
+                text = text.replaceAll(`@hub_${service.id}_open`, '@sin_authelia').replaceAll(`@hub_${service.id}_ws`, '@websockets')
+            }
+            return send(res, 200, { caddy: text })
         }
 
         if (method === 'POST' && path === '/api/services/order') {
