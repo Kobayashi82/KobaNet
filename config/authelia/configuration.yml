@@ -18,6 +18,9 @@ authentication_backend:
   file:
     path: '/var/lib/authelia/users.yml'
     watch: true
+    # -- «Kobayashi82» or «kobayashi82» to sign in: the names are stored in lower case (scripts/add-user.sh).
+    search:
+      case_insensitive: true
 
 session:
   cookies:

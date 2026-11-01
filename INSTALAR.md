@@ -162,7 +162,8 @@ tail -f /var/log/projectai/hub.log                # registros: hub.log, caddy.lo
 doas fail2ban-client status sshd                  # quién está baneado
 doas fail2ban-client set sshd unbanip 1.2.3.4     # desbanear una IP
 doas ./scripts/wg-peer.sh portatil 10.0.0.4       # otra máquina en el túnel
-doas ./scripts/add-user.sh otro                   # otro usuario de la web
+doas ./scripts/add-user.sh Otro                   # otro usuario de la web
+doas ./scripts/add-user.sh --password Kobayashi82  # cambiar la contraseña de la web
 ```
 
 El repositorio queda en `/root/ProjectAI`: por eso se actualiza con `doas sh -c '…'`.

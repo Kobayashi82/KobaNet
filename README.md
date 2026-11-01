@@ -129,7 +129,8 @@ El SSH del propio VPS es el `22`. Para añadir más (por ejemplo el puerto de en
 doas rc-service projectai-hub restart     # tras editar /etc/projectai/Caddyfile (o «Recargar Caddy» en la página)
 doas rc-status                            # cómo están los servicios
 tail -f /var/log/projectai/hub.log        # registros: hub.log, caddy.log, authelia.log
-doas ./scripts/add-user.sh otro           # otro usuario de Authelia
+doas ./scripts/add-user.sh Otro           # otro usuario de Authelia
+doas ./scripts/add-user.sh --password Kobayashi82   # cambiar su contraseña
 ```
 
 ## La Raspberry: k-wake

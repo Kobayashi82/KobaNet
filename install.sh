@@ -48,7 +48,9 @@ ask() {
     while :; do
         if [ -n "$2" ]; then printf '  %s [%s]: ' "$1" "$2"; else printf '  %s: ' "$1"; fi
         read -r answer
-        answer=$(echo "${answer:-$2}" | tr 'A-Z' 'a-z')
+        answer=${answer:-$2}
+        # -- Domains and system users always in lower case; the web user keeps how it was written (KEEP_CASE=1).
+        [ -n "${KEEP_CASE:-}" ] || answer=$(echo "$answer" | tr 'A-Z' 'a-z')
         echo "$answer" | grep -Eq "$3" && [ "$answer" != root ] && return
         echo "  $4"
     done
@@ -192,7 +194,9 @@ fi
 if [ ! -s /var/lib/authelia/users.yml ]; then
     interactive "Falta el usuario de Authelia"
     say "5/5 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
-    ask "Usuario de la web" "$ADMIN_USER" '^[a-z0-9._-]{1,64}$' "Solo minúsculas, números, punto, guion y guion bajo"
+    KEEP_CASE=1
+    ask "Usuario de la web (mayúsculas o minúsculas da igual al entrar)" "$ADMIN_USER" '^[A-Za-z0-9._-]{1,64}$' "Solo letras, números, punto, guion y guion bajo"
+    KEEP_CASE=
     web_user=$answer
     if [ -n "$user_pass" ]; then
         choose "¿Qué contraseña para la web?" "La misma que la de $ADMIN_USER en el VPS" "Otra"
