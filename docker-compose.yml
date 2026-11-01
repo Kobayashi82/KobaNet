@@ -98,7 +98,6 @@ services:
       - KWAKE_TOKEN=${KWAKE_TOKEN}
       - WAKE_TOKEN=${WAKE_TOKEN}
       - KDESKTOP_URL=${KDESKTOP_URL:-http://10.0.0.2:2502}
-      - ADMIN_GROUP=${ADMIN_GROUP:-admins}
     volumes:
       - ./data/hub:/data
       - ./config/caddy/Caddyfile:/etc/caddy/Caddyfile:ro

@@ -39,7 +39,7 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 
 ```bash
 make init        # crea .env: pon tu DOMAIN y vuelve a ejecutarlo
-make init        # secretos de Authelia, tokens, plantilla de WireGuard y tu usuario (grupo admins)
+make init        # secretos de Authelia, tokens, plantilla de WireGuard y tu usuario
 make up
 ```
 
@@ -52,7 +52,7 @@ apuntando al VPS. Caddy saca solo el certificado de cada subdominio nuevo la pri
   plantilla nueva en `data/wireguard/templates/server.conf` (la anterior queda como `.bak`). Si `wg0.conf` no se
   regenera, bórralo (`data/wireguard/wg_confs/wg0.conf`) y reinicia: se crea otra vez con las mismas claves.
   La línea enorme de `iptables` ya no hace falta: ahora son solo los puertos de `config/wireguard/nat.sh`.
-- **Authelia:** copia tu `users.yml` a `data/authelia/users.yml` y añade tu usuario al grupo `admins`. Si quieres
+- **Authelia:** copia tu `users.yml` a `data/authelia/users.yml` (los grupos ya no importan). Si quieres
   conservar la base de datos (`db.sqlite3`), pon la `encryption_key` antigua en `data/authelia/secrets/storage`.
 - **Caddy:** copia `caddy/data` a `data/caddy/data` para no pedir los certificados otra vez.
 - Ya no hacen falta: `api`, `front`, `filebrowser`, `navidrome`, `romm`, `mariadb`, la clave SSH privada del API
@@ -94,9 +94,9 @@ Las dos piden la cabecera `X-KWake-Token` si `KWAKE_TOKEN` tiene valor.
   al pulsarla ofrece encenderlo.
 - **Menú de cada baldosa:** clic derecho en el ordenador (un menú junto al ratón) o dejar pulsado en el móvil (sube
   desde abajo). Tiene *Abrir la web*, *Abrir programa* / *Cerrar programa* si el servicio tiene comandos de K-Desktop,
-  *Encender y abrir* con el PC apagado (ver más abajo) y, para `admins`, *Editar*. Pulsar un servicio cerrado también
+  *Encender y abrir* con el PC apagado (ver más abajo) y *Editar*. Pulsar un servicio cerrado también
   lo abre.
-- **Lápiz** (solo el grupo `admins` de Authelia): añadir, cambiar, ordenar y quitar servicios; «Añadir K-Desktop»;
+- **Lápiz:** añadir, cambiar, ordenar y quitar servicios; «Añadir K-Desktop»;
   «Encender desde K-Desktop» (los datos para su opción «Encender mediante URL») y «Recargar Caddy».
 
 El estado lo comprueba el hub una vez para todos (cada 5 s con la página abierta, cada 30 s sin ella) y lo manda en
@@ -138,7 +138,6 @@ editor del servicio eliges cuál es cuál.
 - **Cerrar programa:** igual, hasta que deja de responder.
 - **Encender y abrir:** con el PC apagado, lo enciende por la Raspberry, espera a que K-Desktop responda y entonces
   abre el programa. Si K-Desktop no aparece (por ejemplo, Windows se queda en la pantalla de inicio de sesión), avisa.
-- Abrir y cerrar lo puede hacer cualquier usuario de Authelia; emparejar y elegir comandos, solo `admins`.
 - El token nunca llega al navegador. Si se revoca en K-Desktop, el hub lo olvida y pide emparejar otra vez.
 
 ## Seguridad
@@ -158,7 +157,7 @@ cd hub
 npm install            # solo TypeScript y los tipos, para comprobar
 npm run check          # tsc
 npm test               # validación y Caddyfile generado
-npm run dev            # sin Authelia, todo el mundo es admin; necesita algo en 127.0.0.1:2019 para /load
+npm run dev            # sin Authelia; necesita algo en 127.0.0.1:2019 para /load
 ```
 
 `hub/public/kd.css` es el de K-Desktop (`src/KDesktop.Core/Web/kd.css`): si cambia allí, se copia aquí.

@@ -46,11 +46,11 @@ if [ -f "$template" ] && ! cmp -s config/wireguard/server.conf "$template"; then
 fi
 cp config/wireguard/server.conf "$template"
 
-# -- First Authelia user, in the admin group.
+# -- The Authelia user (you).
 if [ ! -s data/authelia/users.yml ]; then
     printf 'Usuario de Authelia: '
     read -r user
-    ./scripts/add-user.sh "$user" 1
+    ./scripts/add-user.sh "$user"
 fi
 
 echo

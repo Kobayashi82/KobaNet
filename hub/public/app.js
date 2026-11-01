@@ -21,7 +21,7 @@ const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
-let me = { admin: false }
+let me = {}
 let state = null
 let editing = false
 
@@ -231,7 +231,7 @@ function renderServices() {
   }
   grid.innerHTML = tiles.join('')
   $('#empty').hidden = list.length > 0 || editing
-  if (!list.length && !editing && me.admin) $('#empty').textContent = 'Todavía no hay servicios. Pulsa el lápiz para añadir uno.'
+  if (!list.length && !editing) $('#empty').textContent = 'Todavía no hay servicios. Pulsa el lápiz para añadir uno.'
 }
 
 function render() {
@@ -327,7 +327,7 @@ function menuItems(s) {
     items.push({ go: 'close', icon: 'stop', label: 'Cerrar programa', sub: paired ? 'Con su comando de K-Desktop' : 'Falta emparejar el hub con K-Desktop', cls: 'danger', disabled: !paired })
   }
   if (pcOff && !s.openCmd) items.push({ go: 'wake', icon: 'power', label: 'Encender el PC', sub: canWake ? '' : 'La Raspberry no está conectada', cls: 'accent', disabled: !canWake })
-  if (me.admin) items.push({ go: 'edit', icon: 'edit', label: 'Editar', sub: '' })
+  items.push({ go: 'edit', icon: 'edit', label: 'Editar', sub: '' })
   return items
 }
 
@@ -809,7 +809,7 @@ function setupChrome() {
 
   const toggle = $('#editToggle')
   toggle.innerHTML = icon('edit')
-  toggle.hidden = !me.admin
+  toggle.hidden = false
   toggle.onclick = () => {
     editing = !editing
     toggle.setAttribute('aria-pressed', String(editing))

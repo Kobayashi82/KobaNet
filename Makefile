@@ -22,8 +22,8 @@ reload:
 logs:
 	@$(DC) logs -f --tail=100
 
-# -- Adds a user to Authelia: make user NAME=pepe [ADMIN=1]
+# -- Adds a user to Authelia: make user NAME=pepe
 user:
-	@./scripts/add-user.sh "$(NAME)" "$(ADMIN)"
+	@./scripts/add-user.sh "$(NAME)"
 
 .PHONY: all init up down restart reload logs user

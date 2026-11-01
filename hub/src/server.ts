@@ -63,20 +63,17 @@ async function readJson(req: http.IncomingMessage): Promise<unknown> {
     }
 }
 
+// -- One person uses this: whoever got through Authelia can do everything.
 interface Me {
     user: string
     name: string
-    admin: boolean
 }
 
 function who(req: http.IncomingMessage): Me | null {
-    if (config.dev) return { user: 'dev', name: 'Dev', admin: true }
+    if (config.dev) return { user: 'dev', name: 'Dev' }
     const user = String(req.headers['remote-user'] ?? '').trim()
     if (!user) return null
-    const groups = String(req.headers['remote-groups'] ?? '')
-        .split(',')
-        .map((g) => g.trim())
-    return { user, name: String(req.headers['remote-name'] ?? '').trim() || user, admin: groups.includes(config.adminGroup) }
+    return { user, name: String(req.headers['remote-name'] ?? '').trim() || user }
 }
 
 /** Changes only from the page itself: another site can't make the browser send them (Authelia's cookie goes along). */
@@ -150,10 +147,6 @@ async function commit(next: Service[]) {
     services = next
     monitor.setServices(services)
     broadcast()
-}
-
-function requireAdmin(me: Me) {
-    if (!me.admin) throw new HttpError(403, `Solo el grupo «${config.adminGroup}» puede cambiar los servicios`)
 }
 
 // ── server-sent events ───────────────────────────────────────────────
@@ -264,12 +257,10 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
         }
 
         if (method === 'GET' && path === '/api/wake-link') {
-            requireAdmin(me)
             return send(res, 200, { enabled: !!config.wakeToken, path: '/wake', header: config.wakeHeader, token: config.wakeToken })
         }
 
         if (method === 'POST' && path === '/api/services') {
-            requireAdmin(me)
             const body = await readJson(req)
             const service = validateOr422(body, services)
             await commit([...services, service])
@@ -279,7 +270,6 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
 
         const one = path.match(/^\/api\/services\/([a-f0-9]{8})$/)
         if (one) {
-            requireAdmin(me)
             const index = services.findIndex((s) => s.id === one[1])
             if (index < 0) throw new HttpError(404, 'Ese servicio ya no existe')
             if (method === 'PUT') {
@@ -296,7 +286,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
             }
         }
 
-        // -- Open / close a service's program with its K-Desktop commands (any signed-in user).
+        // -- Open / close a service's program with its K-Desktop commands.
         const act = path.match(/^\/api\/services\/([a-f0-9]{8})\/(open|close)$/)
         if (act && method === 'POST') {
             await readJson(req)
@@ -312,9 +302,8 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
             }
         }
 
-        // -- Pairing with K-Desktop and its commands (admins).
+        // -- Pairing with K-Desktop and its commands.
         if (path === '/api/kdesktop') {
-            requireAdmin(me)
             if (method === 'GET') return send(res, 200, { ...kd.pairingInfo(), online: monitor.state.kdesktop.online })
             if (method === 'POST') {
                 const body = (await readJson(req)) as { code?: unknown }
@@ -337,7 +326,6 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
         }
 
         if (method === 'GET' && path === '/api/kdesktop/commands') {
-            requireAdmin(me)
             try {
                 return send(res, 200, { commands: await kd.catalog() })
             } catch (err) {
@@ -350,7 +338,6 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
         }
 
         if (method === 'POST' && path === '/api/services/order') {
-            requireAdmin(me)
             const body = (await readJson(req)) as { ids?: unknown }
             const ids = Array.isArray(body.ids) ? body.ids : []
             const byId = new Map(services.map((s) => [s.id, s]))
@@ -363,7 +350,6 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
         }
 
         if (method === 'POST' && path === '/api/caddy/reload') {
-            requireAdmin(me)
             await commit(services)
             return send(res, 200, { ok: true })
         }
