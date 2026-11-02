@@ -131,7 +131,6 @@ function elapsed(since) {
 
 function statusItem(el, { kind, iconName, title, text, detail, action = '' }) {
   el.className = `st ${kind}`
-  el.title = detail
   el.innerHTML = `
     <span class="st-icon">${icon(iconName)}</span>
     <span class="st-text"><b>${title}</b><small>${esc(text)}</small></span>
