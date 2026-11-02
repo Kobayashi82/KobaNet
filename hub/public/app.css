@@ -18,6 +18,7 @@
 /* -- The pencil: K-Desktop's soft gold; editing, the full gold. */
 #editToggle { color: color-mix(in srgb, var(--accent-text) 85%, transparent); }
 #editToggle:hover { color: var(--accent-text); }
+#editToggle[aria-pressed="true"] { color: var(--on-accent); }
 .icon-btn[aria-pressed="true"] { background: var(--gold); color: var(--on-accent); box-shadow: 0 6px 18px var(--accent-glow); }
 
 .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); margin-right: 6px; transition: background .3s; }

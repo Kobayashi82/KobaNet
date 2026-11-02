@@ -441,6 +441,23 @@ document.addEventListener('contextmenu', (e) => {
   }
 })
 
+function setEditing(on) {
+  if (editing === on) return
+  editing = on
+  const toggle = $('#editToggle')
+  toggle.setAttribute('aria-pressed', String(editing))
+  toggle.setAttribute('aria-label', editing ? 'Terminar' : 'Editar servicios')
+  render()
+}
+
+// -- Edit mode ends with a click anywhere that isn't the services, their tools, an open sheet or menu, or Escape.
+document.addEventListener('click', (e) => {
+  if (editing && !e.target.closest('.services, #editTools, #editToggle, .sheet-back, .ctx, .toasts')) setEditing(false)
+})
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && editing && !document.querySelector('.sheet-back, .ctx')) setEditing(false)
+})
+
 document.addEventListener('click', (e) => {
   // -- The click that ends a long press doesn't open the link.
   if (justPressed() && e.target.closest('.services a.tile')) return void e.preventDefault()
@@ -857,12 +874,7 @@ function setupChrome() {
   const toggle = $('#editToggle')
   toggle.innerHTML = icon('edit')
   toggle.hidden = false
-  toggle.onclick = () => {
-    editing = !editing
-    toggle.setAttribute('aria-pressed', String(editing))
-    toggle.setAttribute('aria-label', editing ? 'Terminar' : 'Editar servicios')
-    render()
-  }
+  toggle.onclick = () => setEditing(!editing)
   $('#wakeLinkBtn').innerHTML = `${icon('link')}Encender desde K-Desktop`
   $('#wakeLinkBtn').onclick = showWakeLink
   $('#reloadBtn').innerHTML = `${icon('refresh')}Recargar Caddy`
