@@ -188,6 +188,36 @@ function tileWhere(s) {
   return state.pc.online ? 'Esperando a K-Desktop…' : 'Encendiendo el PC…'
 }
 
+/**
+ * The line under the name, whole if possible: smaller and smaller (11 → 8.5 px) until it fits in one line, and if it
+ * still doesn't, in two lines broken after the subdomain's dot (voice-assistance. / kobayashi82.net) at 10 px.
+ */
+function fitWhere(el) {
+  const text = el.dataset.text ?? el.textContent
+  el.dataset.text = text
+  el.classList.remove('two')
+  el.textContent = text
+  for (let size = 11; size >= 8.5; size -= 0.5) {
+    el.style.fontSize = `${size}px`
+    if (el.scrollWidth <= el.clientWidth) return
+  }
+  const dot = text.indexOf('.')
+  if (dot > 0) el.innerHTML = `${esc(text.slice(0, dot + 1))}<wbr>${esc(text.slice(dot + 1))}`
+  el.classList.add('two')
+  el.style.fontSize = '10px'
+}
+
+const fitAllWhere = () => document.querySelectorAll('.services .tile-where').forEach(fitWhere)
+let fitQueued = false
+addEventListener('resize', () => {
+  if (fitQueued) return
+  fitQueued = true
+  requestAnimationFrame(() => {
+    fitQueued = false
+    fitAllWhere()
+  })
+})
+
 // -- What the tiles are made of (not their state): when it doesn't change, only their state is updated,
 // -- so the tiles don't play their entrance again every few seconds.
 let tilesKey = ''
@@ -202,7 +232,12 @@ function renderServices() {
       if (!tile) continue
       tile.className = tileClass(s)
       tile.style.setProperty('--tint', tileTint(s))
-      tile.querySelector('.tile-where').textContent = tileWhere(s)
+      const where = tile.querySelector('.tile-where')
+      const text = tileWhere(s)
+      if (where.dataset.text !== text) {
+        where.dataset.text = text
+        fitWhere(where)
+      }
     }
     return
   }
@@ -229,6 +264,7 @@ function renderServices() {
     }
   }
   grid.innerHTML = tiles.join('')
+  fitAllWhere()
   $('#empty').hidden = list.length > 0 || editing
   if (!list.length && !editing) $('#empty').textContent = 'Todavía no hay servicios. Pulsa el lápiz para añadir uno.'
 }
