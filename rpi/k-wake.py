@@ -87,22 +87,28 @@ def ping(host):
         return False
 
 
-# The hub asks every few seconds: the answer is kept for a moment.
-_lan_lock = threading.Lock()
-_lan_cache = (0.0, None)
+# Whether the PC answers on the house network, checked in the background every few seconds: /status answers at once
+# with the last result. Checking on demand took more than the VPS waits when the PC is off (each port waits for its
+# timeout), and the Raspberry showed as disconnected.
+_lan_state = None
+
+
+def _check_lan():
+    return any(tcp_open(PC_LAN_IP, p) for p in PC_PORTS) or ping(PC_LAN_IP)
+
+
+def _watch_lan():
+    global _lan_state
+    while True:
+        try:
+            _lan_state = _check_lan()
+        except Exception as err:  # never let the thread die
+            print(f"k-wake: comprobando el PC: {err}", flush=True)
+        time.sleep(3)
 
 
 def pc_on_lan():
-    global _lan_cache
-    if not PC_LAN_IP:
-        return None
-    with _lan_lock:
-        at, value = _lan_cache
-        if time.monotonic() - at < 3:
-            return value
-        value = any(tcp_open(PC_LAN_IP, p) for p in PC_PORTS) or ping(PC_LAN_IP)
-        _lan_cache = (time.monotonic(), value)
-        return value
+    return _lan_state if PC_LAN_IP else None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -144,6 +150,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    if PC_LAN_IP:
+        threading.Thread(target=_watch_lan, daemon=True).start()
     host, _, port = LISTEN.rpartition(":")
     server = ThreadingHTTPServer((host, int(port)), Handler)
     print(f"k-wake: escuchando en {LISTEN}", flush=True)
