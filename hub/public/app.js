@@ -189,22 +189,18 @@ function tileWhere(s) {
 }
 
 /**
- * The line under the name, whole if possible: smaller and smaller (11 → 8.5 px) until it fits in one line, and if it
- * still doesn't, in two lines broken after the subdomain's dot (voice-assistance. / kobayashi82.net) at 10 px.
+ * The line under the name, whole and always the same size: in one line if it fits, otherwise in two, broken after the
+ * subdomain's dot (voice-assistance. / kobayashi82.net).
  */
 function fitWhere(el) {
   const text = el.dataset.text ?? el.textContent
   el.dataset.text = text
   el.classList.remove('two')
   el.textContent = text
-  for (let size = 11; size >= 8.5; size -= 0.5) {
-    el.style.fontSize = `${size}px`
-    if (el.scrollWidth <= el.clientWidth) return
-  }
+  if (el.scrollWidth <= el.clientWidth) return
   const dot = text.indexOf('.')
   if (dot > 0) el.innerHTML = `${esc(text.slice(0, dot + 1))}<wbr>${esc(text.slice(dot + 1))}`
   el.classList.add('two')
-  el.style.fontSize = '10px'
 }
 
 const fitAllWhere = () => document.querySelectorAll('.services .tile-where').forEach(fitWhere)
