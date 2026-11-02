@@ -214,7 +214,7 @@ function renderServices() {
       : `<span class="mono" style="--tint:${tint(s.name)}">${esc(monogram(s.name))}</span>`
     return `
       <div class="tile-wrap" style="--n:${n}">
-        <a class="${tileClass(s)}" style="--n:${n};--tint:${tileTint(s)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}" title="${esc(s.name)} · clic derecho: más opciones">
+        <a class="${tileClass(s)}" style="--n:${n};--tint:${tileTint(s)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}">
           ${editing ? `<span class="tile-badge">${icon('edit')}</span>` : ''}
           <span class="tile-dot"></span>
           <span class="tile-icon">${art}</span>
