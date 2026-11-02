@@ -263,7 +263,6 @@ function connect() {
   const events = new EventSource('api/events')
   events.addEventListener('state', (e) => {
     conn.className = 'conn-dot live'
-    conn.title = 'En directo'
     applyState({ ...JSON.parse(e.data) })
   })
   events.addEventListener('notice', (e) => {
@@ -272,7 +271,6 @@ function connect() {
   })
   events.onerror = async () => {
     conn.className = 'conn-dot lost'
-    conn.title = 'Reconectando…'
     // -- If it was the session (Authelia), go log in again; otherwise EventSource reconnects by itself.
     try {
       const res = await fetch('api/state', { redirect: 'manual' })
@@ -363,7 +361,7 @@ function menuAt(s, x, y) {
   menu.className = 'ctx'
   menu.setAttribute('role', 'menu')
   menu.innerHTML = `<div class="ctx-head"><b>${esc(s.name)}</b><span>${esc(stateText(s))}</span></div>` +
-    menuItems(s).map((i) => `<button class="ctx-item ${i.cls ?? ''}" type="button" role="menuitem" data-go="${i.go}" ${i.disabled ? 'disabled' : ''} title="${esc(i.sub ?? '')}">
+    menuItems(s).map((i) => `<button class="ctx-item ${i.cls ?? ''}" type="button" role="menuitem" data-go="${i.go}" ${i.disabled ? 'disabled' : ''}>
       ${icon(i.icon)}<span>${esc(i.label)}</span></button>`).join('')
   document.body.append(menu)
   // -- Next to the pointer, but always inside the window.
@@ -862,7 +860,7 @@ function setupChrome() {
   toggle.onclick = () => {
     editing = !editing
     toggle.setAttribute('aria-pressed', String(editing))
-    toggle.title = editing ? 'Terminar' : 'Editar servicios'
+    toggle.setAttribute('aria-label', editing ? 'Terminar' : 'Editar servicios')
     render()
   }
   $('#wakeLinkBtn').innerHTML = `${icon('link')}Encender desde K-Desktop`
