@@ -62,7 +62,7 @@ function kwakeHeaders(): Record<string, string> {
 async function kwakeStatus(): Promise<{ online: boolean; lan: boolean | null }> {
     if (!config.kwakeUrl) return { online: false, lan: null }
     try {
-        const res = await fetch(`${config.kwakeUrl}/status`, { headers: kwakeHeaders(), signal: AbortSignal.timeout(3000) })
+        const res = await fetch(`${config.kwakeUrl}/status`, { headers: kwakeHeaders(), signal: AbortSignal.timeout(5000) })
         if (!res.ok) return { online: false, lan: null }
         const body = (await res.json()) as { pc?: { lan?: unknown } }
         return { online: true, lan: typeof body.pc?.lan === 'boolean' ? body.pc.lan : null }
