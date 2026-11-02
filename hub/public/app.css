@@ -101,6 +101,11 @@ section { margin-top: 22px; }
 }
 
 .services { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
+/* -- A tile can be narrower than its longest text (that text ends in «…»): otherwise a long subdomain pushes the
+   -- last tile of the row out of the screen. */
+.services > *, .services .tile { min-width: 0; }
+/* -- Every tile of a row as tall as the tallest one (a name in two lines). */
+.tile-wrap > .tile { height: 100%; }
 .services .tile { text-decoration: none; color: inherit; min-height: 118px; padding-top: 18px; cursor: pointer; }
 .services .tile.off { --tint: 140, 140, 140; }
 .services .tile.off .tile-icon { filter: grayscale(.85); opacity: .55; }
@@ -220,9 +225,14 @@ section { margin-top: 22px; }
 .kv code button { flex: none; color: var(--accent-text); font-weight: 650; font-family: inherit; font-size: 13px; }
 
 @media (max-width: 420px) {
-  .services { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .services { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .field-row > .field.port { flex-basis: 96px; }
 }
 
 /* -- Holding a tile opens its menu: not the phone's own link menu or a text selection. */
 .services a.tile { -webkit-touch-callout: none; -webkit-user-drag: none; touch-action: manipulation; }
+
+/* -- Very narrow phones: two per row, three would be too tight to read. */
+@media (max-width: 359px) {
+  .services { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
