@@ -84,7 +84,7 @@ Todas van al principio. Después instala solo, sin preguntar nada más.
 
 Lo que hace después, solo, en este orden:
 
-1. Instala los paquetes y crea un swap de 1 GB.
+1. Instala los paquetes, actualiza los que ya hubiera (`apk upgrade`) y crea un swap de 1 GB.
 2. Crea tu usuario con su llave.
 3. Cierra el SSH: solo tu usuario, solo con llave, sin root. Antes comprueba que tu usuario tiene llave y contraseña;
    si falta algo, se para sin tocar nada.
@@ -98,7 +98,8 @@ Lo que hace después, solo, en este orden:
    correo, la cuenta de envío `vault@`. Tu cuenta la creas tú: [VAULTWARDEN.md](VAULTWARDEN.md).
 9. Si elegiste FileBrowser: crea su disco de 1 GB y lo monta en `https://drive.tudominio.net`, detrás de
    Authelia ([FILEBROWSER.md](FILEBROWSER.md)).
-10. Monta las copias de seguridad diarias: [COPIAS.md](COPIAS.md).
+10. Monta las copias de seguridad diarias ([COPIAS.md](COPIAS.md)), los avisos por correo y la actualización
+    de los sábados ([AVISOS.md](AVISOS.md)). Si se ha instalado un kernel nuevo, al final te pide reiniciar.
 
 Al final hace unas comprobaciones y te enseña un resumen.
 

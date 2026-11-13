@@ -1,0 +1,84 @@
+#!/bin/sh
+# ProjectAI: every 15 minutes, checks that the VPS is fine and emails you only when that changes (a new problem, or
+# one that's gone). A stopped service is started once before counting as a problem. Installed as
+# /etc/periodic/15min/projectai-check by install.sh; by hand: doas /etc/periodic/15min/projectai-check
+#
+# What it checks: the services (only those set up in projectai.conf), the free space of the disk and of FileBrowser's
+# disk, the free memory, and that the daily backup is recent. The last state is in /var/lib/projectai-check/state.
+set -u
+[ -r /etc/projectai/projectai.conf ] && . /etc/projectai/projectai.conf
+STATE_DIR=/var/lib/projectai-check
+mkdir -p "$STATE_DIR"
+chmod 700 "$STATE_DIR"
+
+problems=
+fixed=
+add() { problems="$problems$1
+"; }
+
+# -- The services: the base ones and the optional ones that are set up.
+services="projectai-wg projectai-authelia projectai-caddy projectai-hub sshd fail2ban crond"
+[ "${MAIL:-}" = yes ] && services="$services maddy"
+[ "${WEBMAIL:-}" = yes ] && services="$services php-fpm84"
+[ "${GITEA:-}" = yes ] && services="$services gitea"
+[ "${VAULTWARDEN:-}" = yes ] && services="$services vaultwarden"
+[ "${FILEBROWSER:-}" = yes ] && services="$services filebrowser"
+for svc in $services; do
+    rc-service -q "$svc" status 2>/dev/null && continue
+    # -- Stopped: started once. If it stays up, it's reported as fixed (once), not as a problem.
+    rc-service -q "$svc" start >/dev/null 2>&1
+    sleep 3
+    if rc-service -q "$svc" status 2>/dev/null; then
+        fixed="$fixed- $svc estaba parado: lo he vuelto a arrancar
+"
+    else
+        add "El servicio $svc está parado y no arranca (doas rc-service $svc start; mira su registro)"
+    fi
+done
+
+# -- Free space: the VPS's disk (everything stops when it's full) and FileBrowser's.
+use=$(df -P / | awk 'NR == 2 { sub("%", "", $5); print $5 }')
+[ "${use:-0}" -lt 90 ] || add "El disco del VPS está al $use% ($(df -Ph / | awk 'NR == 2 { print $4 }') libres): si se llena, se para todo"
+if [ "${FILEBROWSER:-}" = yes ] && mountpoint -q /srv/archivos; then
+    use=$(df -P /srv/archivos | awk 'NR == 2 { sub("%", "", $5); print $5 }')
+    [ "${use:-0}" -lt 95 ] || add "El disco de FileBrowser está al $use% ($(df -Ph /srv/archivos | awk 'NR == 2 { print $4 }') libres)"
+fi
+
+# -- Memory: what's still available (counting the cache it can free), and how much swap is in use.
+avail=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo)
+[ "${avail:-999}" -ge 150 ] || add "Queda poca memoria: ${avail} MB disponibles (y $(free -m | awk '/^Swap:/ { print $3 }') MB de swap en uso)"
+
+# -- The daily backup: the newest one can't be older than a day and a bit.
+newest=$(ls -1t /var/backups/projectai/vps-*.tar.gz 2>/dev/null | head -n1)
+if [ -z "$newest" ]; then
+    add "No hay ninguna copia de seguridad en /var/backups/projectai"
+elif [ $(( $(date +%s) - $(stat -c %Y "$newest") )) -gt $((26 * 3600)) ]; then
+    add "La última copia de seguridad es de hace más de un día ($(basename "$newest")): grep projectai-backup /var/log/messages"
+fi
+
+# -- Only what changed since last time is sent.
+printf '%s' "$problems" | sort > "$STATE_DIR/now"
+touch "$STATE_DIR/state"
+new=$(comm -13 "$STATE_DIR/state" "$STATE_DIR/now")
+gone=$(comm -23 "$STATE_DIR/state" "$STATE_DIR/now")
+
+sent=0
+if [ -n "$new" ] || [ -n "$fixed" ]; then
+    {
+        if [ -n "$new" ]; then echo "Problemas nuevos:"; echo "$new" | sed 's/^/- /'; echo; fi
+        [ -z "$fixed" ] || { echo "Arreglado solo:"; printf '%s' "$fixed"; echo; }
+        still=$(comm -12 "$STATE_DIR/state" "$STATE_DIR/now")
+        [ -z "$still" ] || { echo "Siguen de antes:"; echo "$still" | sed 's/^/- /'; echo; }
+        echo "Memoria disponible: ${avail} MB · disco: $(df -Ph / | awk 'NR == 2 { print $5 " usado, " $4 " libres" }')"
+    } | /usr/local/sbin/projectai-notify "$([ -n "$new" ] && echo 'Problema en el VPS' || echo 'Servicio rearrancado')" && sent=1
+elif [ -n "$gone" ]; then
+    {
+        echo "Ya está bien:"; echo "$gone" | sed 's/^/- /'
+        [ ! -s "$STATE_DIR/now" ] || { echo; echo "Siguen:"; sed 's/^/- /' "$STATE_DIR/now"; }
+    } | /usr/local/sbin/projectai-notify "Resuelto" && sent=1
+else
+    sent=1
+fi
+# -- If the mail couldn't go (maddy down, say), the state stays: it's tried again in 15 minutes.
+[ "$sent" = 0 ] || mv "$STATE_DIR/now" "$STATE_DIR/state"
+exit 0

@@ -341,6 +341,13 @@ if ! grep -Eq '^[^#@].*/community/?$' /etc/apk/repositories; then
     ok "Activado el repositorio community"
 fi
 apk update -q
+# -- Everything already installed, up to date too (apk add alone never updates). A new kernel needs a reboot: said at
+# -- the end.
+apk_log=$(mktemp)
+apk upgrade --no-progress > "$apk_log" 2>&1 || { tail -n 20 "$apk_log"; rm -f "$apk_log"; die "apk upgrade ha fallado"; }
+upgraded=$(grep -c 'Upgrading' "$apk_log" || true)
+rm -f "$apk_log"
+if [ "$upgraded" -gt 0 ]; then ok "Actualizados $upgraded paquetes del sistema"; else ok "El sistema ya estaba al día"; fi
 apk add -q openssh doas fail2ban iptables wireguard-tools caddy nodejs curl openssl tzdata libqrencode-tools ca-certificates sqlite
 node -e 'process.exit(+process.versions.node.split(".")[0] >= 22 ? 0 : 1)' ||
     die "El hub necesita Node 22 o más (hay $(node --version)): usa una versión de Alpine más nueva"
@@ -985,6 +992,53 @@ rc-update add crond default >/dev/null 2>&1 || true
 rc-service crond start >/dev/null 2>&1 || true
 ok "Cada día a las 02:00 en /var/backups/projectai (las últimas ${BACKUP_KEEP:-3}; el PC se las lleva, ver COPIAS.md)"
 
+# ── notices and weekly updates ───────────────────────────────────────
+
+say "Avisos y actualizaciones"
+install -m 755 config/notify/projectai-notify /usr/local/sbin/projectai-notify
+install -m 755 config/notify/projectai-check /etc/periodic/15min/projectai-check
+install -m 755 config/notify/projectai-upgrade /etc/periodic/weekly/projectai-upgrade
+notify_new=
+if [ "$MAIL" = yes ]; then
+    # -- The notices go out with vps@<domain>, an account that only sends (no mailbox). Its password, the one already
+    # -- in /etc/projectai/notify.conf, or a new random one.
+    notify_pass=$(sed -n 's/^NOTIFY_PASS=//p' /etc/projectai/notify.conf 2>/dev/null || true)
+    if [ -z "$notify_pass" ]; then
+        notify_pass=$(openssl rand -hex 24)
+        if maddy_run creds list 2>/dev/null | grep -qx "vps@$DOMAIN"; then
+            printf '%s\n' "$notify_pass" | maddy_run creds password "vps@$DOMAIN" >/dev/null 2>&1 ||
+                die "No se pudo cambiar la contraseña de vps@$DOMAIN en maddy"
+        else
+            printf '%s\n' "$notify_pass" | maddy_run creds create "vps@$DOMAIN" >/dev/null 2>&1 ||
+                die "No se pudo crear vps@$DOMAIN en maddy"
+        fi
+        umask 077
+        printf '# Written by install.sh: the password of vps@%s (maddy), which sends the notices.\nNOTIFY_PASS=%s\n' \
+            "$DOMAIN" "$notify_pass" > /etc/projectai/notify.conf
+        umask 022
+        chmod 600 /etc/projectai/notify.conf
+        notify_new=1
+    fi
+    notify_pass=
+    # -- Who gets them: NOTIFY_TO, or else your mailbox (the first one that isn't a sending account).
+    if [ -z "${NOTIFY_TO:-}" ]; then
+        NOTIFY_TO=$(maddy_run creds list 2>/dev/null | grep -vE "^(vps|vault)@" | head -n1 || true)
+        [ -z "$NOTIFY_TO" ] || set_conf NOTIFY_TO "$NOTIFY_TO"
+    fi
+    if [ -n "${NOTIFY_TO:-}" ]; then
+        if [ -n "$notify_new" ]; then
+            printf 'A partir de ahora este VPS te escribe aquí cuando algo falla, cuando se arregla y cuando se\nactualiza (los sábados por la noche). Ver AVISOS.md.\n' |
+                /usr/local/sbin/projectai-notify "Avisos activados" && ok "Correo de prueba enviado a $NOTIFY_TO" ||
+                warn "No se pudo enviar el correo de prueba a $NOTIFY_TO (¿maddy en marcha?)"
+        fi
+        ok "Avisos a $NOTIFY_TO: cada 15 min si algo cambia, y la actualización de los sábados (03:00)"
+    else
+        warn "Sin NOTIFY_TO en $CONF: los avisos solo van a /var/log/messages"
+    fi
+else
+    warn "Sin correo propio (MAIL=no): los avisos solo van a /var/log/messages (grep projectai /var/log/messages)"
+fi
+
 # ── checks ───────────────────────────────────────────────────────────
 
 say "Comprobaciones"
@@ -1080,6 +1134,12 @@ cat <<EOF
 
   Antes de cerrar esta sesión, comprueba en otra ventana que entras: ssh $ADMIN_USER@$DOMAIN
 EOF
+# -- A new kernel was installed (the running one's modules are gone): it only takes effect after a reboot.
+if [ ! -d "/lib/modules/$(uname -r)" ]; then
+    say "Reinicia el VPS"
+    echo "  Se ha instalado un kernel nuevo. Cuando hayas comprobado que entras por SSH: doas reboot (vuelve en ~30 s;"
+    echo "  todo arranca solo)."
+fi
 
 if [ -n "$keyfile" ]; then
     say "Tu llave privada nueva"

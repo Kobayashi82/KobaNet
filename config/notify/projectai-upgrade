@@ -1,0 +1,48 @@
+#!/bin/sh
+# ProjectAI: updates Alpine's packages once a week (Saturday 03:00, after the 02:00 backup) and emails you what
+# changed. The services are restarted so they run the new versions; a new kernel only takes effect after a reboot,
+# which is never done here: the email asks you. Installed as /etc/periodic/weekly/projectai-upgrade by install.sh;
+# by hand: doas /etc/periodic/weekly/projectai-upgrade
+set -u
+[ -r /etc/projectai/projectai.conf ] && . /etc/projectai/projectai.conf
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+
+if ! apk update -q >"$log" 2>&1 || ! apk upgrade --no-progress >>"$log" 2>&1; then
+    { echo "La actualización semanal ha fallado:"; echo; tail -n 30 "$log"; } | /usr/local/sbin/projectai-notify "Actualización fallida"
+    exit 1
+fi
+upgraded=$(grep -c 'Upgrading' "$log" || true)
+[ "$upgraded" -gt 0 ] || { logger -t projectai-upgrade "nothing to update"; exit 0; }
+
+# -- The services keep the old libraries in memory until they restart: all of them, the ones set up.
+services="fail2ban sshd projectai-authelia projectai-caddy projectai-hub"
+[ "${MAIL:-}" = yes ] && services="$services maddy"
+[ "${WEBMAIL:-}" = yes ] && services="$services php-fpm84"
+[ "${GITEA:-}" = yes ] && services="$services gitea"
+[ "${VAULTWARDEN:-}" = yes ] && services="$services vaultwarden"
+[ "${FILEBROWSER:-}" = yes ] && services="$services filebrowser"
+failed=
+for svc in $services; do
+    rc-service -q "$svc" restart >/dev/null 2>&1 || failed="$failed $svc"
+done
+# -- Vaultwarden's new web, compressed now instead of tonight.
+[ ! -x /etc/periodic/daily/vaultwarden-precompress ] || /etc/periodic/daily/vaultwarden-precompress
+
+# -- A new kernel is installed but the running one is the old one: its modules are gone, a reboot is due.
+reboot=
+[ -d "/lib/modules/$(uname -r)" ] || reboot=1
+
+{
+    echo "Actualizados $upgraded paquetes:"
+    grep 'Upgrading' "$log" | sed -E 's/^\( *[0-9]+\/[0-9]+\) Upgrading /- /'
+    echo
+    if [ -n "$failed" ]; then echo "⚠ No han vuelto a arrancar:$failed (doas rc-service <nombre> start)"; echo; fi
+    if [ -n "$reboot" ]; then
+        echo "⚠ Hay un kernel nuevo: reinicia el VPS cuando puedas (doas reboot; vuelve en ~30 s)."
+    else
+        echo "Servicios reiniciados. No hace falta reiniciar el VPS."
+    fi
+} | /usr/local/sbin/projectai-notify "$([ -n "$reboot" ] && echo 'Actualizado: reinicia el VPS' || echo "Actualizado ($upgraded paquetes)")"
+logger -t projectai-upgrade "$upgraded packages updated${reboot:+, reboot needed}"
+exit 0

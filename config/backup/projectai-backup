@@ -9,7 +9,12 @@
 set -eu
 umask 077
 
-fail() { logger -t projectai-backup "FAILED: $*"; echo "projectai-backup: $*" >&2; exit 1; }
+fail() {
+    logger -t projectai-backup "FAILED: $*"
+    echo "projectai-backup: $*" >&2
+    [ ! -x /usr/local/sbin/projectai-notify ] || echo "La copia de seguridad de esta noche ha fallado: $*" | /usr/local/sbin/projectai-notify "Copia fallida"
+    exit 1
+}
 
 [ -r /etc/projectai/projectai.conf ] || fail "no /etc/projectai/projectai.conf"
 # shellcheck disable=SC1091

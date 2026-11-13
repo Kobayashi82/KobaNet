@@ -71,3 +71,7 @@ VAULTWARDEN=
 # full, the rest of the VPS doesn't notice. Made once (to resize it: FILEBROWSER.md). Not in the daily backup.
 FILEBROWSER=
 FILEBROWSER_MB=1024
+
+# Who gets the VPS's notices by email (problems, fixed, weekly updates; AVISOS.md). Empty: install.sh puts your
+# mailbox. They go out through maddy with vps@DOMAIN; without own mail (MAIL=no), only to /var/log/messages.
+NOTIFY_TO=

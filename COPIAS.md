@@ -15,6 +15,7 @@ projectai-backup                                     tarea «ProjectAI\Copia del
   copias que ya están en el PC.
 - Si el PC estaba apagado, la tarea se ejecuta al encenderlo y se baja **todas** las que le falten (el VPS guarda 3
   días). Las que ya tiene no las vuelve a bajar.
+- Si la copia de la noche falla en el VPS, te llega un correo ([AVISOS.md](AVISOS.md)).
 - Si algo falla, o la copia más nueva tiene más de 2 días (el VPS ha dejado de hacerlas), sale una **ventana de
   aviso** en el PC. Todo queda apuntado en `D:\Programas\Utilidades\Backup\VPS\copias.log`.
 - Ocupan muy poco (unos 250 KB ahora; crecen con el correo y las contraseñas).
