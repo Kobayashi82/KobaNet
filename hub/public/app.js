@@ -96,12 +96,21 @@ function confirmSheet({ title, text, ok, danger = false }) {
 // ── services: where they live ───────────────────────────────────────
 
 function serviceUrl(s) {
+  if (s.kind === 'link') return s.url
   if (s.mode === 'path') return `${location.origin}/${s.slug}/`
   const port = location.port ? `:${location.port}` : ''
   return `${location.protocol}//${s.slug}.${location.hostname}${port}/`
 }
 
 function serviceWhere(s) {
+  if (s.kind === 'link') {
+    try {
+      const u = new URL(s.url)
+      return u.host + (u.pathname === '/' ? '' : u.pathname)
+    } catch {
+      return s.url
+    }
+  }
   return s.mode === 'path' ? `/${s.slug}` : `${s.slug}.${location.hostname}`
 }
 
@@ -221,7 +230,7 @@ let tilesKey = ''
 function renderServices() {
   const grid = $('#services')
   const list = state.services
-  const key = JSON.stringify([editing, !!kdesktop(), list.map((s) => [s.id, s.name, s.kind, s.mode, s.slug, hasProgram(s)])])
+  const key = JSON.stringify([editing, !!kdesktop(), list.map((s) => [s.id, s.name, s.kind, s.mode, s.slug, s.url, hasProgram(s)])])
   if (key === tilesKey) {
     for (const s of list) {
       const tile = grid.querySelector(`a[data-id="${s.id}"]`)
@@ -527,7 +536,7 @@ const KDESKTOP_DEFAULTS = {
   startPath: '', openWs: false, stream: false, compress: false, manual: false, caddy: '', caddy: '',
 }
 const NEW_DEFAULTS = {
-  name: '', kind: 'web', target: 'pc', host: '', port: '', tls: false,
+  name: '', kind: 'web', url: '', target: 'pc', host: '', port: '', tls: false,
   mode: 'subdomain', slug: '', strip: false, auth: true, open: [], openCmd: '', closeCmd: '',
   startPath: '', openWs: false, stream: false, compress: false, manual: false,
 }
@@ -583,6 +592,13 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     <form novalidate autocomplete="off">
       <label class="field" data-field="name"><span>Nombre</span><input name="name" maxlength="40" value="${esc(s.name)}" placeholder="Navidrome" required></label>
 
+      ${isKd ? '' : `<div class="field" data-field="kind"><span>Qué es</span>${seg('kind', [['web', 'Servicio'], ['link', 'Enlace']], s.kind === 'link' ? 'link' : 'web')}
+        <small class="hint" data-hint="link">Solo una baldosa que abre esa web. No toca Caddy: para lo que ya tiene su propio bloque (Gitea, Vaultwarden…) o webs de fuera.</small></div>`}
+
+      <label class="field" data-field="url" ${s.kind === 'link' ? '' : 'hidden'}><span>Dirección</span>
+        <input name="url" value="${esc(s.url ?? '')}" placeholder="https://gitea.${esc(host)}" spellcheck="false" autocapitalize="off" inputmode="url"></label>
+
+      <div data-web>
       <div class="field" data-field="target"><span>Dónde está</span>${seg('target', [['pc', 'PC'], ['rpi', 'Raspberry'], ['host', 'Otro']], s.target)}</div>
 
       <div class="field-row">
@@ -633,6 +649,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
         <label class="field" data-field="openCmd"><span>Comando para abrir</span><select name="openCmd"><option value="">— Ninguno —</option></select></label>
         <label class="field" data-field="closeCmd"><span>Comando para cerrar</span><select name="closeCmd"><option value="">— Ninguno —</option></select></label>
       </div>`}
+      </div>
 
       <p class="form-error" role="alert"></p>
       ${existing && state.services.length > 1 ? `<div class="sheet-move"><button class="btn small" type="button" data-move="-1" ${index === 0 ? 'disabled' : ''}>← Antes</button><button class="btn small" type="button" data-move="1" ${index === state.services.length - 1 ? 'disabled' : ''}>Después →</button></div>` : ''}
@@ -645,9 +662,14 @@ function editService(existing, defaults = NEW_DEFAULTS) {
 
   const form = $('form', el)
   const F = new Proxy({}, { get: (_, key) => form.elements.namedItem(key) })
-  const values = { target: s.target, mode: s.mode }
+  const values = { kind: s.kind, target: s.target, mode: s.mode }
 
   const sync = () => {
+    const link = values.kind === 'link'
+    $('[data-web]', el).hidden = link
+    $('[data-field="url"]', el).hidden = !link
+    const linkHint = $('[data-hint="link"]', el)
+    if (linkHint) linkHint.hidden = !link
     $('[data-field="host"]', el).hidden = values.target !== 'host'
     const path = values.mode === 'path'
     $('[data-pre]', el).hidden = !path
@@ -701,7 +723,8 @@ function editService(existing, defaults = NEW_DEFAULTS) {
   const formBody = () => ({
     id: existing?.id,
     name: F.name.value,
-    kind: s.kind,
+    kind: values.kind,
+    url: F.url.value,
     target: values.target,
     host: F.host.value,
     port: Number(F.port.value),
@@ -753,7 +776,9 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       if (existing) await api(`api/services/${existing.id}`, { method: 'PUT', body })
       else await api('api/services', { method: 'POST', body })
       close()
-      toast('ok', existing ? 'Guardado' : `${body.name.trim()} añadido`, `Caddy ya lo sirve en ${serviceUrl({ mode: body.mode, slug: body.slug.trim().toLowerCase() })}`)
+      toast('ok', existing ? 'Guardado' : `${body.name.trim()} añadido`, body.kind === 'link'
+        ? `Abre ${body.url.trim()}`
+        : `Caddy ya lo sirve en ${serviceUrl({ mode: body.mode, slug: body.slug.trim().toLowerCase() })}`)
     } catch (err) {
       fail(err)
     } finally {
@@ -763,7 +788,8 @@ function editService(existing, defaults = NEW_DEFAULTS) {
 
   $('[data-delete]', el)?.addEventListener('click', async () => {
     close()
-    const yes = await confirmSheet({ title: `¿Quitar ${s.name}?`, text: 'Caddy dejará de servirlo. El servicio en sí no se toca.', ok: 'Quitar', danger: true })
+    const text = s.kind === 'link' ? 'Solo se quita la baldosa: la web no se toca.' : 'Caddy dejará de servirlo. El servicio en sí no se toca.'
+    const yes = await confirmSheet({ title: `¿Quitar ${s.name}?`, text, ok: 'Quitar', danger: true })
     if (!yes) return
     try {
       await api(`api/services/${existing.id}`, { method: 'DELETE' })

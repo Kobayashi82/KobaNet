@@ -55,6 +55,17 @@ export function tcpCheck(host: string, port: number, timeoutMs = 1500): Promise<
     })
 }
 
+/** A link answers when its web does: any answer below 500 (a login page or a redirect also count). */
+export async function httpCheck(url: string, timeoutMs = 5000): Promise<boolean> {
+    try {
+        const res = await fetch(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) })
+        await res.body?.cancel()
+        return res.status > 0 && res.status < 500
+    } catch {
+        return false
+    }
+}
+
 function kwakeHeaders(): Record<string, string> {
     return config.kwakeToken ? { 'X-KWake-Token': config.kwakeToken } : {}
 }
@@ -149,7 +160,8 @@ export class Monitor extends EventEmitter {
         const up: Record<string, boolean> = {}
         await Promise.all(
             this.services.map(async (s) => {
-                up[s.id] = s.target === 'pc' && !pc.online ? false : await tcpCheck(hostOf(s), s.port)
+                if (s.kind === 'link') up[s.id] = await httpCheck(s.url)
+                else up[s.id] = s.target === 'pc' && !pc.online ? false : await tcpCheck(hostOf(s), s.port)
             }),
         )
 

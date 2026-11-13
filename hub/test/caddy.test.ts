@@ -143,3 +143,22 @@ test('«Caddy a mano»: braces have to close inside it', () => {
     // -- Without «a mano», whatever is in the field is dropped.
     assert.equal(svc({ manual: false, caddy: 'x {' }).caddy, '')
 })
+
+test('links: only a tile, nothing for Caddy, and their address has to be http(s)', () => {
+    const gitea = svc({ name: 'Gitea', kind: 'link', url: 'https://gitea.example.net', slug: 'gitea', port: 'x' })
+    assert.equal(gitea.kind, 'link')
+    assert.equal(gitea.url, 'https://gitea.example.net/')
+    const web = svc({ slug: 'music' }, [gitea])
+    const out = render(base, [gitea, web])
+    assert.ok(!out.includes(gitea.id), 'no block for the link')
+    assert.match(out, /^music\.\{\$DOMAIN\} \{$/m)
+    for (const url of ['', 'gitea.example.net', 'javascript:alert(1)', 'ftp://x.net', 'https://a b.net']) {
+        assert.throws(() => svc({ kind: 'link', url }), (e: unknown) => e instanceof ValidationError && e.field === 'url', url)
+    }
+})
+
+test('subdomains of the base Caddyfile are reserved (a second block would break Caddy)', () => {
+    for (const slug of ['mail', 'gitea', 'vault']) {
+        assert.throws(() => svc({ slug }), (e: unknown) => e instanceof ValidationError && e.field === 'slug', slug)
+    }
+})

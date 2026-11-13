@@ -101,8 +101,10 @@ function fill(base: string, marker: string, blocks: string[][]): string {
 }
 
 export function render(base: string, services: Service[]): string {
-    const paths = services.filter((s) => s.mode === 'path').map(pathBlock)
-    const sites = services.filter((s) => s.mode === 'subdomain').map(siteBlock)
+    // -- Links are only tiles: nothing for Caddy.
+    const routed = services.filter((s) => s.kind !== 'link')
+    const paths = routed.filter((s) => s.mode === 'path').map(pathBlock)
+    const sites = routed.filter((s) => s.mode === 'subdomain').map(siteBlock)
     return fill(fill(base, PATHS, paths), SITES, sites)
 }
 

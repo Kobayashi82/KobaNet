@@ -11,12 +11,15 @@ import { config } from './config.ts'
 
 export type Target = 'pc' | 'rpi' | 'host'
 export type Mode = 'path' | 'subdomain'
-export type Kind = 'web' | 'kdesktop'
+/** «link»: only a tile that opens a web somewhere else (Gitea, Vaultwarden… with their own Caddy block). */
+export type Kind = 'web' | 'kdesktop' | 'link'
 
 export interface Service {
     id: string
     name: string
     kind: Kind
+    /** Only with kind «link»: the address it opens (http or https). Never reaches Caddy. */
+    url: string
     target: Target
     /** Only with target «host»: a container of the VPS (its name) or any address the VPS reaches. */
     host: string
@@ -91,9 +94,10 @@ export function checkRaw(raw: string): string | null {
     return null
 }
 
-// -- Paths the hub itself uses, and subdomains that are already something else.
+// -- Paths the hub itself uses, and subdomains that are already something else (the base Caddyfile has them:
+// -- a second block with the same name would make Caddy refuse the whole config). For those, a «link».
 const RESERVED_PATHS = new Set(['api', 'wake', 'icons', 'health'])
-const RESERVED_SUBDOMAINS = new Set(['www', 'auth'])
+const RESERVED_SUBDOMAINS = new Set(['www', 'auth', 'mail', 'gitea', 'vault'])
 
 export function hostOf(s: Service): string {
     if (s.target === 'pc') return config.pcIp
@@ -113,7 +117,28 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
     if (!name) throw new ValidationError('name', 'Ponle un nombre')
     if (name.length > 40) throw new ValidationError('name', 'Máximo 40 caracteres')
 
-    const kind: Kind = raw.kind === 'kdesktop' ? 'kdesktop' : 'web'
+    const kind: Kind = raw.kind === 'kdesktop' ? 'kdesktop' : raw.kind === 'link' ? 'link' : 'web'
+
+    // -- A link: a name and an address, nothing for Caddy.
+    if (kind === 'link') {
+        const url = text(raw.url)
+        let parsed: URL | null = null
+        try {
+            parsed = new URL(url)
+        } catch {
+            // -- checked below
+        }
+        if (!parsed || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || url.length > 300 || /\s/.test(url)) {
+            throw new ValidationError('url', 'Una dirección completa, con https:// (ej. https://gitea.midominio.net)')
+        }
+        return {
+            id: id && /^[a-f0-9]{8}$/.test(id) ? id : randomBytes(4).toString('hex'),
+            name, kind, url: parsed.href,
+            target: 'host', host: '', port: 0, tls: false, mode: 'subdomain', slug: '', strip: false, auth: false,
+            open: [], startPath: '', openWs: false, stream: false, compress: false, manual: false, caddy: '',
+            openCmd: '', closeCmd: '',
+        }
+    }
 
     const target = raw.target
     if (target !== 'pc' && target !== 'rpi' && target !== 'host') throw new ValidationError('target', 'Elige dónde está')
@@ -130,7 +155,7 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
     if (!SLUG.test(slug)) throw new ValidationError('slug', 'Solo minúsculas, números y guiones (máx. 40)')
     if (mode === 'path' && RESERVED_PATHS.has(slug)) throw new ValidationError('slug', `/${slug} la usa el propio hub`)
     if (mode === 'subdomain' && RESERVED_SUBDOMAINS.has(slug)) throw new ValidationError('slug', `${slug}. ya está en uso`)
-    const clash = others.find((o) => o.id !== id && o.mode === mode && o.slug === slug)
+    const clash = others.find((o) => o.id !== id && o.kind !== 'link' && o.mode === mode && o.slug === slug)
     if (clash) throw new ValidationError('slug', `Ya lo usa «${clash.name}»`)
 
     const auth = bool(raw.auth, true)
@@ -169,6 +194,7 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         id: id && /^[a-f0-9]{8}$/.test(id) ? id : randomBytes(4).toString('hex'),
         name,
         kind,
+        url: '',
         target,
         host,
         port,

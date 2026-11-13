@@ -36,8 +36,9 @@ Si tienes el comodín `*` apuntando al VPS, no hace falta nada. Si no, en *Advan
 El nombre tiene que ser **`gitea`**: el instalador configura `gitea.tudominio.net` en Caddy y en Gitea. Con otro
 nombre, Caddy no lo reconoce y el navegador da `ERR_SSL_PROTOCOL_ERROR`.
 
-> **No lo añadas como servicio desde la página de ProjectAI.** Ya está en Caddy. Desde la página se le pondría
-> Authelia delante y dejarían de funcionar `git` y los espejos.
+> **En la página de ProjectAI, añádelo como «Enlace», no como «Servicio».** Ya tiene su bloque en Caddy: como
+> servicio, el hub crearía otro con el mismo nombre (el formulario ya no deja: `gitea` está reservado). Como enlace
+> (*Añadir servicio → Qué es: Enlace*, dirección `https://gitea.tudominio.net`) solo sale su baldosa, con su estado.
 
 ## 3. El instalador
 

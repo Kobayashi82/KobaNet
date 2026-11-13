@@ -52,8 +52,9 @@ Si tienes el comodín `*` apuntando al VPS, no hace falta nada. Si no, en *Advan
 |---|---|---|
 | `CNAME Record` | `vault` | `tudominio.net.` |
 
-> **No lo añadas como servicio desde la página de ProjectAI.** Ya está en Caddy. Desde la página se le pondría
-> Authelia delante y dejarían de funcionar las apps.
+> **En la página de ProjectAI, añádelo como «Enlace», no como «Servicio».** Ya tiene su bloque en Caddy: como
+> servicio, el hub crearía otro con el mismo nombre (el formulario ya no deja: `vault` está reservado). Como enlace
+> (*Añadir servicio → Qué es: Enlace*, dirección `https://vault.tudominio.net`) solo sale su baldosa, con su estado.
 
 ## 3. El instalador
 
