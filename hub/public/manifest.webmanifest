@@ -1,6 +1,6 @@
 {
-  "name": "ProjectAI",
-  "short_name": "ProjectAI",
+  "name": "KobaNet",
+  "short_name": "KobaNet",
   "description": "Encender el PC y entrar a los servicios del VPS",
   "start_url": "./",
   "scope": "./",
