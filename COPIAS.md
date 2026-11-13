@@ -32,7 +32,9 @@ Todo lo que `install.sh` no puede volver a crear:
 | Usuarios y secretos de Authelia, servicios de la página | `/var/lib/authelia`, `/var/lib/projectai` |
 | Correo: configuración, clave del relay, usuarios y **todos los mensajes** | `/etc/maddy`, `/var/lib/maddy` |
 | Gitea: configuración y base de datos (usuarios, tokens) | `/etc/gitea`, `/var/lib/gitea/db` |
-| Vaultwarden, FileBrowser (cuando estén) | `/var/lib/vaultwarden`, `/var/lib/filebrowser`, `/srv/archivos` |
+| Webmail: contactos y ajustes de cada usuario | `/var/lib/snappymail` |
+| Vaultwarden: base de datos, su clave y su configuración | `/var/lib/vaultwarden`, `/etc/conf.d/vaultwarden` |
+| FileBrowser: su configuración y usuarios (si se usa) | `/var/lib/filebrowser` |
 
 Y además, dentro de cada copia, `BACKUP-INFO.txt` (fecha, versión de Alpine, qué lleva) y `BACKUP-PACKAGES.txt` (los
 paquetes instalados).
@@ -41,6 +43,8 @@ paquetes instalados).
 - Los repos de Gitea: son espejos del Gitea de casa. En un VPS nuevo se vuelven a llenar solos con el siguiente push
   (o «Sincronizar ahora» en cada espejo).
 - Los certificados de Caddy: los vuelve a pedir solo.
+- **Tus archivos de `drive`** (`/srv/archivos`, el disco `/var/lib/archivos.img`): elegido así, ocuparían hasta 1 GB
+  por copia ([ARCHIVOS.md](ARCHIVOS.md)). copyparty no guarda nada más que haga falta (su índice se rehace solo).
 - La contraseña de tu usuario (la de `doas`): al restaurar te la pide.
 - Las reglas temporales de `doas` (`/etc/doas.d`): las crea `install.sh`.
 

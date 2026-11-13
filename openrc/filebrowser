@@ -1,0 +1,27 @@
+#!/sbin/openrc-run
+# ProjectAI: FileBrowser at https://drive.<DOMAIN>, behind Authelia (it trusts the Remote-User that Caddy passes on).
+# Its files: /srv/archivos, a disk of its own (/var/lib/archivos.img, DRIVE_MB) so it can never fill the VPS.
+# Its settings and users: /var/lib/filebrowser/filebrowser.db. Installed as /etc/init.d/filebrowser by install.sh.
+
+name="filebrowser"
+description="FileBrowser (drive.<domain>)"
+supervisor="supervise-daemon"
+command="/usr/local/bin/filebrowser"
+command_args="--database /var/lib/filebrowser/filebrowser.db"
+command_user="filebrowser:filebrowser"
+directory="/var/lib/filebrowser"
+output_log="/var/log/filebrowser.log"
+error_log="/var/log/filebrowser.log"
+
+depend() {
+	need localmount net
+	after firewall
+}
+
+start_pre() {
+	# -- Its disk is in /etc/fstab; mounted here too, in case it wasn't (a disk image is mounted after the rest).
+	if ! mountpoint -q /srv/archivos; then
+		mount /srv/archivos || { eerror "No se pudo montar /srv/archivos"; return 1; }
+	fi
+	checkpath -f -m 0640 -o "$command_user" "$output_log"
+}

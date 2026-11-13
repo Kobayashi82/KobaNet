@@ -51,7 +51,7 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 > **Paso a paso detallado (qué hacer en Clouding, qué responder, qué comprobar antes de cerrar la sesión de root):
 > [INSTALAR.md](INSTALAR.md).** El correo (Namecheap, Brevo, el instalador y el cliente): **[CORREO.md](CORREO.md).** Gitea y sus espejos:
 > **[GITEA.md](GITEA.md).** Las copias de seguridad diarias y cómo restaurar en un VPS nuevo: **[COPIAS.md](COPIAS.md).**
-> Tus contraseñas con Vaultwarden: **[VAULTWARDEN.md](VAULTWARDEN.md).**
+> Tus contraseñas con Vaultwarden: **[VAULTWARDEN.md](VAULTWARDEN.md).** Tus archivos (copyparty o FileBrowser): **[ARCHIVOS.md](ARCHIVOS.md).**
 
 1. **Crea el VPS** con Alpine y tu llave SSH (en Clouding, «Seleccionar llave SSH»). Abre en su cortafuegos:
    `22/tcp`, `80/tcp`, `443/tcp+udp`, `51820/udp`, `2022/tcp`, `2023/tcp` y los de Sunshine (tabla de abajo); con

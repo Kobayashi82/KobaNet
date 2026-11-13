@@ -65,3 +65,10 @@ GITEA=
 # from Alpine edge (the stable one can be too old for the apps). No Authelia on the vault (the apps can't pass it),
 # only on its admin page /admin. Settings in /etc/conf.d/vaultwarden (VAULTWARDEN.md).
 VAULTWARDEN=
+
+# Your files at https://drive.DOMAIN: copyparty | filebrowser | no. Empty: install.sh asks. Behind Authelia (they take
+# your user from it). FileBrowser is archived since 2026-09 (no more fixes): copyparty is the maintained one.
+# Its files go on a disk of their own, /var/lib/archivos.img mounted at /srv/archivos, of DRIVE_MB: when it's
+# full, the rest of the VPS doesn't notice. Made once (to resize it: ARCHIVOS.md). Not in the daily backup.
+DRIVE=
+DRIVE_MB=1024

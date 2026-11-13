@@ -1,0 +1,29 @@
+#!/sbin/openrc-run
+# ProjectAI: copyparty at https://drive.<DOMAIN> (DRIVE=copyparty), behind Authelia (it trusts the Remote-User that
+# Caddy passes on). Its files: /srv/archivos, a disk of its own (/var/lib/archivos.img, DRIVE_MB) so it can never fill
+# the VPS. Its settings: /etc/copyparty.conf. Installed as /etc/init.d/copyparty by install.sh.
+
+name="copyparty"
+description="copyparty (drive.<domain>)"
+supervisor="supervise-daemon"
+command="/usr/bin/python3"
+command_args="/usr/local/lib/copyparty/copyparty.pyz -c /etc/copyparty.conf"
+command_user="copyparty:copyparty"
+directory="/var/lib/copyparty"
+output_log="/var/log/copyparty.log"
+error_log="/var/log/copyparty.log"
+# -- Its own home for whatever it keeps (it would look for ~/.config otherwise); no colours in the log.
+export HOME=/var/lib/copyparty XDG_CONFIG_HOME=/var/lib/copyparty NO_COLOR=1
+
+depend() {
+	need localmount net
+	after firewall
+}
+
+start_pre() {
+	# -- Its disk is in /etc/fstab; mounted here too, in case it wasn't (a disk image is mounted after the rest).
+	if ! mountpoint -q /srv/archivos; then
+		mount /srv/archivos || { eerror "No se pudo montar /srv/archivos"; return 1; }
+	fi
+	checkpath -f -m 0640 -o "$command_user" "$output_log"
+}

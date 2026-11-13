@@ -158,7 +158,7 @@ test('links: only a tile, nothing for Caddy, and their address has to be http(s)
 })
 
 test('subdomains of the base Caddyfile are reserved (a second block would break Caddy)', () => {
-    for (const slug of ['mail', 'gitea', 'vault']) {
+    for (const slug of ['mail', 'gitea', 'vault', 'drive']) {
         assert.throws(() => svc({ slug }), (e: unknown) => e instanceof ValidationError && e.field === 'slug', slug)
     }
 })

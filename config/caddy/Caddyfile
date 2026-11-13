@@ -121,5 +121,19 @@ vault.{$DOMAIN} {
 }
 # @vault:end
 
+# @drive:begin  (install.sh leaves this block out when DRIVE is no)
+# Your files (copyparty or FileBrowser, DRIVE), behind Authelia: they take the user from Remote-User, no login of
+# their own. Whichever runs listens on 127.0.0.1:8086.
+drive.{$DOMAIN} {
+	import security_headers
+	request_body {
+		max_size 2GB
+	}
+	encode zstd gzip
+	import authelia
+	reverse_proxy 127.0.0.1:8086
+}
+# @drive:end
+
 # Services at <subdominio>.mydomain.net (added from the page):
 # @hub:sites

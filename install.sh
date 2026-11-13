@@ -99,7 +99,7 @@ trap '[ -z "$wg_tmp" ] || rm -f "$wg_tmp"' EXIT
 # -- 1. Your user and its password (the password is for doas: SSH won't take it).
 if ! echo "${ADMIN_USER:-}" | grep -Eq "$USER_RE" || [ "$ADMIN_USER" = root ]; then
     interactive "Falta ADMIN_USER en $CONF"
-    say "1/8 · Tu usuario en el VPS"
+    say "1/9 · Tu usuario en el VPS"
     caller=${DOAS_USER:-${SUDO_USER:-}}
     [ "$caller" != root ] || caller=
     ask "Nombre (el único que podrá entrar por SSH)" "$caller" "$USER_RE" "Solo minúsculas, números, - y _ (y no root)"
@@ -111,7 +111,7 @@ user_pw=$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $2 }' /etc/shadow)
 case "$user_pw" in
     '' | '!'* | '*'*)
         interactive "$ADMIN_USER no tiene contraseña"
-        [ -n "$asked" ] || say "1/8 · Tu usuario en el VPS"
+        [ -n "$asked" ] || say "1/9 · Tu usuario en el VPS"
         echo "  La contraseña de $ADMIN_USER sirve para doas (por SSH se entra solo con la llave)."
         ask_secret "Contraseña de $ADMIN_USER"
         user_pass=$answer
@@ -125,7 +125,7 @@ home=${home:-/home/$ADMIN_USER}
 keys="$home/.ssh/authorized_keys"
 if [ ! -s "$keys" ]; then
     interactive "$ADMIN_USER no tiene llave SSH"
-    say "2/8 · Tu llave SSH (solo se podrá entrar con ella)"
+    say "2/9 · Tu llave SSH (solo se podrá entrar con ella)"
     if [ -s /root/.ssh/authorized_keys ]; then
         choose "¿Qué llave usará $ADMIN_USER?" "Pegar una llave pública (la .pub de tu ordenador)" \
             "La de root (la que pusiste al crear el VPS)" "Generar una nueva aquí (te digo dónde queda la privada)"
@@ -149,7 +149,7 @@ fi
 # -- 3. The domain.
 if ! echo "${DOMAIN:-}" | grep -Eq "$DOMAIN_RE" || [ "$DOMAIN" = mydomain.net ]; then
     interactive "Falta DOMAIN en $CONF"
-    say "3/8 · Tu dominio"
+    say "3/9 · Tu dominio"
     ask "Dominio (sin www ni https)" "" "$DOMAIN_RE" "No parece un dominio (ej. kobayashi82.net)"
     DOMAIN=$answer
     set_conf DOMAIN "$DOMAIN"
@@ -163,7 +163,7 @@ if [ ! -f /etc/wireguard/wg0.conf ]; then
         wg_src=$WG_IMPORT
     else
         interactive "Falta la configuración de WireGuard"
-        say "4/8 · WireGuard"
+        say "4/9 · WireGuard"
         choose "¿Traes el wg0.conf de antes? (conserva claves y peers: el PC y la Raspberry no cambian nada)" \
             "Pegar su contenido" "Está en un fichero de este VPS" "No: claves nuevas (los peers se añaden luego con wg-peer.sh)"
         case $choice in
@@ -195,7 +195,7 @@ fi
 # -- 5. Your user on the web (Authelia): its name (yours on the VPS is only the suggestion) and its password.
 if [ ! -s /var/lib/authelia/users.yml ]; then
     interactive "Falta el usuario de Authelia"
-    say "5/8 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
+    say "5/9 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
     KEEP_CASE=1
     ask "Usuario de la web (mayúsculas o minúsculas da igual al entrar)" "$ADMIN_USER" '^[A-Za-z0-9._-]{1,64}$' "Solo letras, números, punto, guion y guion bajo"
     KEEP_CASE=
@@ -212,7 +212,7 @@ fi
 # -- 6. Your own mail (maddy): whether you want it, your mailbox, and the relay it sends through.
 # -- The relay's key is never kept in projectai.conf (the services read that file): only in /etc/maddy/relay.conf.
 relay_conf_key() { [ -r /etc/maddy/relay.conf ] && awk '$1 == "auth" && $2 == "plain" { print $4 }' /etc/maddy/relay.conf; }
-mail_say() { [ -n "$mail_asked" ] || say "6/8 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
+mail_say() { [ -n "$mail_asked" ] || say "6/9 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
 mail_asked=
 mail_addr=
 mail_pass=
@@ -287,7 +287,7 @@ fi
 gitea_admin=
 if [ "${GITEA:-}" != yes ] && [ "${GITEA:-}" != no ]; then
     interactive "Falta GITEA en $CONF (yes o no)"
-    say "7/8 · Gitea (copia de tus repos en https://gitea.$DOMAIN)"
+    say "7/9 · Gitea (copia de tus repos en https://gitea.$DOMAIN)"
     choose "¿Montar Gitea aquí? (unos 120 MB más tus repos; lo normal es que sea espejo del Gitea de casa)" "Sí" "No"
     if [ "$choice" = 1 ]; then GITEA=yes; else GITEA=no; fi
     set_conf GITEA "$GITEA"
@@ -307,12 +307,27 @@ fi
 # -- 8. Vaultwarden: your passwords, with the Bitwarden apps and browser extension, at https://vault.<domain>.
 if [ "${VAULTWARDEN:-}" != yes ] && [ "${VAULTWARDEN:-}" != no ]; then
     interactive "Falta VAULTWARDEN en $CONF (yes o no)"
-    say "8/8 · Vaultwarden (tus contraseñas con las apps de Bitwarden, en https://vault.$DOMAIN)"
+    say "8/9 · Vaultwarden (tus contraseñas con las apps de Bitwarden, en https://vault.$DOMAIN)"
     choose "¿Montar Vaultwarden aquí? (unos 40 MB de RAM; tu cuenta la creas luego desde su página)" "Sí" "No"
     if [ "$choice" = 1 ]; then VAULTWARDEN=yes; else VAULTWARDEN=no; fi
     set_conf VAULTWARDEN "$VAULTWARDEN"
     asked=1
 fi
+
+# -- 9. Your files from the browser, at https://drive.<domain>, behind Authelia, on a disk of their own:
+# -- copyparty (maintained) or FileBrowser (archived since 2026-09: no more fixes). Changing later: DRIVE= and run again.
+case ${DRIVE:-} in
+    copyparty | filebrowser | no) ;;
+    *)
+        interactive "Falta DRIVE en $CONF (copyparty, filebrowser o no)"
+        say "9/9 · Tus archivos (desde el navegador, en https://drive.$DOMAIN, con Authelia)"
+        choose "¿Con qué? (van en un disco propio de ${DRIVE_MB:-1024} MB: nunca llena el VPS)" \
+            "copyparty (mantenido, ligero)" "FileBrowser (como el del PC, pero abandonado desde 2026-09: sin arreglos)" "Ninguno"
+        case $choice in 1) DRIVE=copyparty ;; 2) DRIVE=filebrowser ;; 3) DRIVE=no ;; esac
+        set_conf DRIVE "$DRIVE"
+        asked=1
+        ;;
+esac
 
 [ -z "$asked" ] || say "Ya está todo: instalo sin preguntar nada más"
 
@@ -572,6 +587,7 @@ drop=
 if [ "$WEBMAIL" = yes ]; then drop="$drop -e /#.@nowebmail:begin/,/#.@nowebmail:end/d"; else drop="$drop -e /#.@webmail:begin/,/#.@webmail:end/d"; fi
 [ "$GITEA" = yes ] || drop="$drop -e /^#.@gitea:begin/,/^#.@gitea:end/d"
 [ "$VAULTWARDEN" = yes ] || drop="$drop -e /^#.@vault:begin/,/^#.@vault:end/d"
+[ "$DRIVE" != no ] || drop="$drop -e /^#.@drive:begin/,/^#.@drive:end/d"
 # shellcheck disable=SC2086
 sed -e '' $drop config/caddy/Caddyfile > /etc/projectai/Caddyfile
 chmod 644 /etc/projectai/Caddyfile
@@ -875,6 +891,134 @@ elif [ -f /etc/fail2ban/jail.d/projectai-vaultwarden.local ]; then
     rc-service fail2ban restart >/dev/null 2>&1 || true
 fi
 
+# ── your files (copyparty or FileBrowser) ────────────────────────────
+
+# -- The newest release of a GitHub project ("owner/repo") → $latest (vX.Y.Z), or empty if GitHub can't be asked.
+github_latest() {
+    latest=$(curl -fsSL "https://api.github.com/repos/$1/releases/latest" | grep -o '"tag_name": *"v[0-9.]*"' | grep -o 'v[0-9.]*' || true)
+}
+
+if [ "$DRIVE" != no ]; then
+    say "Tus archivos ($DRIVE)"
+    apk add -q e2fsprogs
+    # -- Both listen on 127.0.0.1:8086 behind the same Caddy block: only the chosen one runs.
+    other=filebrowser
+    [ "$DRIVE" = copyparty ] || other=copyparty
+    rc-service -q "$other" stop 2>/dev/null || true
+    rc-update del "$other" default >/dev/null 2>&1 || true
+    system_user "$DRIVE" "/var/lib/$DRIVE"
+
+    # -- Their disk (an ext4 image): when it's full, the program says so and the rest of the VPS doesn't notice.
+    # -- Made once; to change its size later, see ARCHIVOS.md.
+    img=/var/lib/archivos.img
+    mnt=/srv/archivos
+    drive_mb=${DRIVE_MB:-1024}
+    if [ ! -f "$img" ]; then
+        free_mb=$(df -Pm /var/lib | awk 'NR == 2 { print $4 }')
+        [ "$free_mb" -gt $((drive_mb + 1024)) ] || die "No hay sitio para un disco de $drive_mb MB (quedan $free_mb MB; DRIVE_MB)"
+        dd if=/dev/zero of="$img" bs=1M count="$drive_mb" 2>/dev/null || die "No se pudo crear $img"
+        chmod 600 "$img"
+        mkfs.ext4 -q -F -m 0 -L archivos "$img" || die "No se pudo formatear $img"
+        ok "Disco de $drive_mb MB para los archivos ($img)"
+    fi
+    install -d -m 755 "$mnt"
+    if ! grep -q "^$img " /etc/fstab; then
+        [ -z "$(tail -c1 /etc/fstab)" ] || echo >> /etc/fstab
+        echo "$img $mnt ext4 loop,nodev,nosuid,noexec,noatime 0 0" >> /etc/fstab
+    fi
+    mountpoint -q "$mnt" || mount "$mnt" || die "No se pudo montar $mnt"
+    rmdir "$mnt/lost+found" 2>/dev/null || true
+    # -- The files belong to the program that runs (after a change of program, all of them).
+    [ "$(stat -c %U "$mnt")" = "$DRIVE" ] || chown -R "$DRIVE:$DRIVE" "$mnt"
+    chmod 750 "$mnt"
+    install -d -o "$DRIVE" -g "$DRIVE" -m 750 "/var/lib/$DRIVE"
+
+    # -- You (the first user of Authelia): its owner, as administrator. Who you are comes from Authelia (Remote-User,
+    # -- which Caddy only passes after its login): neither program asks for a login of its own.
+    owner=$(awk '/^users:/ { u = 1; next } u && /^  [^ ]/ { sub(/^  /, ""); sub(/:.*$/, ""); gsub(/["'"'"']/, ""); print; exit }' /var/lib/authelia/users.yml)
+    [ -n "$owner" ] || die "No encuentro tu usuario en /var/lib/authelia/users.yml"
+
+    if [ "$DRIVE" = copyparty ]; then
+        # -- One file (copyparty.pyz) from its GitHub releases, run by Alpine's Python. Alpine's own package is behind.
+        installed=$(cat /usr/local/lib/copyparty/VERSION 2>/dev/null || true)
+        github_latest 9001/copyparty
+        if [ -z "$latest" ]; then
+            [ -n "$installed" ] || die "No puedo saber qué versión de copyparty descargar (GitHub)"
+            warn "No se pudo consultar GitHub: sigo con copyparty $installed"
+        elif [ "$installed" != "$latest" ]; then
+            apk add -q python3
+            work=$(mktemp -d)
+            curl -fsSL -o "$work/copyparty.pyz" "https://github.com/9001/copyparty/releases/download/$latest/copyparty.pyz" ||
+                die "No se pudo descargar copyparty $latest"
+            python3 "$work/copyparty.pyz" --version >/dev/null 2>&1 || die "copyparty $latest no arranca con este Python"
+            install -d -m 755 /usr/local/lib/copyparty
+            install -m 644 "$work/copyparty.pyz" /usr/local/lib/copyparty/copyparty.pyz
+            echo "$latest" > /usr/local/lib/copyparty/VERSION
+            rm -rf "$work"
+            ok "copyparty $latest${installed:+ (antes $installed)}"
+        else
+            ok "copyparty $installed (al día)"
+        fi
+        sed -e "s#@DOMAIN@#$DOMAIN#g" -e "s#@OWNER@#$owner#g" -e "s#@ROOT@#$mnt#g" config/copyparty/copyparty.conf > /etc/copyparty.conf
+        chmod 644 /etc/copyparty.conf
+        install -d -o copyparty -g copyparty -m 750 /var/lib/copyparty/hist
+    else
+        # -- One static binary from its GitHub releases (Alpine has no package), checked against its sums.
+        installed=$(/usr/local/bin/filebrowser version 2>/dev/null | grep -o 'v[0-9][0-9.]*' | head -n1 || true)
+        github_latest filebrowser/filebrowser
+        if [ -z "$latest" ]; then
+            [ -n "$installed" ] || die "No puedo saber qué versión de FileBrowser descargar (GitHub)"
+            warn "No se pudo consultar GitHub: sigo con FileBrowser $installed"
+        elif [ "$installed" != "$latest" ]; then
+            case $(uname -m) in x86_64) fb_arch=amd64 ;; aarch64) fb_arch=arm64 ;; armv7*) fb_arch=armv7 ;; *) die "Arquitectura no soportada: $(uname -m)" ;; esac
+            work=$(mktemp -d)
+            base="https://github.com/filebrowser/filebrowser/releases/download/$latest"
+            asset="linux-$fb_arch-filebrowser.tar.gz"
+            curl -fsSL -o "$work/fb.tgz" "$base/$asset" || die "No se pudo descargar FileBrowser $latest"
+            curl -fsSL -o "$work/sums" "$base/filebrowser_${latest#v}_checksums.txt" || die "No se pudo descargar la suma de FileBrowser"
+            [ "$(awk -v a="$asset" '$2 == a { print $1 }' "$work/sums")" = "$(sha256sum "$work/fb.tgz" | awk '{ print $1 }')" ] ||
+                die "La suma SHA-256 de FileBrowser no coincide: no lo instalo"
+            tar -xzf "$work/fb.tgz" -C "$work" filebrowser
+            rc-service -q filebrowser stop 2>/dev/null || true
+            install -m 755 "$work/filebrowser" /usr/local/bin/filebrowser
+            rm -rf "$work"
+            ok "FileBrowser $latest${installed:+ (antes $installed)} (suma SHA-256 comprobada)"
+        else
+            ok "FileBrowser $installed (al día)"
+        fi
+        warn "FileBrowser está archivado desde 2026-09: sin más arreglos de seguridad (Authelia delante lo protege; ver ARCHIVOS.md)"
+        # -- Its database can't be opened while it runs: stopped first.
+        rc-service -q filebrowser stop 2>/dev/null || true
+        fb() { su -s /bin/sh -c "cd /var/lib/filebrowser && /usr/local/bin/filebrowser --database /var/lib/filebrowser/filebrowser.db $*" filebrowser; }
+        [ -f /var/lib/filebrowser/filebrowser.db ] || fb config init >/dev/null 2>&1 || die "FileBrowser: config init falló"
+        fb config set --address 127.0.0.1 --port 8086 --root "$mnt" --auth.method=proxy --auth.header=Remote-User \
+            --auth.logoutPage "https://auth.$DOMAIN/logout" --branding.name Archivos --branding.disableExternal \
+            --disableExec >/dev/null 2>&1 || die "FileBrowser: config set falló"
+        # -- Your user, administrator. Its password is random: it's never asked.
+        if ! fb users ls 2>/dev/null | awk 'NR > 1 { print $2 }' | grep -qx "$owner"; then
+            fb users add "$owner" "$(openssl rand -hex 24)" --perm.admin >/dev/null 2>&1 || die "FileBrowser: no se pudo crear $owner"
+            ok "Tu usuario $owner (administrador)"
+        fi
+    fi
+
+    install -m 755 "openrc/$DRIVE" "/etc/init.d/$DRIVE"
+    rc-update add "$DRIVE" default >/dev/null 2>&1 || true
+    rc-service "$DRIVE" restart >/dev/null 2>&1 || rc-service "$DRIVE" start >/dev/null || die "No arranca $DRIVE (mira /var/log/$DRIVE.log)"
+    up=
+    for _ in $(seq 20); do
+        if netstat -tln 2>/dev/null | grep -Eq '[:.]8086 '; then up=1; break; fi
+        sleep 2
+    done
+    [ -n "$up" ] || die "$DRIVE no escucha en el puerto 8086 (mira /var/log/$DRIVE.log)"
+    ok "$DRIVE en marcha: https://drive.$DOMAIN ($(df -Ph "$mnt" | awk 'NR == 2 { print $4 }') libres)"
+else
+    # -- None: the services stop; the disk and its files stay where they are.
+    for svc in copyparty filebrowser; do
+        rc-service -q "$svc" stop 2>/dev/null || true
+        rc-update del "$svc" default >/dev/null 2>&1 || true
+    done
+fi
+
 # ── backups ──────────────────────────────────────────────────────────
 
 say "Copias de seguridad"
@@ -920,6 +1064,9 @@ fi
 if [ "$VAULTWARDEN" = yes ]; then
     if listening 8222; then ok "Vaultwarden escucha en el puerto 8222"; else warn "Vaultwarden no escucha en el puerto 8222 (mira /var/log/vaultwarden/)"; fi
 fi
+if [ "$DRIVE" != no ]; then
+    if listening 8086; then ok "$DRIVE escucha en el puerto 8086"; else warn "$DRIVE no escucha en el puerto 8086 (mira /var/log/$DRIVE.log)"; fi
+fi
 
 say "Listo"
 cat <<EOF
@@ -964,6 +1111,12 @@ if [ "$VAULTWARDEN" = yes ]; then
     cat <<EOF
   Vaultwarden:      https://vault.$DOMAIN (DNS: CNAME vault → $DOMAIN, si no tienes el comodín *)
                     tu cuenta: https://vault.$DOMAIN/admin (con Authelia) → Users → Invite User (ver VAULTWARDEN.md)
+EOF
+fi
+if [ "$DRIVE" != no ]; then
+    cat <<EOF
+  Archivos:         https://drive.$DOMAIN ($DRIVE; DNS: CNAME drive → $DOMAIN, si no tienes el comodín *)
+                    con tu login de Authelia; archivos en /srv/archivos (${DRIVE_MB:-1024} MB, sin copia: ARCHIVOS.md)
 EOF
 fi
 cat <<EOF
