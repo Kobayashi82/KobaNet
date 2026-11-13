@@ -40,6 +40,12 @@ F2B_MAXRETRY=5
 F2B_FINDTIME=10m
 F2B_BANTIME=1h
 
+# Swap file /swapfile in MB (a cushion for memory peaks; 0: none). Only created when there is no swap yet.
+SWAP_MB=1024
+
+# Daily backups in /var/backups/projectai (02:00): how many stay on the VPS. The PC takes them (COPIAS.md).
+BACKUP_KEEP=3
+
 # Own mail (maddy): yes | no. Empty: install.sh asks. Receives at <user>@DOMAIN on this VPS (MX → mail.DOMAIN),
 # read over IMAPS 993, clients send on 587. Clouding blocks outgoing 25 and 587, so sending goes through a relay.
 MAIL=

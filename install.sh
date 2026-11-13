@@ -304,7 +304,7 @@ if ! grep -Eq '^[^#].*/community/?$' /etc/apk/repositories; then
     ok "Activado el repositorio community"
 fi
 apk update -q
-apk add -q openssh doas fail2ban iptables wireguard-tools caddy nodejs curl openssl tzdata libqrencode-tools ca-certificates
+apk add -q openssh doas fail2ban iptables wireguard-tools caddy nodejs curl openssl tzdata libqrencode-tools ca-certificates sqlite
 node -e 'process.exit(+process.versions.node.split(".")[0] >= 22 ? 0 : 1)' ||
     die "El hub necesita Node 22 o más (hay $(node --version)): usa una versión de Alpine más nueva"
 ok "Instalados (Node $(node --version), $(caddy version | cut -d' ' -f1))"
@@ -312,6 +312,24 @@ ok "Instalados (Node $(node --version), $(caddy version | cut -d' ' -f1))"
 if [ -n "${TZ:-}" ] && [ -f "/usr/share/zoneinfo/$TZ" ]; then
     ln -sf "/usr/share/zoneinfo/$TZ" /etc/localtime
     echo "$TZ" > /etc/timezone
+fi
+
+# -- Swap: a cushion so that a peak of memory slows things down instead of killing a service (SWAP_MB=0: none).
+swap_mb=${SWAP_MB:-1024}
+if [ "$swap_mb" -gt 0 ] && [ "$(awk 'NR > 1' /proc/swaps | wc -l)" = 0 ]; then
+    # -- Some images bring a small /swapfile that isn't even on: it's made again with the size asked.
+    if [ ! -f /swapfile ] || [ "$(stat -c %s /swapfile)" != $((swap_mb * 1024 * 1024)) ]; then
+        rm -f /swapfile
+        dd if=/dev/zero of=/swapfile bs=1M count="$swap_mb" 2>/dev/null || die "No se pudo crear /swapfile"
+        chmod 600 /swapfile
+        mkswap /swapfile >/dev/null
+    fi
+    swapon /swapfile || die "No se pudo activar /swapfile"
+    ok "Swap de $((swap_mb)) MB en /swapfile"
+fi
+if [ -f /swapfile ]; then
+    grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    rc-update add swap boot >/dev/null 2>&1 || true
 fi
 
 # -- Tokens that are still empty get a random value.
@@ -421,7 +439,7 @@ install -d -m 755 /var/log/projectai /opt/projectai
 
 say "WireGuard"
 install -d -m 755 /etc/sysctl.d
-echo 'net.ipv4.ip_forward = 1' > /etc/sysctl.d/90-projectai.conf
+printf 'net.ipv4.ip_forward = 1\n# -- The swap only when the memory really runs out.\nvm.swappiness = 10\n' > /etc/sysctl.d/90-projectai.conf
 sysctl -q -p /etc/sysctl.d/90-projectai.conf
 rc-update add sysctl boot >/dev/null 2>&1 || true
 
@@ -683,6 +701,15 @@ if [ "$GITEA" = yes ]; then
     fi
 fi
 
+# ── backups ──────────────────────────────────────────────────────────
+
+say "Copias de seguridad"
+install -m 755 config/backup/projectai-backup /etc/periodic/daily/projectai-backup
+install -d -o root -g "$ADMIN_USER" -m 750 /var/backups/projectai
+rc-update add crond default >/dev/null 2>&1 || true
+rc-service crond start >/dev/null 2>&1 || true
+ok "Cada día a las 02:00 en /var/backups/projectai (las últimas ${BACKUP_KEEP:-3}; el PC se las lleva, ver COPIAS.md)"
+
 # ── checks ───────────────────────────────────────────────────────────
 
 say "Comprobaciones"
@@ -721,6 +748,7 @@ cat <<EOF
   k-wake (RPi):     KWAKE_TOKEN de $CONF en /etc/k-wake.env de la Raspberry
   K-Desktop:        «Encender mediante URL» → POST https://$DOMAIN/wake, cabecera X-Wake-Token (WAKE_TOKEN)
   Registros:        /var/log/projectai/ · fail2ban-client status sshd
+  Copias:           /var/backups/projectai (cada día) · ahora: doas /etc/periodic/daily/projectai-backup
 EOF
 if [ "$MAIL" = yes ]; then
     case $MAIL_RELAY in

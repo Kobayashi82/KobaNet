@@ -1,0 +1,76 @@
+#!/bin/sh
+# ProjectAI: daily copy of everything on this VPS that install.sh can't make again (keys, secrets, users, mail,
+# passwords…) into /var/backups/projectai/vps-YYYYMMDD-HHMM.tar.gz, with its .sha256. Keeps the last BACKUP_KEEP
+# (projectai.conf, 3 by default); the PC takes them from there every day (scripts/vps-backup-pull.ps1).
+# Installed as /etc/periodic/daily/projectai-backup (crond, 02:00); by hand: doas /etc/periodic/daily/projectai-backup
+#
+# SQLite databases are copied with sqlite3's .backup, so the copy is consistent while the services keep running.
+# Gitea's repos are not here: they are mirrors of the Gitea at home. Caddy's certificates neither: Caddy asks again.
+set -eu
+umask 077
+
+fail() { logger -t projectai-backup "FAILED: $*"; echo "projectai-backup: $*" >&2; exit 1; }
+
+[ -r /etc/projectai/projectai.conf ] || fail "no /etc/projectai/projectai.conf"
+# shellcheck disable=SC1091
+. /etc/projectai/projectai.conf
+DIR=/var/backups/projectai
+KEEP=${BACKUP_KEEP:-3}
+command -v sqlite3 >/dev/null || fail "sqlite3 is missing (apk add sqlite)"
+
+# -- What goes in: the base, and each optional part only when it is there.
+home=$(awk -F: -v u="${ADMIN_USER:-}" '$1 == u { print $6 }' /etc/passwd)
+paths="etc/projectai etc/wireguard etc/fail2ban/jail.d etc/ssh var/lib/projectai var/lib/authelia"
+[ -z "$home" ] || paths="$paths ${home#/}/.ssh"
+paths="$paths etc/maddy var/lib/maddy"
+paths="$paths etc/gitea var/lib/gitea/db"
+paths="$paths var/lib/vaultwarden var/lib/filebrowser srv/archivos"
+
+work=$(mktemp -d /var/tmp/projectai-backup.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/root"
+
+present=
+for p in $paths; do [ -e "/$p" ] && present="$present $p"; done
+# shellcheck disable=SC2086
+tar -cf - -C / $present | tar -xpf - -C "$work/root" || fail "copying the files"
+
+# -- The databases again, now consistent (and without the -wal/-shm/-journal they had while open).
+find "$work/root" -type f \( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' \) | while read -r copy; do
+    orig=${copy#"$work/root"}
+    [ "$(head -c 15 "$orig" 2>/dev/null)" = "SQLite format 3" ] || continue
+    rm -f "$copy" "$copy-wal" "$copy-shm" "$copy-journal"
+    sqlite3 "$orig" ".backup '$copy'" || fail "sqlite3 .backup $orig"
+    # -- The same owner and permissions as the original.
+    chown "$(stat -c %u:%g "$orig")" "$copy"
+    chmod "$(stat -c %a "$orig")" "$copy"
+done
+
+# -- What the machine was, to rebuild it: versions and installed packages.
+{
+    echo "ProjectAI backup of $(hostname) ($DOMAIN), $(date '+%Y-%m-%d %H:%M %Z')"
+    echo "Alpine $(cat /etc/alpine-release), kernel $(uname -r)"
+    echo "Contents:$present"
+    echo
+    echo "Restore: doas sh scripts/restore-backup.sh <this .tar.gz> (see COPIAS.md)"
+} > "$work/root/BACKUP-INFO.txt"
+apk info -v 2>/dev/null | sort > "$work/root/BACKUP-PACKAGES.txt" || true
+
+# -- The archive: written aside and renamed at the end (the PC never takes half a file).
+stamp=$(date +%Y%m%d-%H%M)
+name=vps-$stamp.tar.gz
+install -d -o root -g "${ADMIN_USER:-root}" -m 750 "$DIR"
+tar -czf "$DIR/.$name.part" -C "$work/root" . || fail "writing $name"
+( cd "$DIR" && sha256sum ".$name.part" | sed "s/\.$name\.part\$/$name/" > ".$name.sha256.part" )
+chown "root:${ADMIN_USER:-root}" "$DIR/.$name.part" "$DIR/.$name.sha256.part"
+chmod 640 "$DIR/.$name.part" "$DIR/.$name.sha256.part"
+mv "$DIR/.$name.sha256.part" "$DIR/$name.sha256"
+mv "$DIR/.$name.part" "$DIR/$name"
+
+# -- Only the last KEEP.
+ls -1 "$DIR" | grep -E '^vps-[0-9]{8}-[0-9]{4}\.tar\.gz$' | sort -r | awk -v keep="$KEEP" 'NR > keep' | while read -r old; do
+    rm -f "$DIR/$old" "$DIR/$old.sha256"
+done
+
+logger -t projectai-backup "$name ($(du -h "$DIR/$name" | cut -f1))"
+echo "$DIR/$name ($(du -h "$DIR/$name" | cut -f1))"
