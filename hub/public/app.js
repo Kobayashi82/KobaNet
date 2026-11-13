@@ -120,12 +120,9 @@ function serviceWhere(s) {
 
 const kdesktop = () => state?.services.find((s) => s.kind === 'kdesktop')
 
-/** A colour of its own for each service, from its name. */
-function tint(name) {
-  let h = 0
-  for (const c of name) h = (h * 31 + c.codePointAt(0)) >>> 0
-  const palette = ['245,179,36', '255,122,69', '236,72,153', '139,92,246', '59,130,246', '14,165,233', '20,184,166', '34,197,94', '234,88,12', '217,70,239']
-  return palette[h % palette.length]
+/** Every tile the same colour (the accent gold), like KobaWeb's: no colour per service. */
+function tint() {
+  return '245,179,36'
 }
 
 function monogram(name) {
@@ -324,6 +321,8 @@ function renderServices() {
   const sections = []
   for (const cat of ['', ...cats]) {
     const items = list.filter((s) => catOf(s, cats) === cat)
+    // -- Without a category, a service only shows in edit mode (to give it one, or to leave it hidden).
+    if (cat === '' && !editing) continue
     if (!items.length && !(editing && cat === '')) continue
     const ci = cats.indexOf(cat)
     let head = ''
@@ -333,8 +332,8 @@ function renderServices() {
           <button class="icon-btn small" type="button" data-cat-move="1" aria-label="Bajar categoría" title="Bajar categoría"${ci === cats.length - 1 ? ' disabled' : ''}>${icon('down')}</button>
         </span>` : ''
       head = `<div class="cat-head"><h3 class="cat-name"${editing ? ' contenteditable="plaintext-only" spellcheck="false" title="Clic para renombrar"' : ''}>${esc(cat)}</h3>${move}</div>`
-    } else if (editing && cats.length) {
-      head = '<div class="cat-head"><h3 class="cat-name muted">Sin categoría</h3></div>'
+    } else if (editing) {
+      head = '<div class="cat-head"><h3 class="cat-name muted">Sin categoría · solo se ven al editar</h3></div>'
     }
     const tiles = items.map((s) => tileHTML(s, n++))
     if (editing) {
@@ -347,8 +346,13 @@ function renderServices() {
   }
   root.innerHTML = sections.join('')
   armFavicons(root)
-  $('#empty').hidden = list.length > 0 || editing
-  if (!list.length && !editing) $('#empty').textContent = 'Todavía no hay servicios. Pulsa el lápiz para añadir uno.'
+  const shown = list.some((s) => catOf(s, cats) !== '')
+  $('#empty').hidden = shown || editing
+  if (!shown && !editing) {
+    $('#empty').textContent = list.length
+      ? 'Ningún servicio tiene categoría todavía. Pulsa el lápiz para darles una.'
+      : 'Todavía no hay servicios. Pulsa el lápiz para añadir uno.'
+  }
 }
 
 // ── layout: order, categories, dragging ─────────────────────────────
