@@ -820,6 +820,10 @@ if [ "$VAULTWARDEN" = yes ]; then
     apk update -q
     apk add -q vaultwarden@edge-community vaultwarden-web-vault@edge-community vaultwarden-openrc@edge-community
     ok "$(vaultwarden --version 2>/dev/null | head -n1) (de edge)"
+    # -- Its web, compressed once at the highest level (Caddy serves those files: much faster than on every visit).
+    apk add -q zstd
+    install -m 755 config/vaultwarden/precompress /etc/periodic/daily/vaultwarden-precompress
+    /etc/periodic/daily/vaultwarden-precompress || warn "No se pudo comprimir la web de Vaultwarden (sigue funcionando, más lenta)"
 
     # -- Its mail goes out through maddy with vault@<domain>, an account that only sends (no mailbox). Its password is
     # -- the one already in /etc/conf.d/vaultwarden, or a new random one.

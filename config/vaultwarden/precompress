@@ -1,0 +1,28 @@
+#!/bin/sh
+# ProjectAI: compresses Vaultwarden's web (its hashed .js, .css and .wasm: ~25 MB, the Bitwarden SDK most of it) once,
+# at the highest level, into .zst and .gz beside each file; Caddy serves those (file_server precompressed) instead of
+# compressing 16 MB on every visit with the VPS's single core. Installed as
+# /etc/periodic/daily/vaultwarden-precompress (after an `apk upgrade` the new files get theirs the next night; until
+# then Caddy compresses them on the fly). install.sh runs it too.
+set -eu
+WEB=/usr/share/webapps/vaultwarden-web
+[ -d "$WEB" ] || exit 0
+command -v zstd >/dev/null || { logger -t vaultwarden-precompress "zstd is missing (apk add zstd)"; exit 1; }
+
+made=0
+for f in $(find "$WEB" -type f | grep -E '\.[0-9a-f]{16,}\.(js|css)$|[0-9a-f]{16,}\.module\.wasm$'); do
+    if [ ! -f "$f.zst" ] || [ "$f" -nt "$f.zst" ]; then
+        zstd -q -19 -f "$f" -o "$f.zst"
+        made=$((made + 1))
+    fi
+    if [ ! -f "$f.gz" ] || [ "$f" -nt "$f.gz" ]; then
+        gzip -9 -c "$f" > "$f.gz"
+    fi
+done
+# -- Leftovers of files an upgrade removed.
+for c in $(find "$WEB" -type f \( -name '*.zst' -o -name '*.gz' \)); do
+    [ -f "${c%.*}" ] || rm -f "$c"
+done
+chmod -R a+rX "$WEB"
+[ "$made" = 0 ] || logger -t vaultwarden-precompress "$made files compressed"
+exit 0

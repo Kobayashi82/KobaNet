@@ -96,8 +96,17 @@ vault.{$DOMAIN} {
 	request_body {
 		max_size 525MB
 	}
-	# -- Its web is ~9 MB of JavaScript: compressed, ~2 MB.
+	# -- Its web is ~35 MB of JavaScript and WebAssembly. The hashed files (they never change without changing name),
+	# -- straight from the disk, already compressed by vaultwarden-precompress; the rest, compressed on the fly.
 	encode zstd gzip
+	@vw_hashed path_regexp \.[0-9a-f]{16,}\.(js|css)$|[0-9a-f]{16,}\.module\.wasm$
+	handle @vw_hashed {
+		root * /usr/share/webapps/vaultwarden-web
+		header Cache-Control "public, max-age=604800, immutable"
+		file_server {
+			precompressed zstd gzip
+		}
+	}
 	handle /admin* {
 		import authelia
 		reverse_proxy 127.0.0.1:8222 {

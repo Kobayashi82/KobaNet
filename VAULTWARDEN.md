@@ -124,6 +124,7 @@ contraseñas propio del navegador para que no se peleen.
 | Ver el estado | `rc-service vaultwarden status` |
 | Reiniciar | `doas rc-service vaultwarden restart` |
 | Ver su registro | `doas tail -f /var/log/vaultwarden/vaultwarden.log` |
+| Volver a comprimir su web (tras `apk upgrade`; si no, se hace sola esa noche) | `doas /etc/periodic/daily/vaultwarden-precompress` |
 | Quién está baneado | `doas fail2ban-client status vaultwarden` |
 | Quitar un baneo | `doas fail2ban-client set vaultwarden unbanip <IP>` |
 | Actualizar | `doas apk upgrade` (Vaultwarden viene de edge, lo demás de estable) |
@@ -147,3 +148,8 @@ contraseñas propio del navegador para que no se peleen.
   anterior y rompe `apk`. El instalador comprueba el salto antes (`add_repo`).
 - `maddy creds password` acepta la contraseña por la entrada estándar aunque avise de que no hay terminal: cuidado al
   probarlo, porque la cambia de verdad.
+- La web de la bóveda son unos 35 MB de JavaScript y WebAssembly (casi todo, el SDK de cifrado de Bitwarden). Sin
+  comprimir tardaba ~15 s en enseñar el login; comprimida en cada visita, el único núcleo del VPS era el cuello de
+  botella. Ahora `vaultwarden-precompress` los comprime una vez (`.zst`/`.gz`) y Caddy sirve esos, con caché de una
+  semana: la primera carga son ~8 MB, las siguientes salen de la caché del navegador. Las apps y la extensión no
+  descargan nada de esto: traen su propio código.
