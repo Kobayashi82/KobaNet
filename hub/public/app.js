@@ -120,9 +120,11 @@ function serviceWhere(s) {
 
 const kdesktop = () => state?.services.find((s) => s.kind === 'kdesktop')
 
-/** Every tile the same colour (the accent gold), like KobaWeb's: no colour per service. */
-function tint() {
-  return '245,179,36'
+/** A soft hue of its own for the initials' plate, from the name (as in KobaWeb). */
+function hue(name) {
+  let h = 0
+  for (const c of String(name)) h = (h * 31 + c.codePointAt(0)) % 360
+  return h
 }
 
 function monogram(name) {
@@ -209,7 +211,7 @@ const favKey = (s) => (s.kind === 'link' ? s.url : `${s.target}|${s.host}|${s.po
  * there while the service is down). If there's no image, the initials stay.
  */
 function iconHTML(s) {
-  const mono = `<span class="mono" style="--tint:${tint(s.name || '?')}">${esc(monogram(s.name || '?'))}</span>`
+  const mono = `<span class="mono">${esc(monogram(s.name || '?'))}</span>`
   if (s.icon) return `${mono}<img class="fav custom" src="api/${esc(s.icon)}" alt="">`
   if (s.kind === 'kdesktop') return '<img class="app" src="icons/kdesktop.png" alt="">'
   if (!s.id) return mono
@@ -282,15 +284,17 @@ function catOf(s, cats = categories()) {
 // -- What the tiles are made of (not their state): when it doesn't change, only their state is updated,
 // -- so the tiles don't play their entrance again every few seconds.
 let tilesKey = ''
+// -- What is typed in the search box.
+let query = ''
 
 function tileHTML(s, n) {
   const art = iconHTML(s)
   const busy = busyText(s)
   return `
       <div class="tile-wrap" style="--n:${n}" data-id="${s.id}">
-        <a class="${tileClass(s)}" style="--tint:${tint(s.name)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}" title="${esc(serviceWhere(s))}" draggable="false">
+        <a class="${tileClass(s)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}" title="${esc(serviceWhere(s))}" draggable="false">
           ${editing ? `<span class="tile-badge">${icon('edit')}</span>` : ''}
-          <span class="tile-icon">${art}</span>
+          <span class="tile-icon" style="--h:${hue(s.name)}">${art}</span>
           <span class="tile-label">${esc(s.name)}</span>
           <span class="tile-busy"${busy ? '' : ' hidden'}>${esc(busy)}</span>
         </a>
@@ -301,14 +305,17 @@ function renderServices() {
   // -- Mid-drag the tiles are being moved by hand: a state update waits until it ends.
   if (drag?.started) return
   const root = $('#services')
-  const list = state.services
-  const cats = categories(list)
-  const key = JSON.stringify([editing, !!kdesktop(), list.map((s) => [s.id, s.name, s.kind, s.mode, s.slug, s.url, s.icon, catOf(s, cats), favKey(s), hasProgram(s)])])
+  const all = state.services
+  const cats = categories(all)
+  // -- The search (not while editing: the order is saved from what's on screen, it has to be every tile).
+  const q = editing ? '' : norm(query)
+  const list = q ? all.filter((s) => [s.name, serviceWhere(s), s.category].some((v) => norm(v).includes(q))) : all
+  const key = JSON.stringify([editing, q, !!kdesktop(), list.map((s) => [s.id, s.name, s.kind, s.mode, s.slug, s.url, s.icon, catOf(s, cats), favKey(s), hasProgram(s)])])
   if (key === tilesKey) {
     for (const s of list) {
       const tile = root.querySelector(`a.tile[data-id="${s.id}"]`)
       if (!tile) continue
-      tile.className = tileClass(s)
+      tile.className = tileClass(s) + (tile.classList.contains('first') ? ' first' : '')
       const busy = busyText(s)
       const line = tile.querySelector('.tile-busy')
       if (line.textContent !== busy) line.textContent = busy
@@ -319,21 +326,20 @@ function renderServices() {
   tilesKey = key
   let n = 0
   const sections = []
+  // -- First the services without a category, at the top and with no title; then each category, as in KobaWeb.
   for (const cat of ['', ...cats]) {
     const items = list.filter((s) => catOf(s, cats) === cat)
-    // -- Without a category, a service only shows in edit mode (to give it one, or to leave it hidden).
-    if (cat === '' && !editing) continue
     if (!items.length && !(editing && cat === '')) continue
     const ci = cats.indexOf(cat)
     let head = ''
     if (cat) {
       const move = editing && cats.length > 1 ? `<span class="cat-move">
-          <button class="icon-btn small" type="button" data-cat-move="-1" aria-label="Subir categoría" title="Subir categoría"${ci === 0 ? ' disabled' : ''}>${icon('up')}</button>
-          <button class="icon-btn small" type="button" data-cat-move="1" aria-label="Bajar categoría" title="Bajar categoría"${ci === cats.length - 1 ? ' disabled' : ''}>${icon('down')}</button>
+          <button type="button" data-cat-move="-1" aria-label="Subir categoría" title="Subir categoría"${ci === 0 ? ' disabled' : ''}>${icon('up')}</button>
+          <button type="button" data-cat-move="1" aria-label="Bajar categoría" title="Bajar categoría"${ci === cats.length - 1 ? ' disabled' : ''}>${icon('down')}</button>
         </span>` : ''
-      head = `<div class="cat-head"><h3 class="cat-name"${editing ? ' contenteditable="plaintext-only" spellcheck="false" title="Clic para renombrar"' : ''}>${esc(cat)}</h3>${move}</div>`
-    } else if (editing) {
-      head = '<div class="cat-head"><h3 class="cat-name muted">Sin categoría · solo se ven al editar</h3></div>'
+      head = `<h2 class="cat-title"><span class="cat-name"${editing ? ' contenteditable="plaintext-only" spellcheck="false" title="Clic para renombrar"' : ''}>${esc(cat)}</span><span class="cat-count">${items.length}</span>${move}</h2>`
+    } else if (editing && cats.length) {
+      head = '<h2 class="cat-title muted"><span>Sin categoría</span></h2>'
     }
     const tiles = items.map((s) => tileHTML(s, n++))
     if (editing) {
@@ -345,14 +351,12 @@ function renderServices() {
     sections.push(`<section class="cat" data-cat="${esc(cat)}">${head}<div class="grid services">${tiles.join('')}</div></section>`)
   }
   root.innerHTML = sections.join('')
+  // -- With a search, the first result is the one Enter opens.
+  if (q) root.querySelector('a.tile[data-id]')?.classList.add('first')
   armFavicons(root)
-  const shown = list.some((s) => catOf(s, cats) !== '')
-  $('#empty').hidden = shown || editing
-  if (!shown && !editing) {
-    $('#empty').textContent = list.length
-      ? 'Ningún servicio tiene categoría todavía. Pulsa el lápiz para darles una.'
-      : 'Todavía no hay servicios. Pulsa el lápiz para añadir uno.'
-  }
+  const empty = $('#empty')
+  empty.hidden = list.length > 0 || editing
+  if (!empty.hidden) empty.textContent = q ? `Nada coincide con «${query.trim()}».` : 'Todavía no hay servicios. Pulsa el lápiz para añadir uno.'
 }
 
 // ── layout: order, categories, dragging ─────────────────────────────
@@ -739,12 +743,49 @@ function setEditing(on) {
   const toggle = $('#editToggle')
   toggle.setAttribute('aria-pressed', String(editing))
   toggle.setAttribute('aria-label', editing ? 'Terminar' : 'Editar servicios')
+  toggle.title = editing ? '' : 'Editar'
+  // -- Editing shows every tile (the order is saved from the screen): the search is cleared and put away.
+  if (editing) setQuery('')
+  $('#finder').hidden = editing
   render()
 }
 
+// ── search (as in KobaWeb: typing anywhere searches, Enter opens the first one, Escape clears) ──
+
+function setQuery(v) {
+  $('#search').value = v
+  query = v
+  $('#searchClear').hidden = !v
+  if (state) renderServices()
+}
+$('#search').addEventListener('input', (e) => setQuery(e.target.value))
+$('#search').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const first = $('#services a.tile[data-id]')
+    if (first) { e.preventDefault(); first.click() }
+  }
+  if (e.key === 'Escape') { setQuery(''); e.target.blur() }
+})
+$('#searchClear').addEventListener('click', (e) => { e.preventDefault(); setQuery(''); $('#search').focus() })
+document.addEventListener('keydown', (e) => {
+  const a = document.activeElement
+  if (editing || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName) || a?.isContentEditable) return
+  if (document.querySelector('.sheet-back, .ctx')) return
+  if (e.key.length === 1 && e.key !== ' ') $('#search').focus()
+})
+
+// -- Each tile's light follows the pointer.
+document.addEventListener('pointermove', (e) => {
+  const t = e.target.closest?.('.services .tile')
+  if (!t || e.pointerType === 'touch') return
+  const r = t.getBoundingClientRect()
+  t.style.setProperty('--mx', `${e.clientX - r.left}px`)
+  t.style.setProperty('--my', `${e.clientY - r.top}px`)
+})
+
 // -- Edit mode ends with a click anywhere that isn't the services, their tools, an open sheet or menu, or Escape.
 document.addEventListener('click', (e) => {
-  if (editing && !e.target.closest('.services, #editTools, #editToggle, .sheet-back, .ctx, .toasts')) setEditing(false)
+  if (editing && e.target.isConnected && !e.target.closest('#services, #editTools, #editToggle, .sheet-back, .ctx, .toasts')) setEditing(false)
 })
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && editing && !document.querySelector('.sheet-back, .ctx')) setEditing(false)
@@ -998,7 +1039,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     const box = $('[data-icon-preview]', el)
     const draft = { ...s, id: existing?.id, name: F.name.value.trim() || s.name || '?', icon: dlgIcon, kind: values.kind, url: F.url.value }
     box.className = 'tile-icon icon-preview'
-    box.style.setProperty('--tint', tint(draft.name))
+    box.style.setProperty('--h', hue(draft.name))
     box.innerHTML = iconHTML(draft)
     armFavicons(box)
     const urlOpen = !$('[data-icon-url]', el).hidden
@@ -1295,14 +1336,17 @@ function setupChrome() {
   onScroll()
 
   const toggle = $('#editToggle')
-  toggle.innerHTML = icon('edit')
+  toggle.innerHTML = `${icon('edit')}<span>Hecho</span>`
   toggle.hidden = false
   toggle.onclick = () => setEditing(!editing)
-  $('#wakeLinkBtn').innerHTML = `${icon('link')}Encender desde K-Desktop`
+  $('#wakeLinkBtn').innerHTML = `${icon('link')}<span>Encender desde K-Desktop</span>`
+  $('#wakeLinkBtn').title = 'Encender desde K-Desktop'
   $('#wakeLinkBtn').onclick = showWakeLink
-  $('#reloadBtn').innerHTML = `${icon('refresh')}Recargar Caddy`
+  $('#reloadBtn').innerHTML = `${icon('refresh')}<span>Recargar Caddy</span>`
+  $('#reloadBtn').title = 'Recargar Caddy'
   $('#reloadBtn').onclick = reloadCaddy
-  $('#kdBtn').innerHTML = '<img class="btn-img" src="icons/kdesktop.png" alt="">K-Desktop'
+  $('#kdBtn').innerHTML = '<img class="btn-img" src="icons/kdesktop.png" alt=""><span>K-Desktop</span>'
+  $('#kdBtn').title = 'K-Desktop'
   $('#kdBtn').onclick = kdesktopSheet
 }
 

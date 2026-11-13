@@ -212,6 +212,7 @@ const TYPES: Record<string, string> = {
     '.png': 'image/png',
     '.svg': 'image/svg+xml',
     '.ico': 'image/x-icon',
+    '.woff2': 'font/woff2',
 }
 
 async function file(req: http.IncomingMessage, res: http.ServerResponse, path: string) {
