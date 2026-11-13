@@ -182,7 +182,7 @@ function renderRpi() {
   } else if (rpi.online) {
     kind = 'on'; text = 'Conectada'; detail = pc.lan === true ? 'Ve el PC encendido en casa' : 'Lista para encender el PC'
   } else {
-    kind = 'off'; text = 'Sin conexión'; detail = 'Sin túnel o k-wake parado: no se puede encender el PC desde fuera'
+    kind = 'down'; text = 'Sin conexión'; detail = 'Sin túnel o k-wake parado: no se puede encender el PC desde fuera'
   }
   statusItem($('#rpiSt'), { kind, iconName: 'rpi', title: 'Raspberry', text, detail })
 }

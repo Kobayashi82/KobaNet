@@ -24,6 +24,8 @@
 .st-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--kw-faint); transition: background .4s; }
 .st.on .st-dot { background: #5fd38d; box-shadow: 0 0 8px rgba(95, 211, 141, .55); }
 .st.warn .st-dot { background: #fbbf24; }
+/* -- Something that should be there and isn't (the Raspberry offline: the PC can't be woken from outside): red. */
+.st.down .st-dot { background: #ff6b6b; box-shadow: 0 0 8px rgba(255, 107, 107, .6); }
 .st.busy .st-dot { background: var(--kw-accent); animation: pulse 1s infinite; }
 .st-act {
   display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; margin: 0 -7px 0 2px; border-radius: 99px;
@@ -78,7 +80,9 @@
   --kw-text: #f4f4f4; --kw-muted: #a6a6a6; --kw-faint: #767676;
   --kw-accent: #ffc83d; --kw-accent-ink: #1c1400; --kw-accent-soft: rgba(255, 200, 61, .12); --kw-accent-line: rgba(255, 200, 61, .38);
 }
-html, body { background: var(--kw-bg); }
+/* -- The colour on <html> only: on <body> it would cover the halos and the dots behind it (as in KobaWeb). */
+html { background: var(--kw-bg); }
+body { background: transparent; }
 body { font-family: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
 ::selection { background: rgba(255, 200, 61, .32); }
 /* -- KobaWeb's ambient: two amber halos drifting very slowly and a dot pattern (instead of K-Desktop's). */
