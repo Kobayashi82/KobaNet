@@ -53,8 +53,8 @@ Para comprobarlo: en esa misma página de *Espejos* se ve la fecha del último e
 ## Día a día
 
 - **Repo nuevo en casa:** vuelve a ejecutar el script, o añade el espejo a mano.
-- **No borres los tokens del VPS que usan los espejos** (`espejo`, y `espejo-kobanet` para el repo de KobaNet): sin
-  ellos dejan de funcionar.
+- **No borres los tokens del VPS que usan los espejos** (`espejo` para la mayoría, y `espejo-2` para KobaNet y
+  KobaWeb): sin ellos dejan de funcionar.
 - **Si renombras un repo**, renómbralo también en el VPS y rehaz su espejo con la dirección nueva.
 
 ## Si algo falla
