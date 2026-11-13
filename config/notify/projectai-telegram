@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProjectAI: sends the VPS's notices by Telegram, from a Telegram account of yours (its own number) to you.
+# KobaNet: sends the VPS's notices by Telegram, from a Telegram account of yours (its own number) to you.
 # Installed as /usr/local/sbin/projectai-telegram by install.sh; projectai-notify calls it. Uses Telethon (py3-telethon).
 #
 #   doas projectai-telegram --setup     asks for the API keys, who gets the messages, and logs that account in
@@ -47,7 +47,7 @@ def client_for(conf):
     from telethon import TelegramClient
 
     return TelegramClient(SESSION, int(conf["TG_API_ID"]), conf["TG_API_HASH"],
-                          device_model="ProjectAI VPS", system_version="Alpine", app_version="projectai-notify")
+                          device_model="KobaNet VPS", system_version="Alpine", app_version="projectai-notify")
 
 
 async def send(text):

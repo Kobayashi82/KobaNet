@@ -1,5 +1,5 @@
 #!/bin/sh
-# ProjectAI: updates Alpine's packages once a week (Saturday 03:00, after the 02:00 backup) and emails you what
+# KobaNet: updates Alpine's packages once a week (Saturday 03:00, after the 02:00 backup) and emails you what
 # changed. The services are restarted so they run the new versions. A new kernel only takes effect after a reboot:
 # then it reboots the VPS a minute after the email (AUTO_REBOOT=no in projectai.conf: only asks), and projectai-boot
 # emails you again once it's back. Installed as /etc/periodic/weekly/projectai-upgrade by install.sh;

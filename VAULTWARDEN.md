@@ -52,7 +52,7 @@ Si tienes el comodín `*` apuntando al VPS, no hace falta nada. Si no, en *Advan
 |---|---|---|
 | `CNAME Record` | `vault` | `tudominio.net.` |
 
-> **En la página de ProjectAI, añádelo como «Enlace», no como «Servicio».** Ya tiene su bloque en Caddy: como
+> **En la página de KobaNet, añádelo como «Enlace», no como «Servicio».** Ya tiene su bloque en Caddy: como
 > servicio, el hub crearía otro con el mismo nombre (el formulario ya no deja: `vault` está reservado). Como enlace
 > (*Añadir servicio → Qué es: Enlace*, dirección `https://vault.tudominio.net`) solo sale su baldosa, con su estado.
 
@@ -71,7 +71,7 @@ No pregunta nada más: tu cuenta la creas luego desde el panel.
 
 ## 4. Crear tu cuenta
 
-1. Entra en **`https://vault.tudominio.net/admin`**. Te pide el login de Authelia (el de la página de ProjectAI).
+1. Entra en **`https://vault.tudominio.net/admin`**. Te pide el login de Authelia (el de la página de KobaNet).
 2. **Users → Invite User**: escribe tu correo (`tú@tudominio.net`).
 3. Te llega un correo de Vaultwarden con la invitación. Pulsa el enlace y **crea la cuenta**:
    - El correo, el que has invitado.

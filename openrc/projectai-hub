@@ -1,7 +1,7 @@
 #!/sbin/openrc-run
-# ProjectAI: the hub (page of the domain, its API and /wake), only on 127.0.0.1:4000 behind Caddy.
+# KobaNet: the hub (page of the domain, its API and /wake), only on 127.0.0.1:4000 behind Caddy.
 
-description="Hub de ProjectAI"
+description="Hub de KobaNet"
 supervisor=supervise-daemon
 command=/usr/bin/node
 command_args="--experimental-strip-types --disable-warning=ExperimentalWarning /opt/projectai/hub/src/server.ts"

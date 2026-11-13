@@ -1,5 +1,5 @@
 #!/bin/sh
-# ProjectAI: puts a backup (vps-YYYYMMDD-HHMM.tar.gz, from projectai-backup) back on this VPS, a new one or the same.
+# KobaNet: puts a backup (vps-YYYYMMDD-HHMM.tar.gz, from projectai-backup) back on this VPS, a new one or the same.
 #
 #   doas sh scripts/restore-backup.sh /path/vps-20261114-0200.tar.gz
 #

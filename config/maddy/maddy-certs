@@ -1,5 +1,5 @@
 #!/bin/sh
-# ProjectAI: copies Caddy's certificate of mail.<DOMAIN> to maddy when it changes, and reloads maddy (or starts it,
+# KobaNet: copies Caddy's certificate of mail.<DOMAIN> to maddy when it changes, and reloads maddy (or starts it,
 # if it's enabled and was waiting for the certificate). Installed as /etc/periodic/daily/maddy-certs (crond runs it
 # every day); install.sh runs it too.
 

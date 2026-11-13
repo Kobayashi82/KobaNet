@@ -40,7 +40,7 @@ El proyecto se archivó el **2026-09-01**: no habrá más versiones ni arreglos 
 |---|---|---|
 | `CNAME Record` | `drive` | `tudominio.net.` |
 
-> En la página de ProjectAI, añádelo como **Enlace** (`https://drive.tudominio.net`), no como servicio: ya tiene su
+> En la página de KobaNet, añádelo como **Enlace** (`https://drive.tudominio.net`), no como servicio: ya tiene su
 > bloque en Caddy (`drive` está reservado).
 
 ## 2. El instalador

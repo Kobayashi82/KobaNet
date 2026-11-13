@@ -1,5 +1,5 @@
 #!/bin/sh
-# ProjectAI: compresses Vaultwarden's web (its hashed .js, .css and .wasm: ~25 MB, the Bitwarden SDK most of it) once,
+# KobaNet: compresses Vaultwarden's web (its hashed .js, .css and .wasm: ~25 MB, the Bitwarden SDK most of it) once,
 # at the highest level, into .zst and .gz beside each file; Caddy serves those (file_server precompressed) instead of
 # compressing 16 MB on every visit with the VPS's single core. Installed as
 # /etc/periodic/daily/vaultwarden-precompress (after an `apk upgrade` the new files get theirs the next night; until

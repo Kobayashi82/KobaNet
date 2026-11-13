@@ -6,7 +6,7 @@ Guía de cómo se hacen las copias del VPS, dónde quedan y cómo **volver a ten
 
 ```
 VPS (cada noche, 02:00)                              PC (cada día a las 12:00 y al iniciar sesión)
-projectai-backup                                     tarea «ProjectAI\Copia del VPS»
+projectai-backup                                     tarea «KobaNet\Copia del VPS»
   → /var/backups/projectai/vps-AAAAMMDD-HHMM.tar.gz    ── ssh VPS ──►  D:\Programas\Utilidades\Backup\VPS
     (+ .sha256; se quedan las 3 últimas)                 (comprueba la suma; se quedan las 30 últimas)
 ```
@@ -26,7 +26,7 @@ Todo lo que `install.sh` no puede volver a crear:
 
 | Qué | Dónde |
 |---|---|
-| Configuración de ProjectAI y sus tokens, Caddyfile, claves de los avisos (correo y la sesión de Telegram) | `/etc/projectai` |
+| Configuración de KobaNet y sus tokens, Caddyfile, claves de los avisos (correo y la sesión de Telegram) | `/etc/projectai` |
 | Claves y peers de WireGuard | `/etc/wireguard` |
 | Claves de SSH del servidor (así el PC no avisa de «huella cambiada») y tu llave | `/etc/ssh`, `~/.ssh` |
 | fail2ban | `/etc/fail2ban/jail.d` |
@@ -72,20 +72,20 @@ En `projectai.conf`:
 
 ## El PC
 
-El script es `scripts/vps-backup-pull.ps1`, y lo ejecuta la tarea programada **ProjectAI\Copia del VPS**
+El script es `scripts/vps-backup-pull.ps1`, y lo ejecuta la tarea programada **KobaNet\Copia del VPS**
 (Programador de tareas): cada día a las 12:00 y 5 minutos después de iniciar sesión, con la ventana oculta. Usa el
 `Host VPS` de `C:\Users\<tú>\.ssh\config` (la llave sin frase, para que no pregunte nada).
 
 Para crear la tarea otra vez (PowerShell normal, sin administrador):
 
 ```powershell
-$script = 'D:\Programas\Utilidades\Backup\Mis Programas\ProjectAI\scripts\vps-backup-pull.ps1'
+$script = 'D:\Programas\Utilidades\Backup\Mis Programas\KobaNet\scripts\vps-backup-pull.ps1'
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
 $daily = New-ScheduledTaskTrigger -Daily -At '12:00'
 $logon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"; $logon.Delay = 'PT5M'
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskPath '\ProjectAI\' -TaskName 'Copia del VPS' -Action $action -Trigger $daily, $logon -Settings $settings -Principal $principal
+Register-ScheduledTask -TaskPath '\KobaNet\' -TaskName 'Copia del VPS' -Action $action -Trigger $daily, $logon -Settings $settings -Principal $principal
 ```
 
 Opciones del script: `-Dest <carpeta>` (por defecto `D:\Programas\Utilidades\Backup\VPS`), `-Server <host ssh>`
@@ -96,7 +96,7 @@ Opciones del script: `-Dest <carpeta>` (por defecto `D:\Programas\Utilidades\Bac
 | Para | Haz |
 |---|---|
 | Hacer una copia ahora (VPS) | `doas /etc/periodic/daily/projectai-backup` |
-| Traerla ahora al PC | `Start-ScheduledTask -TaskPath '\ProjectAI\' -TaskName 'Copia del VPS'` |
+| Traerla ahora al PC | `Start-ScheduledTask -TaskPath '\KobaNet\' -TaskName 'Copia del VPS'` |
 | Ver qué ha pasado (PC) | `D:\Programas\Utilidades\Backup\VPS\copias.log` |
 | Ver qué ha pasado (VPS) | `grep projectai-backup /var/log/messages` |
 | Mirar qué hay dentro de una copia | `tar -tzvf vps-….tar.gz` (en Windows también vale `tar`, o 7-Zip) |
@@ -108,14 +108,14 @@ Opciones del script: `-Dest <carpeta>` (por defecto `D:\Programas\Utilidades\Bac
 2. **Apunta el DNS a la IP nueva** en Namecheap (el registro `A` de `@` y el de `mail`; los CNAME siguen solos).
 3. **Sube el repo y la copia** (desde el PC):
    ```
-   scp -r "D:\Programas\Utilidades\Backup\Mis Programas\ProjectAI" root@<IP nueva>:/root/
+   scp -r "D:\Programas\Utilidades\Backup\Mis Programas\KobaNet" root@<IP nueva>:/root/
    scp D:\Programas\Utilidades\Backup\VPS\vps-<la más nueva>.tar.gz* root@<IP nueva>:/root/
    ```
    Si copias el repo desde Windows, quítale los finales de línea de Windows en el VPS:
-   `find /root/ProjectAI -type f \( -name '*.sh' -o -path '*/config/*' -o -path '*/openrc/*' \) -exec sed -i 's/\r$//' {} +`
+   `find /root/KobaNet -type f \( -name '*.sh' -o -path '*/config/*' -o -path '*/openrc/*' \) -exec sed -i 's/\r$//' {} +`
 4. **Restaura** (en el VPS, como root):
    ```
-   sh /root/ProjectAI/scripts/restore-backup.sh /root/vps-<fecha>.tar.gz
+   sh /root/KobaNet/scripts/restore-backup.sh /root/vps-<fecha>.tar.gz
    ```
    Te enseña de cuándo es la copia y pide confirmación. Luego desempaqueta, ejecuta `install.sh` (que solo te pide
    la contraseña de tu usuario: todo lo demás ya viene en la copia), vuelve a desempaquetar con los usuarios de los
@@ -139,7 +139,7 @@ Opciones del script: `-Dest <carpeta>` (por defecto `D:\Programas\Utilidades\Bac
 | Ventana «La copia más nueva es de hace N días» | El VPS no está haciendo copias: `rc-service crond status` y `grep projectai-backup /var/log/messages`. |
 | «sqlite3 is missing» en el registro del VPS | `doas apk add sqlite` (o vuelve a ejecutar `install.sh`). |
 | «La suma SHA-256 no coincide» | Descarga cortada: la próxima vez lo intenta de nuevo. Si se repite, mira el disco del PC. |
-| La tarea no se ejecuta | Programador de tareas → ProjectAI → Copia del VPS → Historial. Solo se ejecuta con tu sesión iniciada. |
+| La tarea no se ejecuta | Programador de tareas → KobaNet → Copia del VPS → Historial. Solo se ejecuta con tu sesión iniciada. |
 
 ## Lo aprendido
 

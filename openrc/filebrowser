@@ -1,5 +1,5 @@
 #!/sbin/openrc-run
-# ProjectAI: FileBrowser at https://drive.<DOMAIN>, behind Authelia (it trusts the Remote-User that Caddy passes on).
+# KobaNet: FileBrowser at https://drive.<DOMAIN>, behind Authelia (it trusts the Remote-User that Caddy passes on).
 # Its files: /srv/archivos, a disk of its own (/var/lib/archivos.img, FILEBROWSER_MB) so it can never fill the VPS.
 # Its settings and users: /var/lib/filebrowser/filebrowser.db. Installed as /etc/init.d/filebrowser by install.sh.
 

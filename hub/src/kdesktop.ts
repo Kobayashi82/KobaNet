@@ -82,12 +82,12 @@ export async function ping(): Promise<{ machine: string } | null> {
 
 /** Exchanges the code K-Desktop shows (Ajustes → Web) for a token. */
 export async function pair(code: string): Promise<void> {
-    const res = await call('POST', '/api/pair', { code, name: 'ProjectAI (hub del VPS)' }, false, 10_000)
+    const res = await call('POST', '/api/pair', { code, name: 'KobaNet (hub del VPS)' }, false, 10_000)
     if (res.status === 403) throw new KdError('Código incorrecto o caducado')
     const data = await json<{ token?: string; device?: { name?: string } }>(res)
     if (!data.token) throw new KdError('K-Desktop no ha devuelto el token')
     const machine = (await ping())?.machine ?? 'PC'
-    pairing = { token: data.token, device: data.device?.name ?? 'ProjectAI', machine, pairedAt: new Date().toISOString() }
+    pairing = { token: data.token, device: data.device?.name ?? 'KobaNet', machine, pairedAt: new Date().toISOString() }
     await mkdir(config.dataDir, { recursive: true })
     await writeFile(file(), JSON.stringify(pairing, null, 2) + '\n', { mode: 0o600 })
     await chmod(file(), 0o600)

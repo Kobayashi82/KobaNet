@@ -1,4 +1,4 @@
-# ProjectAI: ban who keeps failing on SSH. Alpine's sshd logs through syslog to /var/log/messages.
+# KobaNet: ban who keeps failing on SSH. Alpine's sshd logs through syslog to /var/log/messages.
 [DEFAULT]
 banaction = iptables-multiport
 bantime = @F2B_BANTIME@

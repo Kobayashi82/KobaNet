@@ -67,7 +67,7 @@ app de Telegram, y desde ella te escribe a tu cuenta personal. Usa Telethon (`py
 sesión iniciada), los dos 600 root, y van en la copia diaria.
 
 > **La sesión da acceso completo a esa cuenta de Telegram.** Por eso la cuenta es solo para esto. Aparece en
-> *Ajustes → Dispositivos* de esa cuenta como «ProjectAI VPS»: si algún día crees que se ha visto comprometida,
+> *Ajustes → Dispositivos* de esa cuenta como «KobaNet VPS» (o «ProjectAI VPS», si la sesión se inició antes del cambio de nombre): si algún día crees que se ha visto comprometida,
 > ciérrala desde ahí y vuelve a ejecutar `--setup`. Las copias no van cifradas: tenlo en cuenta si las sacas del PC.
 
 - Telegram a veces limita cuentas nuevas que usan su API (sobre todo con números virtuales). Si pasara, el correo

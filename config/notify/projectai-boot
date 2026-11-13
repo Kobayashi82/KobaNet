@@ -1,5 +1,5 @@
 #!/bin/sh
-# ProjectAI: after every boot, waits until mail can go out and tells you that the VPS has restarted and how its
+# KobaNet: after every boot, waits until mail can go out and tells you that the VPS has restarted and how its
 # services came back. If projectai-upgrade rebooted it (a new kernel), it says so; otherwise the reboot wasn't
 # asked for (Clouding's maintenance, a power cut…), and it says that too. Started in the background by the
 # projectai-boot service (openrc/projectai-boot). Installed as /usr/local/sbin/projectai-boot by install.sh.

@@ -1,4 +1,4 @@
-# ProjectAI: ban who keeps failing to log in to Vaultwarden. Installed as /etc/fail2ban/jail.d/projectai-vaultwarden.local
+# KobaNet: ban who keeps failing to log in to Vaultwarden. Installed as /etc/fail2ban/jail.d/projectai-vaultwarden.local
 # (only with VAULTWARDEN=yes). The rest (ban times, ignored addresses) comes from projectai.local.
 [vaultwarden]
 enabled = true

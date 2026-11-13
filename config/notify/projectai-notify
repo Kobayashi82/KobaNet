@@ -1,5 +1,5 @@
 #!/bin/sh
-# ProjectAI: sends you a notice from this VPS, by email and by Telegram. Installed as /usr/local/sbin/projectai-notify
+# KobaNet: sends you a notice from this VPS, by email and by Telegram. Installed as /usr/local/sbin/projectai-notify
 # by install.sh.
 #
 #   echo "body" | projectai-notify "Subject"

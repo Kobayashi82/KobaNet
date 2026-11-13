@@ -1,5 +1,5 @@
 #!/bin/sh
-# ProjectAI: every 15 minutes, checks that the VPS is fine and emails you only when that changes (a new problem, or
+# KobaNet: every 15 minutes, checks that the VPS is fine and emails you only when that changes (a new problem, or
 # one that's gone). A stopped service is started once before counting as a problem. Installed as
 # /etc/periodic/15min/projectai-check by install.sh; by hand: doas /etc/periodic/15min/projectai-check
 #

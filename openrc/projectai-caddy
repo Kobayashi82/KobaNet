@@ -1,8 +1,8 @@
 #!/sbin/openrc-run
-# ProjectAI: Caddy (HTTPS on 80/443). The hub fills in its routes through the admin API (127.0.0.1:2019);
+# KobaNet: Caddy (HTTPS on 80/443). The hub fills in its routes through the admin API (127.0.0.1:2019);
 # --resume keeps the last loaded config across restarts, even before the hub is up.
 
-description="Caddy (ProjectAI)"
+description="Caddy (KobaNet)"
 supervisor=supervise-daemon
 command=/usr/sbin/caddy
 command_args="run --config /etc/projectai/Caddyfile --adapter caddyfile --resume"

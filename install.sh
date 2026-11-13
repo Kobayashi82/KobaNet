@@ -1,5 +1,5 @@
 #!/bin/sh
-# ProjectAI on Alpine Linux, without Docker: WireGuard, Caddy, Authelia and the hub as OpenRC services, SSH only with
+# KobaNet on Alpine Linux, without Docker: WireGuard, Caddy, Authelia and the hub as OpenRC services, SSH only with
 # your key (no passwords, no root) and fail2ban against whoever keeps trying.
 #
 #   doas ./install.sh        (or as root)
@@ -774,7 +774,7 @@ if [ "$WEBMAIL" = yes ]; then
     chmod 640 "$sm_data/configs/application.ini" "$sm_data/domains/$DOMAIN.json"
 
     # -- PHP: only SnappyMail's pool (the package's «www» would listen on 127.0.0.1:9000 for nothing).
-    printf '; ProjectAI: not used (SnappyMail has its own pool, snappymail.conf).\n' > "/etc/$PHP/php-fpm.d/www.conf"
+    printf '; KobaNet: not used (SnappyMail has its own pool, snappymail.conf).\n' > "/etc/$PHP/php-fpm.d/www.conf"
     install -m 644 config/snappymail/php-fpm.conf "/etc/$PHP/php-fpm.d/snappymail.conf"
     install -d -m 755 "/var/log/$PHP"
     [ -f "/var/log/$PHP/snappymail.log" ] || install -o snappymail -g snappymail -m 640 /dev/null "/var/log/$PHP/snappymail.log"

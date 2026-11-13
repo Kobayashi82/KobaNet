@@ -1,4 +1,4 @@
-# ProjectAI: ban who keeps failing to log in to the webmail. Installed as
+# KobaNet: ban who keeps failing to log in to the webmail. Installed as
 # /etc/fail2ban/jail.d/projectai-snappymail.local (only with WEBMAIL=yes). The rest comes from projectai.local.
 [snappymail]
 enabled = true

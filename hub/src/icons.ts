@@ -69,7 +69,7 @@ function get(url: string, redirects = 4): Promise<Got> {
         const req = lib.get(u, {
             rejectUnauthorized: false,
             timeout: 8000,
-            headers: { 'User-Agent': 'Mozilla/5.0 (ProjectAI hub)', Accept: 'text/html,image/*,*/*;q=0.8' },
+            headers: { 'User-Agent': 'Mozilla/5.0 (KobaNet hub)', Accept: 'text/html,image/*,*/*;q=0.8' },
         }, (res) => {
             const status = res.statusCode ?? 0
             if (status >= 300 && status < 400 && res.headers.location && redirects > 0) {

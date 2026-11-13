@@ -1,4 +1,4 @@
-// ProjectAI hub: the machines, waking the PC and the services Caddy routes. State arrives live (server-sent events).
+// KobaNet hub: the machines, waking the PC and the services Caddy routes. State arrives live (server-sent events).
 
 const $ = (s, root = document) => root.querySelector(s)
 

@@ -1,8 +1,8 @@
 #!/sbin/openrc-run
-# ProjectAI: the WireGuard tunnel (wg0, 10.0.0.1) to the PC and the Raspberry. Its PostUp/PostDown call
+# KobaNet: the WireGuard tunnel (wg0, 10.0.0.1) to the PC and the Raspberry. Its PostUp/PostDown call
 # /usr/local/sbin/projectai-nat, which sends SSH and Sunshine straight to the machines.
 
-description="WireGuard wg0 (ProjectAI)"
+description="WireGuard wg0 (KobaNet)"
 
 depend() {
 	need net

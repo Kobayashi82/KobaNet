@@ -1,7 +1,11 @@
-# ProjectAI
+# KobaNet
 
 Puerta de entrada del VPS: **encender el PC desde cualquier sitio** y **entrar a los servicios** que Caddy reenvía
-por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
+por WireGuard. Con el aspecto de KobaWeb, siempre en oscuro.
+
+> **Nombre:** el proyecto se llama KobaNet (antes ProjectAI). Por dentro todo sigue como `projectai`: los servicios
+> (`projectai-hub`…), las carpetas (`/etc/projectai`, `/opt/projectai`, `/var/lib/projectai`…) y el usuario del
+> sistema. Así `install.sh` sigue actualizando las instalaciones que ya existen sin mover nada.
 
 ```
                  Internet
@@ -65,7 +69,7 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 ```bash
 ssh root@mydomain.net                     # la primera vez, con la llave que pusiste al crearlo
 apk add git
-git clone https://github.com/Kobayashi82/ProjectAI.git && cd ProjectAI
+git clone https://gitea.kobayashi82.net/Kobayashi82/KobaNet.git && cd KobaNet   # privado; en un VPS nuevo, scp desde el PC
 ./install.sh                              # pregunta lo que falta, instala, configura y arranca todo
 ```
 

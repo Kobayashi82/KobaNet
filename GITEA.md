@@ -36,7 +36,7 @@ Si tienes el comodín `*` apuntando al VPS, no hace falta nada. Si no, en *Advan
 El nombre tiene que ser **`gitea`**: el instalador configura `gitea.tudominio.net` en Caddy y en Gitea. Con otro
 nombre, Caddy no lo reconoce y el navegador da `ERR_SSL_PROTOCOL_ERROR`.
 
-> **En la página de ProjectAI, añádelo como «Enlace», no como «Servicio».** Ya tiene su bloque en Caddy: como
+> **En la página de KobaNet, añádelo como «Enlace», no como «Servicio».** Ya tiene su bloque en Caddy: como
 > servicio, el hub crearía otro con el mismo nombre (el formulario ya no deja: `gitea` está reservado). Como enlace
 > (*Añadir servicio → Qué es: Enlace*, dirección `https://gitea.tudominio.net`) solo sale su baldosa, con su estado.
 
@@ -66,7 +66,7 @@ usuario.
 
 ## 5. Los espejos (en el PC)
 
-Con el script, desde la carpeta del repo de ProjectAI en el PC (necesita Node):
+Con el script, desde la carpeta del repo de KobaNet en el PC (necesita Node):
 
 ```powershell
 $env:DOMAIN = "tudominio.net"

@@ -1,4 +1,4 @@
-# Instalar ProjectAI en el VPS (Alpine, sin Docker)
+# Instalar KobaNet en el VPS (Alpine, sin Docker)
 
 Pasos en orden, desde crear el VPS hasta tenerlo todo funcionando. Se tarda unos 10 minutos.
 
@@ -60,10 +60,13 @@ Dentro del VPS:
 
 ```sh
 apk add git
-git clone https://github.com/Kobayashi82/ProjectAI.git
-cd ProjectAI
+git clone https://gitea.kobayashi82.net/Kobayashi82/KobaNet.git
+cd KobaNet
 ./install.sh
 ```
+
+El repo es privado: `git clone` pide el usuario y, como contraseña, un token de Gitea. Si el VPS es nuevo (y por tanto
+no hay Gitea en él), cópialo desde el PC con `scp`, como se explica en [COPIAS.md](COPIAS.md).
 
 ## 2. Responder las preguntas
 
@@ -201,7 +204,7 @@ no tiene reputación): márcalos como «No es spam» y responde desde el otro la
 ## Día a día
 
 ```sh
-doas sh -c 'cd /root/ProjectAI && git pull && ./install.sh'   # actualizar (no pregunta nada)
+doas sh -c 'cd /root/KobaNet && git pull && ./install.sh'   # actualizar (no pregunta nada)
 doas rc-status                                    # cómo están los servicios
 tail -f /var/log/projectai/hub.log                # registros: hub.log, caddy.log, authelia.log
 doas fail2ban-client status sshd                  # quién está baneado
@@ -215,7 +218,7 @@ doas vi /etc/maddy/aliases && doas rc-service maddy reload   # alias: «contacto
 tail -f /var/log/gitea/gitea.log                  # registros de Gitea
 ```
 
-El repositorio queda en `/root/ProjectAI`: por eso se actualiza con `doas sh -c '…'`. Si al actualizar falta algún
+El repositorio queda en `/root/KobaNet`: por eso se actualiza con `doas sh -c '…'`. Si al actualizar falta algún
 ajuste nuevo (como `MAIL` la primera vez), lo pregunta.
 
 ## Si algo falla

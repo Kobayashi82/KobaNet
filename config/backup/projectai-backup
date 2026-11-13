@@ -1,5 +1,5 @@
 #!/bin/sh
-# ProjectAI: daily copy of everything on this VPS that install.sh can't make again (keys, secrets, users, mail,
+# KobaNet: daily copy of everything on this VPS that install.sh can't make again (keys, secrets, users, mail,
 # passwords…) into /var/backups/projectai/vps-YYYYMMDD-HHMM.tar.gz, with its .sha256. Keeps the last BACKUP_KEEP
 # (projectai.conf, 3 by default); the PC takes them from there every day (scripts/vps-backup-pull.ps1).
 # Installed as /etc/periodic/daily/projectai-backup (crond, 02:00); by hand: doas /etc/periodic/daily/projectai-backup
@@ -55,7 +55,7 @@ done
 
 # -- What the machine was, to rebuild it: versions and installed packages.
 {
-    echo "ProjectAI backup of $(hostname) ($DOMAIN), $(date '+%Y-%m-%d %H:%M %Z')"
+    echo "KobaNet backup of $(hostname) ($DOMAIN), $(date '+%Y-%m-%d %H:%M %Z')"
     echo "Alpine $(cat /etc/alpine-release), kernel $(uname -r)"
     echo "Contents:$present"
     echo

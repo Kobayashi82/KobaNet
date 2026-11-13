@@ -43,7 +43,7 @@ En el panel del servidor → **Firewall**, reglas de entrada TCP:
 | `587` | Tu cliente envía a maddy (STARTTLS) |
 | `993` | Tu cliente lee el buzón (IMAP con SSL/TLS) |
 
-Más los de ProjectAI (80, 443… ver [INSTALAR.md](INSTALAR.md)). Si tienes reglas «Allow all TCP/UDP», ya está abierto.
+Más los de KobaNet (80, 443… ver [INSTALAR.md](INSTALAR.md)). Si tienes reglas «Allow all TCP/UDP», ya está abierto.
 
 No hace falta pedir a Clouding que abra el 25 de salida ni que ponga el PTR (DNS inverso): con Brevo no se usan.
 Una consecuencia sin importancia: la IP sale en la lista **SpamRats RATS-NoPtr** (solo dice que no tiene PTR).
@@ -104,7 +104,7 @@ Resolve-DnsName -Type TXT _dmarc.tudominio.net  -Server dns1.registrar-servers.c
 
 ## 5. El instalador
 
-En el VPS, `doas ./install.sh` (ver [INSTALAR.md](INSTALAR.md)). El correo es la **pregunta 6/8**. Si ProjectAI ya
+En el VPS, `doas ./install.sh` (ver [INSTALAR.md](INSTALAR.md)). El correo es la **pregunta 6/8**. Si KobaNet ya
 estaba instalado, al volver a ejecutarlo solo pregunta esto.
 
 | Pregunta | Qué responder |
