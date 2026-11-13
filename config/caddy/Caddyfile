@@ -121,9 +121,8 @@ vault.{$DOMAIN} {
 }
 # @vault:end
 
-# @drive:begin  (install.sh leaves this block out when DRIVE is no)
-# Your files (copyparty or FileBrowser, DRIVE), behind Authelia: they take the user from Remote-User, no login of
-# their own. Whichever runs listens on 127.0.0.1:8086.
+# @drive:begin  (install.sh leaves this block out when FILEBROWSER isn't yes)
+# FileBrowser, behind Authelia: it takes the user from Remote-User (auth.method=proxy), no login of its own.
 drive.{$DOMAIN} {
 	import security_headers
 	request_body {

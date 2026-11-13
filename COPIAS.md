@@ -44,7 +44,7 @@ paquetes instalados).
   (o «Sincronizar ahora» en cada espejo).
 - Los certificados de Caddy: los vuelve a pedir solo.
 - **Tus archivos de `drive`** (`/srv/archivos`, el disco `/var/lib/archivos.img`): elegido así, ocuparían hasta 1 GB
-  por copia ([ARCHIVOS.md](ARCHIVOS.md)). copyparty no guarda nada más que haga falta (su índice se rehace solo).
+  por copia ([FILEBROWSER.md](FILEBROWSER.md)).
 - La contraseña de tu usuario (la de `doas`): al restaurar te la pide.
 - Las reglas temporales de `doas` (`/etc/doas.d`): las crea `install.sh`.
 

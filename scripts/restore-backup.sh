@@ -27,7 +27,7 @@ read -r yes
 case $yes in s | S) ;; *) die "No he tocado nada" ;; esac
 
 stop_all() {
-    for svc in gitea maddy vaultwarden php-fpm84 copyparty filebrowser projectai-hub projectai-authelia; do
+    for svc in gitea maddy vaultwarden php-fpm84 filebrowser projectai-hub projectai-authelia; do
         rc-service -q "$svc" stop 2>/dev/null || true
     done
 }
@@ -46,7 +46,7 @@ sh ./install.sh
 say "3/3 · Otra vez la copia, ya con los usuarios de los servicios"
 stop_all
 tar -xzpf "$archive" -C / --exclude ./BACKUP-INFO.txt --exclude ./BACKUP-PACKAGES.txt
-for svc in projectai-authelia projectai-hub projectai-caddy maddy gitea vaultwarden php-fpm84 copyparty filebrowser; do
+for svc in projectai-authelia projectai-hub projectai-caddy maddy gitea vaultwarden php-fpm84 filebrowser; do
     rc-update show default 2>/dev/null | grep -qw "$svc" || continue
     rc-service "$svc" restart >/dev/null 2>&1 || rc-service "$svc" start >/dev/null 2>&1 || printf '  ! %s no arranca\n' "$svc"
 done

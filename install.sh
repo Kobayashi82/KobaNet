@@ -314,20 +314,15 @@ if [ "${VAULTWARDEN:-}" != yes ] && [ "${VAULTWARDEN:-}" != no ]; then
     asked=1
 fi
 
-# -- 9. Your files from the browser, at https://drive.<domain>, behind Authelia, on a disk of their own:
-# -- copyparty (maintained) or FileBrowser (archived since 2026-09: no more fixes). Changing later: DRIVE= and run again.
-case ${DRIVE:-} in
-    copyparty | filebrowser | no) ;;
-    *)
-        interactive "Falta DRIVE en $CONF (copyparty, filebrowser o no)"
-        say "9/9 · Tus archivos (desde el navegador, en https://drive.$DOMAIN, con Authelia)"
-        choose "¿Con qué? (van en un disco propio de ${DRIVE_MB:-1024} MB: nunca llena el VPS)" \
-            "copyparty (mantenido, ligero)" "FileBrowser (como el del PC, pero abandonado desde 2026-09: sin arreglos)" "Ninguno"
-        case $choice in 1) DRIVE=copyparty ;; 2) DRIVE=filebrowser ;; 3) DRIVE=no ;; esac
-        set_conf DRIVE "$DRIVE"
-        asked=1
-        ;;
-esac
+# -- 9. FileBrowser: your files from the browser, at https://drive.<domain>, behind Authelia, on a disk of their own.
+if [ "${FILEBROWSER:-}" != yes ] && [ "${FILEBROWSER:-}" != no ]; then
+    interactive "Falta FILEBROWSER en $CONF (yes o no)"
+    say "9/9 · FileBrowser (tus archivos desde el navegador, en https://drive.$DOMAIN, con Authelia)"
+    choose "¿Montar FileBrowser aquí? (sus archivos van en un disco propio de ${FILEBROWSER_MB:-1024} MB: nunca llena el VPS)" "Sí" "No"
+    if [ "$choice" = 1 ]; then FILEBROWSER=yes; else FILEBROWSER=no; fi
+    set_conf FILEBROWSER "$FILEBROWSER"
+    asked=1
+fi
 
 [ -z "$asked" ] || say "Ya está todo: instalo sin preguntar nada más"
 
@@ -587,7 +582,7 @@ drop=
 if [ "$WEBMAIL" = yes ]; then drop="$drop -e /#.@nowebmail:begin/,/#.@nowebmail:end/d"; else drop="$drop -e /#.@webmail:begin/,/#.@webmail:end/d"; fi
 [ "$GITEA" = yes ] || drop="$drop -e /^#.@gitea:begin/,/^#.@gitea:end/d"
 [ "$VAULTWARDEN" = yes ] || drop="$drop -e /^#.@vault:begin/,/^#.@vault:end/d"
-[ "$DRIVE" != no ] || drop="$drop -e /^#.@drive:begin/,/^#.@drive:end/d"
+[ "$FILEBROWSER" = yes ] || drop="$drop -e /^#.@drive:begin/,/^#.@drive:end/d"
 # shellcheck disable=SC2086
 sed -e '' $drop config/caddy/Caddyfile > /etc/projectai/Caddyfile
 chmod 644 /etc/projectai/Caddyfile
@@ -891,35 +886,52 @@ elif [ -f /etc/fail2ban/jail.d/projectai-vaultwarden.local ]; then
     rc-service fail2ban restart >/dev/null 2>&1 || true
 fi
 
-# ── your files (copyparty or FileBrowser) ────────────────────────────
+# ── FileBrowser ──────────────────────────────────────────────────────
 
-# -- The newest release of a GitHub project ("owner/repo") → $latest (vX.Y.Z), or empty if GitHub can't be asked.
-github_latest() {
-    latest=$(curl -fsSL "https://api.github.com/repos/$1/releases/latest" | grep -o '"tag_name": *"v[0-9.]*"' | grep -o 'v[0-9.]*' || true)
-}
-
-if [ "$DRIVE" != no ]; then
-    say "Tus archivos ($DRIVE)"
+if [ "$FILEBROWSER" = yes ]; then
+    say "FileBrowser"
     apk add -q e2fsprogs
-    # -- Both listen on 127.0.0.1:8086 behind the same Caddy block: only the chosen one runs.
-    other=filebrowser
-    [ "$DRIVE" = copyparty ] || other=copyparty
-    rc-service -q "$other" stop 2>/dev/null || true
-    rc-update del "$other" default >/dev/null 2>&1 || true
-    system_user "$DRIVE" "/var/lib/$DRIVE"
+    system_user filebrowser /var/lib/filebrowser
 
-    # -- Their disk (an ext4 image): when it's full, the program says so and the rest of the VPS doesn't notice.
-    # -- Made once; to change its size later, see ARCHIVOS.md.
+    # -- The program: one static binary from its GitHub releases (Alpine has no package), checked against its sums.
+    # -- The project is archived since 2026-09: this keeps the last release (FILEBROWSER.md).
+    installed=$(/usr/local/bin/filebrowser version 2>/dev/null | grep -o 'v[0-9][0-9.]*' | head -n1 || true)
+    latest=$(curl -fsSL https://api.github.com/repos/filebrowser/filebrowser/releases/latest |
+        grep -o '"tag_name": *"v[0-9.]*"' | grep -o 'v[0-9.]*' || true)
+    if [ -z "$latest" ]; then
+        [ -n "$installed" ] || die "No puedo saber qué versión de FileBrowser descargar (GitHub)"
+        warn "No se pudo consultar GitHub: sigo con FileBrowser $installed"
+    elif [ "$installed" != "$latest" ]; then
+        case $(uname -m) in x86_64) fb_arch=amd64 ;; aarch64) fb_arch=arm64 ;; armv7*) fb_arch=armv7 ;; *) die "Arquitectura no soportada: $(uname -m)" ;; esac
+        work=$(mktemp -d)
+        base="https://github.com/filebrowser/filebrowser/releases/download/$latest"
+        asset="linux-$fb_arch-filebrowser.tar.gz"
+        curl -fsSL -o "$work/fb.tgz" "$base/$asset" || die "No se pudo descargar FileBrowser $latest"
+        curl -fsSL -o "$work/sums" "$base/filebrowser_${latest#v}_checksums.txt" || die "No se pudo descargar la suma de FileBrowser"
+        [ "$(awk -v a="$asset" '$2 == a { print $1 }' "$work/sums")" = "$(sha256sum "$work/fb.tgz" | awk '{ print $1 }')" ] ||
+            die "La suma SHA-256 de FileBrowser no coincide: no lo instalo"
+        tar -xzf "$work/fb.tgz" -C "$work" filebrowser
+        rc-service -q filebrowser stop 2>/dev/null || true
+        install -m 755 "$work/filebrowser" /usr/local/bin/filebrowser
+        rm -rf "$work"
+        ok "FileBrowser $latest${installed:+ (antes $installed)} (suma SHA-256 comprobada)"
+    else
+        ok "FileBrowser $installed (al día)"
+    fi
+    warn "FileBrowser está archivado desde 2026-09: sin más arreglos de seguridad (Authelia delante lo protege; ver FILEBROWSER.md)"
+
+    # -- Its files, on a disk of their own (an ext4 image): when it's full, FileBrowser says so and the VPS doesn't
+    # -- notice. Made once; to change its size later, see FILEBROWSER.md.
     img=/var/lib/archivos.img
     mnt=/srv/archivos
-    drive_mb=${DRIVE_MB:-1024}
+    fb_mb=${FILEBROWSER_MB:-1024}
     if [ ! -f "$img" ]; then
         free_mb=$(df -Pm /var/lib | awk 'NR == 2 { print $4 }')
-        [ "$free_mb" -gt $((drive_mb + 1024)) ] || die "No hay sitio para un disco de $drive_mb MB (quedan $free_mb MB; DRIVE_MB)"
-        dd if=/dev/zero of="$img" bs=1M count="$drive_mb" 2>/dev/null || die "No se pudo crear $img"
+        [ "$free_mb" -gt $((fb_mb + 1024)) ] || die "No hay sitio para un disco de $fb_mb MB (quedan $free_mb MB; FILEBROWSER_MB)"
+        dd if=/dev/zero of="$img" bs=1M count="$fb_mb" 2>/dev/null || die "No se pudo crear $img"
         chmod 600 "$img"
         mkfs.ext4 -q -F -m 0 -L archivos "$img" || die "No se pudo formatear $img"
-        ok "Disco de $drive_mb MB para los archivos ($img)"
+        ok "Disco de $fb_mb MB para los archivos ($img)"
     fi
     install -d -m 755 "$mnt"
     if ! grep -q "^$img " /etc/fstab; then
@@ -928,95 +940,40 @@ if [ "$DRIVE" != no ]; then
     fi
     mountpoint -q "$mnt" || mount "$mnt" || die "No se pudo montar $mnt"
     rmdir "$mnt/lost+found" 2>/dev/null || true
-    # -- The files belong to the program that runs (after a change of program, all of them).
-    [ "$(stat -c %U "$mnt")" = "$DRIVE" ] || chown -R "$DRIVE:$DRIVE" "$mnt"
+    [ "$(stat -c %U "$mnt")" = filebrowser ] || chown -R filebrowser:filebrowser "$mnt"
     chmod 750 "$mnt"
-    install -d -o "$DRIVE" -g "$DRIVE" -m 750 "/var/lib/$DRIVE"
 
-    # -- You (the first user of Authelia): its owner, as administrator. Who you are comes from Authelia (Remote-User,
-    # -- which Caddy only passes after its login): neither program asks for a login of its own.
+    # -- Its settings. Its database can't be opened while it runs: stopped first.
+    rc-service -q filebrowser stop 2>/dev/null || true
+    install -d -o filebrowser -g filebrowser -m 750 /var/lib/filebrowser
+    fb() { su -s /bin/sh -c "cd /var/lib/filebrowser && /usr/local/bin/filebrowser --database /var/lib/filebrowser/filebrowser.db $*" filebrowser; }
+    [ -f /var/lib/filebrowser/filebrowser.db ] || fb config init >/dev/null 2>&1 || die "FileBrowser: config init falló"
+    # -- Who you are comes from Authelia (Remote-User, which Caddy only passes after its login): no login of its own.
+    fb config set --address 127.0.0.1 --port 8086 --root "$mnt" --auth.method=proxy --auth.header=Remote-User \
+        --auth.logoutPage "https://auth.$DOMAIN/logout" --branding.name Archivos --branding.disableExternal \
+        --disableExec >/dev/null 2>&1 || die "FileBrowser: config set falló"
+    # -- Your user (the first one of Authelia), as administrator. Its password is random: it's never asked.
     owner=$(awk '/^users:/ { u = 1; next } u && /^  [^ ]/ { sub(/^  /, ""); sub(/:.*$/, ""); gsub(/["'"'"']/, ""); print; exit }' /var/lib/authelia/users.yml)
     [ -n "$owner" ] || die "No encuentro tu usuario en /var/lib/authelia/users.yml"
-
-    if [ "$DRIVE" = copyparty ]; then
-        # -- One file (copyparty.pyz) from its GitHub releases, run by Alpine's Python. Alpine's own package is behind.
-        installed=$(cat /usr/local/lib/copyparty/VERSION 2>/dev/null || true)
-        github_latest 9001/copyparty
-        if [ -z "$latest" ]; then
-            [ -n "$installed" ] || die "No puedo saber qué versión de copyparty descargar (GitHub)"
-            warn "No se pudo consultar GitHub: sigo con copyparty $installed"
-        elif [ "$installed" != "$latest" ]; then
-            apk add -q python3
-            work=$(mktemp -d)
-            curl -fsSL -o "$work/copyparty.pyz" "https://github.com/9001/copyparty/releases/download/$latest/copyparty.pyz" ||
-                die "No se pudo descargar copyparty $latest"
-            python3 "$work/copyparty.pyz" --version >/dev/null 2>&1 || die "copyparty $latest no arranca con este Python"
-            install -d -m 755 /usr/local/lib/copyparty
-            install -m 644 "$work/copyparty.pyz" /usr/local/lib/copyparty/copyparty.pyz
-            echo "$latest" > /usr/local/lib/copyparty/VERSION
-            rm -rf "$work"
-            ok "copyparty $latest${installed:+ (antes $installed)}"
-        else
-            ok "copyparty $installed (al día)"
-        fi
-        sed -e "s#@DOMAIN@#$DOMAIN#g" -e "s#@OWNER@#$owner#g" -e "s#@ROOT@#$mnt#g" config/copyparty/copyparty.conf > /etc/copyparty.conf
-        chmod 644 /etc/copyparty.conf
-        install -d -o copyparty -g copyparty -m 750 /var/lib/copyparty/hist
-    else
-        # -- One static binary from its GitHub releases (Alpine has no package), checked against its sums.
-        installed=$(/usr/local/bin/filebrowser version 2>/dev/null | grep -o 'v[0-9][0-9.]*' | head -n1 || true)
-        github_latest filebrowser/filebrowser
-        if [ -z "$latest" ]; then
-            [ -n "$installed" ] || die "No puedo saber qué versión de FileBrowser descargar (GitHub)"
-            warn "No se pudo consultar GitHub: sigo con FileBrowser $installed"
-        elif [ "$installed" != "$latest" ]; then
-            case $(uname -m) in x86_64) fb_arch=amd64 ;; aarch64) fb_arch=arm64 ;; armv7*) fb_arch=armv7 ;; *) die "Arquitectura no soportada: $(uname -m)" ;; esac
-            work=$(mktemp -d)
-            base="https://github.com/filebrowser/filebrowser/releases/download/$latest"
-            asset="linux-$fb_arch-filebrowser.tar.gz"
-            curl -fsSL -o "$work/fb.tgz" "$base/$asset" || die "No se pudo descargar FileBrowser $latest"
-            curl -fsSL -o "$work/sums" "$base/filebrowser_${latest#v}_checksums.txt" || die "No se pudo descargar la suma de FileBrowser"
-            [ "$(awk -v a="$asset" '$2 == a { print $1 }' "$work/sums")" = "$(sha256sum "$work/fb.tgz" | awk '{ print $1 }')" ] ||
-                die "La suma SHA-256 de FileBrowser no coincide: no lo instalo"
-            tar -xzf "$work/fb.tgz" -C "$work" filebrowser
-            rc-service -q filebrowser stop 2>/dev/null || true
-            install -m 755 "$work/filebrowser" /usr/local/bin/filebrowser
-            rm -rf "$work"
-            ok "FileBrowser $latest${installed:+ (antes $installed)} (suma SHA-256 comprobada)"
-        else
-            ok "FileBrowser $installed (al día)"
-        fi
-        warn "FileBrowser está archivado desde 2026-09: sin más arreglos de seguridad (Authelia delante lo protege; ver ARCHIVOS.md)"
-        # -- Its database can't be opened while it runs: stopped first.
-        rc-service -q filebrowser stop 2>/dev/null || true
-        fb() { su -s /bin/sh -c "cd /var/lib/filebrowser && /usr/local/bin/filebrowser --database /var/lib/filebrowser/filebrowser.db $*" filebrowser; }
-        [ -f /var/lib/filebrowser/filebrowser.db ] || fb config init >/dev/null 2>&1 || die "FileBrowser: config init falló"
-        fb config set --address 127.0.0.1 --port 8086 --root "$mnt" --auth.method=proxy --auth.header=Remote-User \
-            --auth.logoutPage "https://auth.$DOMAIN/logout" --branding.name Archivos --branding.disableExternal \
-            --disableExec >/dev/null 2>&1 || die "FileBrowser: config set falló"
-        # -- Your user, administrator. Its password is random: it's never asked.
-        if ! fb users ls 2>/dev/null | awk 'NR > 1 { print $2 }' | grep -qx "$owner"; then
-            fb users add "$owner" "$(openssl rand -hex 24)" --perm.admin >/dev/null 2>&1 || die "FileBrowser: no se pudo crear $owner"
-            ok "Tu usuario $owner (administrador)"
-        fi
+    if ! fb users ls 2>/dev/null | awk 'NR > 1 { print $2 }' | grep -qx "$owner"; then
+        fb users add "$owner" "$(openssl rand -hex 24)" --perm.admin >/dev/null 2>&1 || die "FileBrowser: no se pudo crear $owner"
+        ok "Tu usuario $owner (administrador)"
     fi
 
-    install -m 755 "openrc/$DRIVE" "/etc/init.d/$DRIVE"
-    rc-update add "$DRIVE" default >/dev/null 2>&1 || true
-    rc-service "$DRIVE" restart >/dev/null 2>&1 || rc-service "$DRIVE" start >/dev/null || die "No arranca $DRIVE (mira /var/log/$DRIVE.log)"
+    install -m 755 openrc/filebrowser /etc/init.d/filebrowser
+    rc-update add filebrowser default >/dev/null 2>&1 || true
+    rc-service filebrowser start >/dev/null || die "No arranca FileBrowser (mira /var/log/filebrowser.log)"
     up=
-    for _ in $(seq 20); do
+    for _ in $(seq 15); do
         if netstat -tln 2>/dev/null | grep -Eq '[:.]8086 '; then up=1; break; fi
         sleep 2
     done
-    [ -n "$up" ] || die "$DRIVE no escucha en el puerto 8086 (mira /var/log/$DRIVE.log)"
-    ok "$DRIVE en marcha: https://drive.$DOMAIN ($(df -Ph "$mnt" | awk 'NR == 2 { print $4 }') libres)"
-else
-    # -- None: the services stop; the disk and its files stay where they are.
-    for svc in copyparty filebrowser; do
-        rc-service -q "$svc" stop 2>/dev/null || true
-        rc-update del "$svc" default >/dev/null 2>&1 || true
-    done
+    [ -n "$up" ] || die "FileBrowser no escucha en el puerto 8086 (mira /var/log/filebrowser.log)"
+    ok "FileBrowser en marcha: https://drive.$DOMAIN ($(df -Ph "$mnt" | awk 'NR == 2 { print $4 }') libres)"
+elif rc-update show default 2>/dev/null | grep -qw filebrowser; then
+    # -- Off: the service stops; its disk and files stay where they are.
+    rc-service -q filebrowser stop 2>/dev/null || true
+    rc-update del filebrowser default >/dev/null 2>&1 || true
 fi
 
 # ── backups ──────────────────────────────────────────────────────────
@@ -1064,8 +1021,8 @@ fi
 if [ "$VAULTWARDEN" = yes ]; then
     if listening 8222; then ok "Vaultwarden escucha en el puerto 8222"; else warn "Vaultwarden no escucha en el puerto 8222 (mira /var/log/vaultwarden/)"; fi
 fi
-if [ "$DRIVE" != no ]; then
-    if listening 8086; then ok "$DRIVE escucha en el puerto 8086"; else warn "$DRIVE no escucha en el puerto 8086 (mira /var/log/$DRIVE.log)"; fi
+if [ "$FILEBROWSER" = yes ]; then
+    if listening 8086; then ok "FileBrowser escucha en el puerto 8086"; else warn "FileBrowser no escucha en el puerto 8086 (mira /var/log/filebrowser.log)"; fi
 fi
 
 say "Listo"
@@ -1113,10 +1070,10 @@ if [ "$VAULTWARDEN" = yes ]; then
                     tu cuenta: https://vault.$DOMAIN/admin (con Authelia) → Users → Invite User (ver VAULTWARDEN.md)
 EOF
 fi
-if [ "$DRIVE" != no ]; then
+if [ "$FILEBROWSER" = yes ]; then
     cat <<EOF
-  Archivos:         https://drive.$DOMAIN ($DRIVE; DNS: CNAME drive → $DOMAIN, si no tienes el comodín *)
-                    con tu login de Authelia; archivos en /srv/archivos (${DRIVE_MB:-1024} MB, sin copia: ARCHIVOS.md)
+  FileBrowser:      https://drive.$DOMAIN (DNS: CNAME drive → $DOMAIN, si no tienes el comodín *)
+                    con tu login de Authelia; archivos en /srv/archivos (${FILEBROWSER_MB:-1024} MB, sin copia: FILEBROWSER.md)
 EOF
 fi
 cat <<EOF

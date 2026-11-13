@@ -80,7 +80,7 @@ Todas van al principio. Después instala solo, sin preguntar nada más.
 | 6 | **Correo** | **1** sí o **2** no. Si sí: tu dirección (lo de antes de `@tudominio.net`), su contraseña (la del paso 1 u otra) y por dónde se envía: **1** Brevo, **2** otro relay o **3** ninguno (solo recibir). Con relay, su usuario y su clave SMTP. Y si quieres webmail en `https://mail.tudominio.net`. |
 | 7 | **Gitea** | **1** sí o **2** no. Si sí: tu usuario de administrador, **el mismo que en el Gitea de casa** (así los espejos quedan en las mismas rutas). La contraseña la genera él. |
 | 8 | **Vaultwarden** | **1** sí o **2** no. No pregunta nada más: tu cuenta la creas después desde su panel ([VAULTWARDEN.md](VAULTWARDEN.md)). |
-| 9 | **Tus archivos** | **1** copyparty (recomendado), **2** FileBrowser (abandonado desde 2026-09) o **3** ninguno. Van en un disco propio de 1 GB, sin copia ([ARCHIVOS.md](ARCHIVOS.md)). |
+| 9 | **FileBrowser** | **1** sí o **2** no. Tus archivos en `https://drive.tudominio.net`, con Authelia, en un disco propio de 1 GB y sin copia ([FILEBROWSER.md](FILEBROWSER.md)). |
 
 Lo que hace después, solo, en este orden:
 
@@ -96,8 +96,8 @@ Lo que hace después, solo, en este orden:
    enseña su contraseña (apúntala; al entrar te pide cambiarla). Después, los espejos: [GITEA.md](GITEA.md).
 8. Si elegiste Vaultwarden: lo instala (de Alpine edge) en `https://vault.tudominio.net`, con fail2ban y, si hay
    correo, la cuenta de envío `vault@`. Tu cuenta la creas tú: [VAULTWARDEN.md](VAULTWARDEN.md).
-9. Si elegiste archivos: crea su disco de 1 GB y monta copyparty o FileBrowser en `https://drive.tudominio.net`,
-   detrás de Authelia ([ARCHIVOS.md](ARCHIVOS.md)).
+9. Si elegiste FileBrowser: crea su disco de 1 GB y lo monta en `https://drive.tudominio.net`, detrás de
+   Authelia ([FILEBROWSER.md](FILEBROWSER.md)).
 10. Monta las copias de seguridad diarias: [COPIAS.md](COPIAS.md).
 
 Al final hace unas comprobaciones y te enseña un resumen.
