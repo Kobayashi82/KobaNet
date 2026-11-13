@@ -52,7 +52,7 @@
 
 /* -- Logo and title, as in KobaWeb. */
 .title {
-  display: flex; align-items: center; justify-content: center; gap: 16px; margin: 8vh 0 34px;
+  display: flex; align-items: center; justify-content: center; gap: 16px; margin: 2vh 0 34px;
   font-size: clamp(36px, 5.6vw, 50px); font-weight: 650; line-height: 1.05; letter-spacing: -.035em;
   animation: kw-rise .7s var(--ease) both;
 }
@@ -65,7 +65,7 @@
 .field .icon-preview .mono { display: inline; margin: 0; font-size: 19px; font-weight: 600; color: hsl(var(--h, 40) 70% 76%); }
 
 @media (max-width: 560px) {
-  .title { margin: 6vh 0 26px; gap: 12px; }
+  .title { margin: 1vh 0 26px; gap: 12px; }
 }
 /* -- Editing on a narrow screen, the corner is for the edit tools. */
 @media (max-width: 720px) {
