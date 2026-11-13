@@ -13,6 +13,8 @@ REPO=$(pwd)
 
 CONF=/etc/projectai/projectai.conf
 AUTHELIA_SERIES=4.39
+SNAPPYMAIL_SERIES=3
+PHP=php84
 
 say() { printf '\n\033[1;33m▸ %s\033[0m\n' "$*"; }
 ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
@@ -270,7 +272,16 @@ if [ "$MAIL" = yes ]; then
         ask_secret "Clave SMTP del relay"
         relay_key=$answer
     fi
+    # -- The webmail: SnappyMail at https://mail.<domain>, to read and write from any browser.
+    if [ "${WEBMAIL:-}" != yes ] && [ "${WEBMAIL:-}" != no ]; then
+        interactive "Falta WEBMAIL en $CONF (yes o no)"
+        mail_say
+        choose "¿Webmail en https://mail.$DOMAIN? (SnappyMail: leer y escribir desde el navegador, con tu usuario del correo)" "Sí" "No"
+        if [ "$choice" = 1 ]; then WEBMAIL=yes; else WEBMAIL=no; fi
+        set_conf WEBMAIL "$WEBMAIL"
+    fi
 fi
+[ "$MAIL" = yes ] || WEBMAIL=no
 
 # -- 7. Gitea: a copy of the Gitea at home (its repos push here on every commit), at https://gitea.<domain>.
 gitea_admin=
@@ -557,6 +568,8 @@ say "Caddy y el hub"
 # -- Without mail, Gitea or Vaultwarden, their blocks are left out (Caddy would keep asking for certificates nobody uses).
 drop=
 [ "$MAIL" = yes ] || drop="$drop -e /^#.@mail:begin/,/^#.@mail:end/d"
+# -- mail.<domain>: SnappyMail, or only a plain answer (the block is there anyway for the certificate).
+if [ "$WEBMAIL" = yes ]; then drop="$drop -e /#.@nowebmail:begin/,/#.@nowebmail:end/d"; else drop="$drop -e /#.@webmail:begin/,/#.@webmail:end/d"; fi
 [ "$GITEA" = yes ] || drop="$drop -e /^#.@gitea:begin/,/^#.@gitea:end/d"
 [ "$VAULTWARDEN" = yes ] || drop="$drop -e /^#.@vault:begin/,/^#.@vault:end/d"
 # shellcheck disable=SC2086
@@ -672,6 +685,81 @@ EOF
         warn "Caddy aún no tiene el certificado de mail.$DOMAIN (¿existe ya el registro A de mail?)."
         warn "maddy arrancará solo cuando lo tenga (maddy-certs, cada día; o ahora: doas /etc/periodic/daily/maddy-certs)"
     fi
+fi
+
+# ── webmail (SnappyMail) ─────────────────────────────────────────────
+
+if [ "$WEBMAIL" = yes ]; then
+    say "Webmail (SnappyMail)"
+    apk add -q "$PHP-fpm" "$PHP-ctype" "$PHP-curl" "$PHP-dom" "$PHP-iconv" "$PHP-mbstring" "$PHP-openssl" \
+        "$PHP-pdo_sqlite" "$PHP-sodium" "$PHP-xml" "$PHP-zip" "$PHP-intl" "$PHP-fileinfo" "$PHP-simplexml" \
+        "$PHP-xmlwriter" "$PHP-opcache" "$PHP-session" "$PHP-gd"
+    system_user snappymail /var/lib/snappymail
+
+    # -- SnappyMail itself, from its GitHub releases (Alpine has no package): the newest of its series.
+    web=/usr/share/webapps/snappymail
+    installed=$(ls "$web/snappymail/v" 2>/dev/null | sort -V | tail -n1 || true)
+    latest=$(curl -fsSL "https://api.github.com/repos/the-djmaze/snappymail/releases?per_page=30" |
+        grep -o "\"tag_name\": *\"v${SNAPPYMAIL_SERIES}\.[0-9.]*\"" | grep -o "${SNAPPYMAIL_SERIES}\.[0-9.]*" | sort -V | tail -n1 || true)
+    if [ -z "$latest" ]; then
+        [ -n "$installed" ] || die "No puedo saber qué versión de SnappyMail descargar (GitHub)"
+        warn "No se pudo consultar GitHub: sigo con SnappyMail $installed"
+    elif [ "$installed" != "$latest" ]; then
+        work=$(mktemp -d)
+        curl -fsSL -o "$work/s.tgz" "https://github.com/the-djmaze/snappymail/releases/download/v$latest/snappymail-$latest.tar.gz" ||
+            die "No se pudo descargar SnappyMail $latest"
+        install -d -m 755 "$work/web"
+        tar -xzf "$work/s.tgz" -C "$work/web" || die "El paquete de SnappyMail $latest está dañado"
+        [ -f "$work/web/index.php" ] && [ -d "$work/web/snappymail/v/$latest" ] || die "SnappyMail $latest no trae lo esperado"
+        rm -rf "$web.new"
+        mv "$work/web" "$web.new"
+        rm -rf "$work"
+        install -d -m 755 /usr/share/webapps
+        rm -rf "$web.old"
+        [ ! -d "$web" ] || mv "$web" "$web.old"
+        mv "$web.new" "$web"
+        rm -rf "$web.old"
+        ok "SnappyMail $latest${installed:+ (antes $installed)}"
+    else
+        ok "SnappyMail $installed (al día)"
+    fi
+    # -- The code, only readable (by Caddy and PHP); the data, only SnappyMail's, outside the web folder.
+    install -m 644 config/snappymail/include.php "$web/include.php"
+    chown -R root:root "$web"
+    chmod -R a+rX,go-w "$web"
+    sm_data=/var/lib/snappymail/_data_/_default_
+    for d in /var/lib/snappymail /var/lib/snappymail/_data_ "$sm_data" "$sm_data/configs" "$sm_data/domains"; do
+        install -d -o snappymail -g snappymail -m 750 "$d"
+    done
+    # -- Its settings (what isn't in application.ini keeps SnappyMail's default) and the only domain it knows: this one.
+    # -- With «domains/disabled» there, SnappyMail doesn't copy its examples (gmail, hotmail, a catch-all «default»…).
+    [ -f "$sm_data/domains/disabled" ] || install -o snappymail -g snappymail -m 640 /dev/null "$sm_data/domains/disabled"
+    sed "s/@DOMAIN@/$DOMAIN/g" config/snappymail/application.ini > "$sm_data/configs/application.ini"
+    sed "s/@DOMAIN@/$DOMAIN/g" config/snappymail/domain.json > "$sm_data/domains/$DOMAIN.json"
+    find "$sm_data/domains" -maxdepth 1 -type f -name '*.json' ! -name "$DOMAIN.json" -delete
+    chown snappymail:snappymail "$sm_data/configs/application.ini" "$sm_data/domains/$DOMAIN.json"
+    chmod 640 "$sm_data/configs/application.ini" "$sm_data/domains/$DOMAIN.json"
+
+    # -- PHP: only SnappyMail's pool (the package's «www» would listen on 127.0.0.1:9000 for nothing).
+    printf '; ProjectAI: not used (SnappyMail has its own pool, snappymail.conf).\n' > "/etc/$PHP/php-fpm.d/www.conf"
+    install -m 644 config/snappymail/php-fpm.conf "/etc/$PHP/php-fpm.d/snappymail.conf"
+    install -d -m 755 "/var/log/$PHP"
+    [ -f "/var/log/$PHP/snappymail.log" ] || install -o snappymail -g snappymail -m 640 /dev/null "/var/log/$PHP/snappymail.log"
+    "php-fpm${PHP#php}" -t >/dev/null 2>&1 || die "PHP-FPM no acepta su configuración (php-fpm${PHP#php} -t)"
+    rc-update add "php-fpm${PHP#php}" default >/dev/null 2>&1 || true
+    rc-service "php-fpm${PHP#php}" restart >/dev/null 2>&1 || rc-service "php-fpm${PHP#php}" start >/dev/null ||
+        die "No arranca php-fpm${PHP#php} (mira /var/log/$PHP/)"
+
+    # -- fail2ban: who keeps failing the webmail's login.
+    install -m 644 config/fail2ban/snappymail.conf /etc/fail2ban/filter.d/projectai-snappymail.conf
+    install -m 644 config/fail2ban/snappymail.local /etc/fail2ban/jail.d/projectai-snappymail.local
+    rc-service fail2ban restart >/dev/null 2>&1 || warn "fail2ban no se reinicia (fail2ban-client -t)"
+    ok "Webmail en https://mail.$DOMAIN (entras con tu usuario y contraseña del correo)"
+elif [ -f /etc/fail2ban/jail.d/projectai-snappymail.local ]; then
+    rm -f /etc/fail2ban/jail.d/projectai-snappymail.local
+    rc-service fail2ban restart >/dev/null 2>&1 || true
+    rc-service -q "php-fpm${PHP#php}" stop 2>/dev/null || true
+    rc-update del "php-fpm${PHP#php}" default >/dev/null 2>&1 || true
 fi
 
 # ── Gitea ────────────────────────────────────────────────────────────
@@ -821,6 +909,10 @@ fi
 if [ "$GITEA" = yes ]; then
     if listening 3000; then ok "Gitea escucha en el puerto 3000"; else warn "Gitea no escucha en el puerto 3000 (mira /var/log/gitea/)"; fi
 fi
+if [ "$WEBMAIL" = yes ]; then
+    code=$(curl -s -o /dev/null -w '%{http_code}' --resolve "mail.$DOMAIN:443:127.0.0.1" "https://mail.$DOMAIN/" || true)
+    if [ "$code" = 200 ]; then ok "El webmail responde (https://mail.$DOMAIN)"; else warn "El webmail responde $code (mira /var/log/$PHP/snappymail.log)"; fi
+fi
 if [ "$VAULTWARDEN" = yes ]; then
     if listening 8222; then ok "Vaultwarden escucha en el puerto 8222"; else warn "Vaultwarden no escucha en el puerto 8222 (mira /var/log/vaultwarden/)"; fi
 fi
@@ -845,6 +937,7 @@ if [ "$MAIL" = yes ]; then
     ip4=$(ip -4 -o addr show dev "$ext" 2>/dev/null | awk '{ split($4, a, "/"); print a[1]; exit }')
     cat <<EOF
   Correo:           IMAP mail.$DOMAIN:993 (SSL/TLS) · SMTP mail.$DOMAIN:587 (STARTTLS) · usuario: la dirección entera
+                    webmail: $([ "$WEBMAIL" = yes ] && echo "https://mail.$DOMAIN (ver CORREO.md)" || echo 'no (WEBMAIL=no)')
                     otro buzón: doas -u maddy maddy creds create x@$DOMAIN && doas -u maddy maddy imap-acct create x@$DOMAIN
     DNS del correo: A    mail    → ${ip4:-<IP del VPS>}
                     MX   @       → mail.$DOMAIN (prioridad 10)

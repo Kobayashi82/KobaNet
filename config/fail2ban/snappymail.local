@@ -1,0 +1,8 @@
+# ProjectAI: ban who keeps failing to log in to the webmail. Installed as
+# /etc/fail2ban/jail.d/projectai-snappymail.local (only with WEBMAIL=yes). The rest comes from projectai.local.
+[snappymail]
+enabled = true
+port = http,https
+filter = projectai-snappymail
+backend = auto
+logpath = /var/log/messages

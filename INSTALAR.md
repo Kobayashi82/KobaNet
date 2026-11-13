@@ -77,7 +77,7 @@ Todas van al principio. Después instala solo, sin preguntar nada más.
 | 3 | **Dominio** | `tudominio.net`, sin `www` ni `https://`. |
 | 4 | **WireGuard** | **1** pegar tu `wg0.conf` antiguo: lo pegas entero y pulsas **Ctrl-D** en una línea vacía. **2** si ya lo copiaste al VPS, su ruta. **3** si empiezas de cero. |
 | 5 | **Contraseña de la web** | La de `https://tudominio.net`, con el mismo nombre de usuario. Puede ser la misma del paso 1 u otra. |
-| 6 | **Correo** | **1** sí o **2** no. Si sí: tu dirección (lo de antes de `@tudominio.net`), su contraseña (la del paso 1 u otra) y por dónde se envía: **1** Brevo, **2** otro relay o **3** ninguno (solo recibir). Con relay, su usuario y su clave SMTP. |
+| 6 | **Correo** | **1** sí o **2** no. Si sí: tu dirección (lo de antes de `@tudominio.net`), su contraseña (la del paso 1 u otra) y por dónde se envía: **1** Brevo, **2** otro relay o **3** ninguno (solo recibir). Con relay, su usuario y su clave SMTP. Y si quieres webmail en `https://mail.tudominio.net`. |
 | 7 | **Gitea** | **1** sí o **2** no. Si sí: tu usuario de administrador, **el mismo que en el Gitea de casa** (así los espejos quedan en las mismas rutas). La contraseña la genera él. |
 | 8 | **Vaultwarden** | **1** sí o **2** no. No pregunta nada más: tu cuenta la creas después desde su panel ([VAULTWARDEN.md](VAULTWARDEN.md)). |
 

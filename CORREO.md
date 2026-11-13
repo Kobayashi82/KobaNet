@@ -104,7 +104,7 @@ Resolve-DnsName -Type TXT _dmarc.tudominio.net  -Server dns1.registrar-servers.c
 
 ## 5. El instalador
 
-En el VPS, `doas ./install.sh` (ver [INSTALAR.md](INSTALAR.md)). El correo es la **pregunta 6/7**. Si ProjectAI ya
+En el VPS, `doas ./install.sh` (ver [INSTALAR.md](INSTALAR.md)). El correo es la **pregunta 6/8**. Si ProjectAI ya
 estaba instalado, al volver a ejecutarlo solo pregunta esto.
 
 | Pregunta | Qué responder |
@@ -115,10 +115,11 @@ estaba instalado, al volver a ejecutarlo solo pregunta esto.
 | ¿Por dónde se envía? | **1** Brevo (puerto 2525) · **2** otro relay (`servidor:puerto`) · **3** ninguno, solo recibir |
 | Usuario SMTP del relay | El `xxxxxxx@smtp-brevo.com` del paso 3 |
 | Clave SMTP del relay (dos veces) | La clave del paso 3 (no se ve al pegarla) |
+| ¿Webmail en https://mail.tudominio.net? | **1** (Sí) para leer y escribir desde el navegador (SnappyMail, ver «El webmail» más abajo) |
 
 Lo guarda así:
 
-- `/etc/projectai/projectai.conf`: `MAIL=yes`, `MAIL_RELAY=smtp-relay.brevo.com:2525`, `MAIL_RELAY_USER=…`.
+- `/etc/projectai/projectai.conf`: `MAIL=yes`, `MAIL_RELAY=smtp-relay.brevo.com:2525`, `MAIL_RELAY_USER=…`, `WEBMAIL=yes`.
 - La **clave**, solo en `/etc/maddy/relay.conf` (640 root:maddy). No está en git ni en `projectai.conf`.
 
 Después monta maddy, crea el buzón, hace que Caddy saque el certificado de `mail.tudominio.net` y lo copia a maddy
@@ -154,6 +155,26 @@ Los mismos datos. Mejor clientes que se conecten **directamente** a tu servidor:
 FairEmail, el Mail del iPhone, el Outlook **clásico** de Office. El **Outlook nuevo** de Windows y la app de Outlook del
 móvil sincronizan las cuentas IMAP a través de los servidores de Microsoft: si Outlook está caído, tampoco ves tu
 correo, y tu contraseña queda guardada en Microsoft.
+
+### El webmail (SnappyMail)
+
+Con `WEBMAIL=yes`, **`https://mail.tudominio.net`** es un webmail: entras con tu usuario del correo (solo `tú` o la
+dirección entera) y su contraseña, desde cualquier navegador, sin instalar nada. Lee y envía por el mismo IMAP y SMTP
+que Thunderbird, así que ves lo mismo en los dos.
+
+- **Sin Authelia:** tiene su propio login. Los intentos fallidos van a syslog y **fail2ban banea** tras 5 fallos (la
+  jaula `snappymail`). Esto protege también tu contraseña del correo, que maddy no vigila.
+- **Sin panel de administración** en la web (`/?admin` da 403). Sus ajustes son ficheros que pone el instalador:
+  `config/snappymail/application.ini` (título, idioma, contactos…) y `config/snappymail/domain.json` (servidores IMAP y
+  SMTP). Tras cambiarlos, vuelve a ejecutar `install.sh`.
+- **Cómo está montado:** el código de SnappyMail (de sus releases de GitHub, Alpine no lo tiene) en
+  `/usr/share/webapps/snappymail`, solo lectura; sus datos (contactos, ajustes de cada usuario) en
+  `/var/lib/snappymail`, que va en la copia diaria. Lo ejecuta PHP-FPM (`php-fpm84`) con su propio usuario
+  `snappymail`; los procesos se cierran tras un minuto sin uso (unos 70 MB mientras lo usas, casi nada después).
+- Caddy solo deja pasar su `index.php` y los ficheros estáticos: el código interno de la app da 404 desde fuera.
+- **Actualizar:** `install.sh` descarga la última versión de la serie 3 (`SNAPPYMAIL_SERIES` al principio del script)
+  si hay una nueva.
+- Recordar la sesión: en el login, «Recordarme».
 
 ## 7. Comprobar
 
@@ -198,6 +219,9 @@ doas grep -E 'maddy|maddy-certs' /var/log/messages | tail  # su registro (solo e
 | Rechazo «Sending outside … is not enabled» | No hay relay (`MAIL_RELAY=none`) o falta la clave en `relay.conf`. |
 | El SPF desaparece en Namecheap | Se añadió antes de pasar *Mail Settings* a Custom MX. Vuelve a añadirlo. |
 | DKIM o DMARC en FAIL | Los CNAME `brevo1/brevo2._domainkey` no están, o el dominio no está **Autentificado** en Brevo. |
+| Webmail: página en blanco o error 502 | PHP-FPM parado: `doas rc-service php-fpm84 status`. Errores de PHP: `doas tail /var/log/php84/snappymail.log`. |
+| Webmail: «Error de autenticación» con la contraseña buena | Prueba la misma en Thunderbird. Si es fail2ban: `doas fail2ban-client status snappymail` y `… set snappymail unbanip <IP>`. |
+| Webmail: salen gmail.com, hotmail… como dominios | Falta `/var/lib/snappymail/_data_/_default_/domains/disabled`: vuelve a ejecutar `install.sh` (lo crea y borra los ejemplos). |
 
 **Lecciones de la primera vez:**
 
@@ -206,3 +230,6 @@ doas grep -E 'maddy|maddy-certs' /var/log/messages | tail  # su registro (solo e
 - En maddy, la opción del saludo SMTP del relay es `hostname` (no `hello`), y `starttls yes` sustituye a
   `attempt_starttls`/`require_tls`.
 - La herramienta `maddy` carga toda la configuración: si el certificado no existe, falla hasta para `creds list`.
+- SnappyMail, en su primer arranque, copia dominios de ejemplo (uno «default» que acepta cualquier dominio) salvo que
+  exista `domains/disabled`. Y en Caddy, `path /a/*/b/*` no cruza barras en el `*` del medio: para bloquear carpetas
+  enteras hace falta `path_regexp`.

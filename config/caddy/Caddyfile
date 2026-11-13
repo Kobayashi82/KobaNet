@@ -55,10 +55,25 @@ www.{$DOMAIN} {
 }
 
 # @mail:begin  (install.sh leaves this block out when MAIL isn't yes)
-# Mail server (maddy): Caddy only gets the certificate for mail.mydomain.net; maddy-certs copies it to maddy.
+# Mail server (maddy): Caddy gets the certificate for mail.mydomain.net; maddy-certs copies it to maddy.
+# With WEBMAIL=yes it also serves SnappyMail there (no Authelia: its own login, with fail2ban).
 mail.{$DOMAIN} {
 	import security_headers
+	# @webmail:begin
+	request_body {
+		max_size 30MB
+	}
+	root * /usr/share/webapps/snappymail
+	# -- Only index.php and the static files: the app's PHP libraries are never called straight from outside.
+	@snappymail_private path_regexp ^/(snappymail/v/[^/]+/app/|data/|_?include\.php|\.htaccess|README\.md)
+	respond @snappymail_private 404
+	encode zstd gzip
+	php_fastcgi unix//run/php-fpm84/snappymail.sock
+	file_server
+	# @webmail:end
+	# @nowebmail:begin
 	respond "mail.{$DOMAIN}" 200
+	# @nowebmail:end
 }
 # @mail:end
 
