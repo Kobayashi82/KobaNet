@@ -510,7 +510,7 @@ body::after {
 
 /* -- The X: fixed in the panel's top right corner; only the X, no background. */
 .sheet-x {
-  position: absolute; top: 18px; right: 18px; z-index: 3; display: grid; place-items: center;
+  position: absolute; top: 18px; right: 6px; z-index: 3; display: grid; place-items: center;
   width: 34px; height: 34px; padding: 0; border: 0; background: none; color: var(--kw-faint); transition: color .2s;
 }
 .sheet-x:hover { color: var(--kw-text); background: none; }
