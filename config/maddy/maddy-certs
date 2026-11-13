@@ -1,0 +1,24 @@
+#!/bin/sh
+# ProjectAI: copies Caddy's certificate of mail.<DOMAIN> to maddy when it changes, and reloads maddy (or starts it,
+# if it's enabled and was waiting for the certificate). Installed as /etc/periodic/daily/maddy-certs (crond runs it
+# every day); install.sh runs it too.
+
+[ -r /etc/projectai/projectai.conf ] && . /etc/projectai/projectai.conf
+[ -n "${DOMAIN:-}" ] || { logger -t maddy-certs "no DOMAIN in /etc/projectai/projectai.conf"; exit 1; }
+HOST=mail.$DOMAIN
+SRC=/var/lib/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory/$HOST
+DST=/etc/maddy/certs/$HOST
+
+[ -s "$SRC/$HOST.crt" ] && [ -s "$SRC/$HOST.key" ] || { logger -t maddy-certs "no certificate yet in $SRC"; exit 1; }
+if ! cmp -s "$SRC/$HOST.crt" "$DST/fullchain.pem" || ! cmp -s "$SRC/$HOST.key" "$DST/privkey.pem"; then
+    install -d -o root -g maddy -m 0750 "$DST"
+    install -o root -g maddy -m 0644 "$SRC/$HOST.crt" "$DST/fullchain.pem"
+    install -o root -g maddy -m 0640 "$SRC/$HOST.key" "$DST/privkey.pem"
+    logger -t maddy-certs "certificate of $HOST updated"
+    rc-service -q maddy status && rc-service -q maddy reload
+fi
+# -- Enabled but not running (it was waiting for the certificate): start it now.
+if ! rc-service -q maddy status && rc-update show default | grep -qw maddy; then
+    rc-service -q maddy start && logger -t maddy-certs "maddy started"
+fi
+exit 0

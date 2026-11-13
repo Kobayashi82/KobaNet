@@ -97,7 +97,7 @@ trap '[ -z "$wg_tmp" ] || rm -f "$wg_tmp"' EXIT
 # -- 1. Your user and its password (the password is for doas: SSH won't take it).
 if ! echo "${ADMIN_USER:-}" | grep -Eq "$USER_RE" || [ "$ADMIN_USER" = root ]; then
     interactive "Falta ADMIN_USER en $CONF"
-    say "1/5 · Tu usuario en el VPS"
+    say "1/6 · Tu usuario en el VPS"
     caller=${DOAS_USER:-${SUDO_USER:-}}
     [ "$caller" != root ] || caller=
     ask "Nombre (el único que podrá entrar por SSH)" "$caller" "$USER_RE" "Solo minúsculas, números, - y _ (y no root)"
@@ -109,7 +109,7 @@ user_pw=$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $2 }' /etc/shadow)
 case "$user_pw" in
     '' | '!'* | '*'*)
         interactive "$ADMIN_USER no tiene contraseña"
-        [ -n "$asked" ] || say "1/5 · Tu usuario en el VPS"
+        [ -n "$asked" ] || say "1/6 · Tu usuario en el VPS"
         echo "  La contraseña de $ADMIN_USER sirve para doas (por SSH se entra solo con la llave)."
         ask_secret "Contraseña de $ADMIN_USER"
         user_pass=$answer
@@ -123,7 +123,7 @@ home=${home:-/home/$ADMIN_USER}
 keys="$home/.ssh/authorized_keys"
 if [ ! -s "$keys" ]; then
     interactive "$ADMIN_USER no tiene llave SSH"
-    say "2/5 · Tu llave SSH (solo se podrá entrar con ella)"
+    say "2/6 · Tu llave SSH (solo se podrá entrar con ella)"
     if [ -s /root/.ssh/authorized_keys ]; then
         choose "¿Qué llave usará $ADMIN_USER?" "Pegar una llave pública (la .pub de tu ordenador)" \
             "La de root (la que pusiste al crear el VPS)" "Generar una nueva aquí (te digo dónde queda la privada)"
@@ -147,7 +147,7 @@ fi
 # -- 3. The domain.
 if ! echo "${DOMAIN:-}" | grep -Eq "$DOMAIN_RE" || [ "$DOMAIN" = mydomain.net ]; then
     interactive "Falta DOMAIN en $CONF"
-    say "3/5 · Tu dominio"
+    say "3/6 · Tu dominio"
     ask "Dominio (sin www ni https)" "" "$DOMAIN_RE" "No parece un dominio (ej. kobayashi82.net)"
     DOMAIN=$answer
     set_conf DOMAIN "$DOMAIN"
@@ -161,7 +161,7 @@ if [ ! -f /etc/wireguard/wg0.conf ]; then
         wg_src=$WG_IMPORT
     else
         interactive "Falta la configuración de WireGuard"
-        say "4/5 · WireGuard"
+        say "4/6 · WireGuard"
         choose "¿Traes el wg0.conf de antes? (conserva claves y peers: el PC y la Raspberry no cambian nada)" \
             "Pegar su contenido" "Está en un fichero de este VPS" "No: claves nuevas (los peers se añaden luego con wg-peer.sh)"
         case $choice in
@@ -193,7 +193,7 @@ fi
 # -- 5. Your user on the web (Authelia): its name (yours on the VPS is only the suggestion) and its password.
 if [ ! -s /var/lib/authelia/users.yml ]; then
     interactive "Falta el usuario de Authelia"
-    say "5/5 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
+    say "5/6 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
     KEEP_CASE=1
     ask "Usuario de la web (mayúsculas o minúsculas da igual al entrar)" "$ADMIN_USER" '^[A-Za-z0-9._-]{1,64}$' "Solo letras, números, punto, guion y guion bajo"
     KEEP_CASE=
@@ -205,6 +205,71 @@ if [ ! -s /var/lib/authelia/users.yml ]; then
     fi
     if [ "$choice" = 1 ]; then web_pass=$user_pass; else ask_secret "Contraseña web"; web_pass=$answer; fi
     asked=1
+fi
+
+# -- 6. Your own mail (maddy): whether you want it, your mailbox, and the relay it sends through.
+# -- The relay's key is never kept in projectai.conf (the services read that file): only in /etc/maddy/relay.conf.
+relay_conf_key() { [ -r /etc/maddy/relay.conf ] && awk '$1 == "auth" && $2 == "plain" { print $4 }' /etc/maddy/relay.conf; }
+mail_say() { [ -n "$mail_asked" ] || say "6/6 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
+mail_asked=
+mail_addr=
+mail_pass=
+relay_key=
+if [ "${MAIL:-}" != yes ] && [ "${MAIL:-}" != no ]; then
+    interactive "Falta MAIL en $CONF (yes o no)"
+    mail_say
+    choose "¿Montar tu correo aquí? (recibir en tú@$DOMAIN y leerlo con Thunderbird, el móvil…)" "Sí" "No"
+    if [ "$choice" = 1 ]; then MAIL=yes; else MAIL=no; fi
+    set_conf MAIL "$MAIL"
+fi
+if [ "$MAIL" = yes ]; then
+    if [ ! -s /var/lib/maddy/credentials.db ]; then
+        interactive "Falta tu buzón de correo"
+        mail_say
+        ask "Tu dirección (lo que va antes de @$DOMAIN)" "$ADMIN_USER" '^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$' \
+            "Solo minúsculas, números, punto, guion y guion bajo"
+        mail_addr=$answer@$DOMAIN
+        if [ -n "$user_pass" ]; then
+            choose "¿Qué contraseña para el correo?" "La misma que la de $ADMIN_USER en el VPS" "Otra"
+        else
+            choice=2
+        fi
+        if [ "$choice" = 1 ]; then mail_pass=$user_pass; else ask_secret "Contraseña del correo"; mail_pass=$answer; fi
+    fi
+    # -- A relay.conf from before these settings existed: its relay and user come into projectai.conf (and its key stays).
+    if [ -z "${MAIL_RELAY:-}" ] && [ -n "$(relay_conf_key)" ]; then
+        MAIL_RELAY=$(awk '$1 == "targets" { sub("^tcp://", "", $2); print $2 }' /etc/maddy/relay.conf)
+        MAIL_RELAY_USER=$(awk '$1 == "auth" && $2 == "plain" { print $3 }' /etc/maddy/relay.conf)
+        set_conf MAIL_RELAY "$MAIL_RELAY"
+        set_conf MAIL_RELAY_USER "$MAIL_RELAY_USER"
+    fi
+    if [ -z "${MAIL_RELAY:-}" ]; then
+        interactive "Falta MAIL_RELAY en $CONF"
+        mail_say
+        choose "¿Por dónde se envía? (Clouding bloquea los puertos 25 y 587 de salida)" \
+            "Brevo, puerto 2525 (gratis; antes crea la cuenta y autentica tu dominio en ella)" "Otro relay SMTP" \
+            "Ninguno: solo recibir"
+        case $choice in
+            1) MAIL_RELAY=smtp-relay.brevo.com:2525 ;;
+            2)
+                ask "Servidor:puerto del relay" "" '^[a-z0-9.-]+:[0-9]+$' "Así: smtp.ejemplo.com:2525"
+                MAIL_RELAY=$answer
+                ;;
+            3) MAIL_RELAY=none ;;
+        esac
+        set_conf MAIL_RELAY "$MAIL_RELAY"
+    fi
+    if [ "$MAIL_RELAY" != none ] && [ -z "$(relay_conf_key)" ]; then
+        interactive "Falta la clave del relay de correo"
+        mail_say
+        KEEP_CASE=1
+        ask "Usuario SMTP del relay (en Brevo: SMTP y API → «Iniciar sesión»)" "${MAIL_RELAY_USER:-}" '^[^ ]+$' "Sin espacios"
+        KEEP_CASE=
+        MAIL_RELAY_USER=$answer
+        set_conf MAIL_RELAY_USER "$MAIL_RELAY_USER"
+        ask_secret "Clave SMTP del relay"
+        relay_key=$answer
+    fi
 fi
 
 [ -z "$asked" ] || say "Ya está todo: instalo sin preguntar nada más"
@@ -434,7 +499,13 @@ ok "Configuración válida"
 # ── Caddy and the hub ────────────────────────────────────────────────
 
 say "Caddy y el hub"
-install -m 644 config/caddy/Caddyfile /etc/projectai/Caddyfile
+# -- Without mail, the mail.<domain> block is left out (Caddy would keep asking for a certificate nobody uses).
+if [ "$MAIL" = yes ]; then
+    install -m 644 config/caddy/Caddyfile /etc/projectai/Caddyfile
+else
+    sed '/^# @mail:begin/,/^# @mail:end/d' config/caddy/Caddyfile > /etc/projectai/Caddyfile
+    chmod 644 /etc/projectai/Caddyfile
+fi
 DOMAIN="$DOMAIN" caddy validate --config /etc/projectai/Caddyfile --adapter caddyfile >/dev/null 2>&1 ||
     die "Caddy no acepta /etc/projectai/Caddyfile (DOMAIN=$DOMAIN caddy validate --config /etc/projectai/Caddyfile)"
 # -- Alpine's own caddy service would take 80/443 too: ours is projectai-caddy.
@@ -468,6 +539,81 @@ for svc in projectai-wg projectai-authelia projectai-caddy projectai-hub; do
     ok "$svc"
 done
 
+# ── mail (maddy) ─────────────────────────────────────────────────────
+
+if [ "$MAIL" = yes ]; then
+    say "Correo (maddy)"
+    apk add -q maddy maddy-openrc
+    install -d -o maddy -g maddy -m 750 /var/lib/maddy
+    sed "s/@DOMAIN@/$DOMAIN/g" config/maddy/maddy.conf > /etc/maddy/maddy.conf
+    chmod 644 /etc/maddy/maddy.conf
+    [ -f /etc/maddy/aliases ] || touch /etc/maddy/aliases
+
+    # -- The relay: its key is the one just typed, or the one already in relay.conf.
+    [ -n "$relay_key" ] || relay_key=$(relay_conf_key || true)
+    tmp=$(mktemp)
+    if [ "$MAIL_RELAY" != none ] && [ -n "$relay_key" ]; then
+        cat > "$tmp" <<EOF
+# Written by install.sh from MAIL_RELAY and MAIL_RELAY_USER (projectai.conf). It has the relay's key: not in git.
+target.smtp relay_out {
+    hostname mail.$DOMAIN
+    starttls yes
+    auth plain $MAIL_RELAY_USER $relay_key
+    targets tcp://$MAIL_RELAY
+}
+EOF
+        sending="por $MAIL_RELAY"
+    else
+        cat > "$tmp" <<EOF
+# Written by install.sh: no relay (MAIL_RELAY=none), so mail to other domains is refused.
+msgpipeline relay_out {
+    default_destination {
+        reject 554 5.7.1 "Sending outside $DOMAIN is not enabled on this server"
+    }
+}
+EOF
+        sending="desactivado (solo recibe)"
+    fi
+    install -o root -g maddy -m 640 "$tmp" /etc/maddy/relay.conf
+    rm -f "$tmp"
+    relay_key=
+    ok "Configuración: recibe en el 25, IMAPS en el 993, envío en el 587 $sending"
+
+    # -- Your mailbox. maddy's tool loads the whole config and fails without the certificate (Caddy may not have it
+    # -- yet): it runs on a copy without TLS, which is only read to find the databases.
+    if [ -n "$mail_addr" ]; then
+        tmp=$(mktemp)
+        sed -e 's#^tls file .*#tls off#' -e 's#tls://0\.0\.0\.0:993#tcp://127.0.0.1:993#' /etc/maddy/maddy.conf > "$tmp"
+        chown maddy "$tmp"
+        maddy_cli() { su -s /bin/sh -c "cd /var/lib/maddy && maddy --config $tmp $*" maddy; }
+        printf '%s\n' "$mail_pass" | maddy_cli creds create "$mail_addr" >/dev/null 2>&1 ||
+            { rm -f "$tmp"; die "No se pudo crear el usuario de correo $mail_addr"; }
+        maddy_cli imap-acct create "$mail_addr" >/dev/null 2>&1 ||
+            { rm -f "$tmp"; die "No se pudo crear el buzón de $mail_addr"; }
+        rm -f "$tmp"
+        mail_pass=
+        ok "Buzón $mail_addr creado"
+    fi
+
+    # -- The certificate: Caddy gets mail.<domain> (it needs the DNS record), maddy-certs copies it every day.
+    install -m 755 config/maddy/maddy-certs /etc/periodic/daily/maddy-certs
+    rc-update add crond default >/dev/null 2>&1 || true
+    rc-service crond start >/dev/null 2>&1 || true
+    rc-update add maddy default >/dev/null 2>&1 || true
+    cert=
+    for _ in $(seq 30); do
+        if /etc/periodic/daily/maddy-certs; then cert=1; break; fi
+        sleep 2
+    done
+    if [ -n "$cert" ]; then
+        rc-service maddy restart >/dev/null 2>&1 || rc-service maddy start >/dev/null || die "No arranca maddy (grep maddy /var/log/messages)"
+        ok "maddy en marcha con el certificado de mail.$DOMAIN"
+    else
+        warn "Caddy aún no tiene el certificado de mail.$DOMAIN (¿existe ya el registro A de mail?)."
+        warn "maddy arrancará solo cuando lo tenga (maddy-certs, cada día; o ahora: doas /etc/periodic/daily/maddy-certs)"
+    fi
+fi
+
 # ── checks ───────────────────────────────────────────────────────────
 
 say "Comprobaciones"
@@ -489,6 +635,11 @@ check_port Authelia 9091 authelia.log
 check_port Caddy 443 caddy.log
 check_port "El hub" 4000 hub.log
 wg show wg0 >/dev/null 2>&1 && ok "wg0 levantado: $(wg show wg0 peers | wc -l) peers" || warn "wg0 no está levantado"
+if [ "$MAIL" = yes ]; then
+    for port in 25 587 993; do
+        if listening "$port"; then ok "maddy escucha en el puerto $port"; else warn "maddy no escucha en el puerto $port (grep maddy /var/log/messages)"; fi
+    done
+fi
 
 say "Listo"
 cat <<EOF
@@ -498,6 +649,27 @@ cat <<EOF
   k-wake (RPi):     KWAKE_TOKEN de $CONF en /etc/k-wake.env de la Raspberry
   K-Desktop:        «Encender mediante URL» → POST https://$DOMAIN/wake, cabecera X-Wake-Token (WAKE_TOKEN)
   Registros:        /var/log/projectai/ · fail2ban-client status sshd
+EOF
+if [ "$MAIL" = yes ]; then
+    case $MAIL_RELAY in
+        none) spf='v=spf1 -all' ;;
+        smtp-relay.brevo.com:*) spf='v=spf1 include:spf.brevo.com -all' ;;
+        *) spf='v=spf1 include:<el que diga tu relay> -all' ;;
+    esac
+    ext=$(ip -4 route show default | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')
+    ip4=$(ip -4 -o addr show dev "$ext" 2>/dev/null | awk '{ split($4, a, "/"); print a[1]; exit }')
+    cat <<EOF
+  Correo:           IMAP mail.$DOMAIN:993 (SSL/TLS) · SMTP mail.$DOMAIN:587 (STARTTLS) · usuario: la dirección entera
+                    otro buzón: doas -u maddy maddy creds create x@$DOMAIN && doas -u maddy maddy imap-acct create x@$DOMAIN
+    DNS del correo: A    mail    → ${ip4:-<IP del VPS>}
+                    MX   @       → mail.$DOMAIN (prioridad 10)
+                    TXT  @       → $spf
+                    TXT  _dmarc  → v=DMARC1; p=reject;
+                    y los DKIM del relay (Brevo: los CNAME brevo1/brevo2._domainkey que da al autenticar el dominio)
+    Cortafuegos:    25, 587 y 993/tcp abiertos en Clouding
+EOF
+fi
+cat <<EOF
 
   Antes de cerrar esta sesión, comprueba en otra ventana que entras: ssh $ADMIN_USER@$DOMAIN
 EOF

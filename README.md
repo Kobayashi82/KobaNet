@@ -11,6 +11,7 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
    projectai-caddy     HTTPS; llega a 10.0.0.x por wg0
    projectai-hub       la página (127.0.0.1:4000)
    projectai-authelia  inicio de sesión (127.0.0.1:9091)
+   maddy               tu correo (opcional): recibe en 25, IMAPS 993, envía por 587 → relay
    sshd + fail2ban
                     │ túnel WireGuard
         ┌───────────┴────────────┐
@@ -38,6 +39,7 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 | `config/authelia/` | Configuración de Authelia (dominio desde `projectai.conf`, secretos en `/var/lib/authelia/secrets`). |
 | `config/wireguard/nat.sh` | Los puertos que van directos a una máquina (SSH al PC y a la RPi, Sunshine). |
 | `config/ssh/`, `config/fail2ban/` | SSH solo con llave y sin root; baneo de quien insiste. |
+| `config/maddy/` | El correo: `maddy.conf` (plantilla con `@DOMAIN@`) y `maddy-certs` (le pasa el certificado de Caddy). |
 | `openrc/` | Los cuatro servicios: `projectai-wg`, `-authelia`, `-caddy`, `-hub`. |
 | `scripts/` | `add-user.sh` (usuarios de Authelia) y `wg-peer.sh` (máquinas nuevas en el túnel). |
 | `rpi/` | `k-wake` para la Raspberry: Python sin dependencias + servicio de systemd. |
@@ -45,11 +47,13 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 ## Instalación en el VPS
 
 > **Paso a paso detallado (qué hacer en Clouding, qué responder, qué comprobar antes de cerrar la sesión de root):
-> [INSTALAR.md](INSTALAR.md).**
+> [INSTALAR.md](INSTALAR.md).** El correo (Namecheap, Brevo, el instalador y el cliente): **[CORREO.md](CORREO.md).**
 
 1. **Crea el VPS** con Alpine y tu llave SSH (en Clouding, «Seleccionar llave SSH»). Abre en su cortafuegos:
-   `22/tcp`, `80/tcp`, `443/tcp+udp`, `51820/udp`, `2022/tcp`, `2023/tcp` y los de Sunshine (tabla de abajo).
-2. **DNS:** `mydomain.net`, `auth.mydomain.net` y **`*.mydomain.net`** apuntando al VPS.
+   `22/tcp`, `80/tcp`, `443/tcp+udp`, `51820/udp`, `2022/tcp`, `2023/tcp` y los de Sunshine (tabla de abajo); con
+   correo, también `25/tcp`, `587/tcp` y `993/tcp`.
+2. **DNS:** `mydomain.net`, `auth.mydomain.net` y **`*.mydomain.net`** apuntando al VPS. Con correo: `mail` (A), MX,
+   SPF, DMARC y los DKIM del relay (detalle en [INSTALAR.md](INSTALAR.md)).
 3. **Entra y ejecuta el instalador:**
 
 ```bash
@@ -69,6 +73,9 @@ La primera vez lo pregunta todo al principio y después instala sin preguntar na
 4. **WireGuard:** pegar el contenido de tu `wg0.conf` antiguo (y Ctrl-D), dar la ruta de un fichero del VPS, o empezar
    con claves nuevas. Con el antiguo se conservan claves y peers: el PC y la Raspberry no cambian nada.
 5. **La contraseña de la web** (Authelia, mismo usuario): la misma que la del paso 1 u otra.
+6. **Tu correo** (opcional): la dirección, su contraseña y el relay para enviar (Brevo, otro o ninguno), con su
+   usuario y clave SMTP. La clave no se guarda en `projectai.conf` (lo leen los servicios): solo en
+   `/etc/maddy/relay.conf` (640 root:maddy).
 
 Lo guarda en `/etc/projectai/projectai.conf` (el resto de ajustes ya traen valores y se pueden cambiar ahí) y no lo
 vuelve a preguntar: al ejecutarlo otra vez solo pregunta lo que falte. Si ya tienes tu usuario con su llave, ejecútalo
@@ -86,6 +93,9 @@ con `doas ./install.sh` y se salta esos pasos.
 4. **WireGuard** (`wg0`, 10.0.0.1, MTU 1280) con `nat.sh` en `PostUp`/`PostDown`.
 5. **Authelia** solo en `127.0.0.1`, con sus secretos y tu usuario web (su contraseña es aparte de la del sistema).
 6. **Caddy** y el **hub**, y arranca los cuatro servicios para que se inicien solos al encender.
+7. **El correo** (si lo elegiste): maddy con tu buzón. Caddy saca el certificado de `mail.mydomain.net` y
+   `/etc/periodic/daily/maddy-certs` se lo copia a maddy (y lo arranca si estaba esperándolo). Clouding bloquea los
+   puertos 25 y 587 de salida: se envía por el relay en el 2525.
 
 Para actualizar: `git pull && doas ./install.sh`. No toca claves, usuarios, secretos, servicios ni certificados.
 

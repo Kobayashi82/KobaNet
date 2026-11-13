@@ -54,5 +54,13 @@ www.{$DOMAIN} {
 	}
 }
 
+# @mail:begin  (install.sh leaves this block out when MAIL isn't yes)
+# Mail server (maddy): Caddy only gets the certificate for mail.mydomain.net; maddy-certs copies it to maddy.
+mail.{$DOMAIN} {
+	import security_headers
+	respond "mail.{$DOMAIN}" 200
+}
+# @mail:end
+
 # Services at <subdominio>.mydomain.net (added from the page):
 # @hub:sites

@@ -1,5 +1,5 @@
 # ProjectAI on the VPS: /etc/projectai/projectai.conf (600, root); the services read it from there.
-# install.sh creates it from this file the first time and asks for DOMAIN and ADMIN_USER (and WG_IMPORT).
+# install.sh creates it from this file the first time and asks for DOMAIN and ADMIN_USER (and WG_IMPORT, MAIL…).
 
 # Your domain (mydomain.net, auth.mydomain.net, *.mydomain.net → this VPS).
 DOMAIN=mydomain.net
@@ -39,3 +39,11 @@ KDESKTOP_URL=http://10.0.0.2:2502
 F2B_MAXRETRY=5
 F2B_FINDTIME=10m
 F2B_BANTIME=1h
+
+# Own mail (maddy): yes | no. Empty: install.sh asks. Receives at <user>@DOMAIN on this VPS (MX → mail.DOMAIN),
+# read over IMAPS 993, clients send on 587. Clouding blocks outgoing 25 and 587, so sending goes through a relay.
+MAIL=
+# The relay (host:port) and its SMTP login; «none»: only receive. Its key isn't kept here (the services read this
+# file): it lives only in /etc/maddy/relay.conf (640 root:maddy). Brevo: smtp-relay.brevo.com:2525.
+MAIL_RELAY=
+MAIL_RELAY_USER=
