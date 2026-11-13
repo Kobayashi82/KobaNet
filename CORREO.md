@@ -175,6 +175,16 @@ que Thunderbird, así que ves lo mismo en los dos.
 - **Actualizar:** `install.sh` descarga la última versión de la serie 3 (`SNAPPYMAIL_SERIES` al principio del script)
   si hay una nueva.
 - Recordar la sesión: en el login, «Recordarme».
+- La primera vez pide la **identidad**: el nombre es lo que verán los demás como remitente; la etiqueta (*Label*)
+  solo sirve para distinguir varias identidades, se deja vacía. Pon el mismo nombre en Thunderbird.
+- **Otras cuentas (Gmail, Outlook) en el webmail: no montado, a propósito.** SnappyMail solo conoce tu dominio (el
+  instalador borra sus ejemplos). Gmail funcionaría con una *contraseña de aplicación* y un
+  `domains/gmail.com.json` (imap.gmail.com:993 SSL, smtp.gmail.com:587 STARTTLS); Outlook.com/Hotmail no: Microsoft
+  quitó el acceso IMAP con contraseña en 2024 (solo OAuth, que SnappyMail no trae). Lo práctico: **reenviar** desde
+  Gmail/Outlook a tu dirección.
+- **Cuidado con fail2ban:** 5 contraseñas mal en 10 minutos banean tu IP una hora (el doble cada vez), también desde
+  casa. Desbanear: `doas fail2ban-client set snappymail unbanip <IP>`. Para probar una contraseña sin ese riesgo:
+  `curl.exe --url "imaps://mail.tudominio.net/" --user "tú@tudominio.net"` (lista las carpetas si es buena).
 
 ## 7. Comprobar
 
