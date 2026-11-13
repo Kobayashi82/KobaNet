@@ -772,6 +772,10 @@ if [ "$WEBMAIL" = yes ]; then
     find "$sm_data/domains" -maxdepth 1 -type f -name '*.json' ! -name "$DOMAIN.json" -delete
     chown snappymail:snappymail "$sm_data/configs/application.ini" "$sm_data/domains/$DOMAIN.json"
     chmod 640 "$sm_data/configs/application.ini" "$sm_data/domains/$DOMAIN.json"
+    # -- Our plugin (looks, for every theme), enabled in application.ini.
+    install -d -o snappymail -g snappymail -m 750 "$sm_data/plugins" "$sm_data/plugins/kobanet"
+    install -o snappymail -g snappymail -m 640 config/snappymail/plugins/kobanet/index.php config/snappymail/plugins/kobanet/style.css \
+        "$sm_data/plugins/kobanet/"
 
     # -- PHP: only SnappyMail's pool (the package's «www» would listen on 127.0.0.1:9000 for nothing).
     printf '; KobaNet: not used (SnappyMail has its own pool, snappymail.conf).\n' > "/etc/$PHP/php-fpm.d/www.conf"

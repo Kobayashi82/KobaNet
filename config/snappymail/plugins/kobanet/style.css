@@ -1,0 +1,44 @@
+/* KobaNet: con el panel de carpetas plegado (la franja de 60 px), solo los iconos de las carpetas, en vez de sus
+   nombres cortados y atenuados. Vale para cualquier tema. */
+
+/* Sin atenuar: los iconos se ven normales */
+html.rl-left-panel-disabled #rl-left .b-content {
+	opacity: 1;
+	min-width: 0;
+	overflow-x: hidden;
+}
+
+/* Carpetas del sistema: el icono centrado, sin el nombre */
+html.rl-left-panel-disabled #rl-left .b-folders-system a {
+	font-size: 0;
+	line-height: 36px;
+	padding: 0;
+	text-align: center;
+}
+html.rl-left-panel-disabled #rl-left .b-folders-system a::before {
+	font-size: 17px;
+	margin: 0;
+	vertical-align: middle;
+}
+
+/* Los no leídos: un punto en la esquina del icono, en vez del número */
+html.rl-left-panel-disabled #rl-left .b-folders-system a[data-unread]::after {
+	content: '';
+	min-width: 0;
+	width: 8px;
+	height: 8px;
+	padding: 0;
+	margin: 0;
+	top: 7px;
+	right: 13px;
+}
+
+/* Lo que sin nombre no se entiende: la estrella de la bandeja, la separación, el buscador, «No leído» y las
+   carpetas propias (no tienen icono) */
+html.rl-left-panel-disabled #rl-left .flag-icon,
+html.rl-left-panel-disabled #rl-left .b-content hr,
+html.rl-left-panel-disabled #rl-left .search-input-wrp,
+html.rl-left-panel-disabled #rl-left .e-checkbox,
+html.rl-left-panel-disabled #rl-left .b-folders-user {
+	display: none !important;
+}
