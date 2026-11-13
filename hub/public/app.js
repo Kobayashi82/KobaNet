@@ -1575,7 +1575,7 @@ function setupChrome() {
   $('#reloadBtn').onclick = reloadCaddy
   $('#exportBtn').onclick = exportServices
   $('#importBtn').onclick = importServices
-  $('#kdBtn').innerHTML = '<img class="btn-img" src="icons/kdesktop.png" alt=""><span>K-Desktop</span>'
+  $('#kdBtn').innerHTML = `${icon('link')}<span>K-Desktop</span>`
   $('#kdBtn').onclick = kdesktopSheet
   // -- ES / EN, as in KobaWeb.
   $('#langSw').addEventListener('click', (e) => {
@@ -1593,7 +1593,7 @@ function applyTexts() {
   $('#editToggle').innerHTML = `${icon('edit')}<span>${t('Hecho')}</span>`
   $('#editToggle').setAttribute('aria-label', editing ? t('Terminar') : t('Editar servicios'))
   $('#editToggle').title = editing ? '' : t('Editar')
-  $('#wakeLinkBtn').innerHTML = `${icon('link')}<span>${t('Encender desde K-Desktop')}</span>`
+  $('#wakeLinkBtn').innerHTML = `${icon('power')}<span>${t('Encender desde K-Desktop')}</span>`
   $('#wakeLinkBtn').title = t('Encender desde K-Desktop')
   $('#reloadBtn').innerHTML = `${icon('refresh')}<span>${t('Recargar Caddy')}</span>`
   $('#reloadBtn').title = t('Recargar Caddy')
