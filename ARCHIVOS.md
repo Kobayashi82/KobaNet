@@ -106,8 +106,10 @@ delicado: mejor copiar los archivos fuera, borrar el `.img` y dejar que el insta
 
 ## Lo aprendido
 
-- FileBrowser avisa al arrancar de que el proyecto está archivado. Se montó primero y se cambió a copyparty por eso;
-  el instalador deja elegir.
+- FileBrowser avisa al arrancar de que el proyecto está archivado. Se probó copyparty por eso, pero su aspecto no
+  convenció: en este VPS se usa FileBrowser (`DRIVE=filebrowser`), con Authelia delante. Si algún día aparece un
+  fallo grave sin arreglar, cambiar a copyparty es una línea;
+  el instalador deja elegir entre los dos.
 - copyparty, detrás de Caddy, necesita `http-only` (si no, intenta crear sus propios certificados) y `xff-src` +
   `rproxy` para creer a Caddy y ver la IP real.
 - El paquete de copyparty de Alpine (en *testing*) era anterior a un arreglo de seguridad: se usa el de GitHub.
