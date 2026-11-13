@@ -1,0 +1,21 @@
+#!/sbin/openrc-run
+# ProjectAI: at boot, after the other services, starts projectai-boot in the background: it emails you that the VPS
+# has restarted and how everything came back (AVISOS.md). Installed as /etc/init.d/projectai-boot by install.sh.
+
+name="projectai-boot"
+description="Aviso por correo de que el VPS ha arrancado"
+
+depend() {
+	need net
+	after projectai-caddy projectai-hub maddy gitea vaultwarden php-fpm84 filebrowser
+}
+
+start() {
+	ebegin "Aviso de arranque (en segundo plano)"
+	start-stop-daemon --start --background --exec /usr/local/sbin/projectai-boot
+	eend $?
+}
+
+stop() {
+	return 0
+}

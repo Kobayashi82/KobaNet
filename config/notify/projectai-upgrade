@@ -1,7 +1,8 @@
 #!/bin/sh
 # ProjectAI: updates Alpine's packages once a week (Saturday 03:00, after the 02:00 backup) and emails you what
-# changed. The services are restarted so they run the new versions; a new kernel only takes effect after a reboot,
-# which is never done here: the email asks you. Installed as /etc/periodic/weekly/projectai-upgrade by install.sh;
+# changed. The services are restarted so they run the new versions. A new kernel only takes effect after a reboot:
+# then it reboots the VPS a minute after the email (AUTO_REBOOT=no in projectai.conf: only asks), and projectai-boot
+# emails you again once it's back. Installed as /etc/periodic/weekly/projectai-upgrade by install.sh;
 # by hand: doas /etc/periodic/weekly/projectai-upgrade
 set -u
 [ -r /etc/projectai/projectai.conf ] && . /etc/projectai/projectai.conf
@@ -38,11 +39,24 @@ reboot=
     grep 'Upgrading' "$log" | sed -E 's/^\( *[0-9]+\/[0-9]+\) Upgrading /- /'
     echo
     if [ -n "$failed" ]; then echo "⚠ No han vuelto a arrancar:$failed (doas rc-service <nombre> start)"; echo; fi
-    if [ -n "$reboot" ]; then
+    if [ -n "$reboot" ] && [ "${AUTO_REBOOT:-yes}" != no ]; then
+        echo "Hay un kernel nuevo: reinicio el VPS en un minuto. Te escribo otra vez cuando haya vuelto (~1-2 min)."
+        echo "Si no llega ese correo, algo no ha arrancado bien."
+    elif [ -n "$reboot" ]; then
         echo "⚠ Hay un kernel nuevo: reinicia el VPS cuando puedas (doas reboot; vuelve en ~30 s)."
     else
         echo "Servicios reiniciados. No hace falta reiniciar el VPS."
     fi
-} | /usr/local/sbin/projectai-notify "$([ -n "$reboot" ] && echo 'Actualizado: reinicia el VPS' || echo "Actualizado ($upgraded paquetes)")"
+} | /usr/local/sbin/projectai-notify "$(if [ -z "$reboot" ]; then echo "Actualizado ($upgraded paquetes)";
+    elif [ "${AUTO_REBOOT:-yes}" != no ]; then echo 'Actualizado: reiniciando por kernel nuevo'; else echo 'Actualizado: reinicia el VPS'; fi)"
 logger -t projectai-upgrade "$upgraded packages updated${reboot:+, reboot needed}"
+
+if [ -n "$reboot" ] && [ "${AUTO_REBOOT:-yes}" != no ]; then
+    # -- projectai-boot reads why it rebooted; the minute lets the email leave maddy's queue first.
+    mkdir -p /var/lib/projectai-check
+    echo "$upgraded paquetes actualizados, entre ellos el kernel." > /var/lib/projectai-check/reboot-reason
+    sleep 60
+    logger -t projectai-upgrade "rebooting for the new kernel"
+    reboot
+fi
 exit 0

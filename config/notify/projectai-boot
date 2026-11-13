@@ -1,0 +1,52 @@
+#!/bin/sh
+# ProjectAI: after every boot, waits until mail can go out and tells you that the VPS has restarted and how its
+# services came back. If projectai-upgrade rebooted it (a new kernel), it says so; otherwise the reboot wasn't
+# asked for (Clouding's maintenance, a power cut…), and it says that too. Started in the background by the
+# projectai-boot service (openrc/projectai-boot). Installed as /usr/local/sbin/projectai-boot by install.sh.
+set -u
+[ -r /etc/projectai/projectai.conf ] && . /etc/projectai/projectai.conf
+marker=/var/lib/projectai-check/reboot-reason
+
+# -- Up to 5 minutes for the services to settle and for maddy to take mail on 587.
+for _ in $(seq 60); do
+    netstat -tln 2>/dev/null | grep -Eq '[:.]587 ' && break
+    sleep 5
+done
+sleep 30
+
+services="projectai-wg projectai-authelia projectai-caddy projectai-hub sshd fail2ban crond"
+[ "${MAIL:-}" = yes ] && services="$services maddy"
+[ "${WEBMAIL:-}" = yes ] && services="$services php-fpm84"
+[ "${GITEA:-}" = yes ] && services="$services gitea"
+[ "${VAULTWARDEN:-}" = yes ] && services="$services vaultwarden"
+[ "${FILEBROWSER:-}" = yes ] && services="$services filebrowser"
+up=
+down=
+for svc in $services; do
+    if rc-service -q "$svc" status 2>/dev/null; then up="$up $svc"; else down="$down $svc"; fi
+done
+
+if [ -f "$marker" ]; then
+    subject="VPS reiniciado (kernel nuevo)"
+    intro="He reiniciado el VPS tras la actualización: $(cat "$marker")"
+else
+    subject="El VPS se ha reiniciado sin pedirlo"
+    intro="El VPS ha arrancado sin que lo pidiera la actualización (¿mantenimiento de Clouding, un corte, o un reinicio a mano?)."
+fi
+
+{
+    echo "$intro"
+    echo
+    echo "Kernel: $(uname -r) · arrancado: $(uptime | sed 's/^.*up *//; s/,.*load.*//')"
+    if [ -n "$down" ]; then
+        echo
+        echo "⚠ Parados:$down"
+        echo "  (la revisión de cada 15 minutos intentará arrancarlos; mira sus registros)"
+    fi
+    echo
+    echo "En marcha:$up"
+    mountpoint -q /srv/archivos 2>/dev/null && echo "Disco de FileBrowser montado."
+    echo "Swap: $(awk 'NR == 2 { print int($3 / 1024) " MB" }' /proc/swaps 2>/dev/null || echo no)"
+} | /usr/local/sbin/projectai-notify "$([ -n "$down" ] && echo "$subject: con servicios parados" || echo "$subject")" &&
+    rm -f "$marker"
+exit 0

@@ -434,9 +434,12 @@ case "$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $2 }' /etc/shadow)" in
     '' | '!'* | '*'*) die "$ADMIN_USER no tiene contraseña: no sigo" ;;
 esac
 install -d -m 755 /etc/doas.d
-echo 'permit persist :wheel' > /etc/doas.d/projectai.conf
+# -- doas with your password; only «doas reboot» (exactly that, no arguments) without it. The last rule that matches
+# -- wins, so the exception goes after.
+printf 'permit persist :wheel\npermit nopass %s cmd reboot args\npermit nopass %s cmd /sbin/reboot args\n' \
+    "$ADMIN_USER" "$ADMIN_USER" > /etc/doas.d/projectai.conf
 chmod 600 /etc/doas.d/projectai.conf
-ok "$ADMIN_USER en wheel: doas con su contraseña"
+ok "$ADMIN_USER en wheel: doas con su contraseña (doas reboot, sin ella)"
 
 # -- Some images use dropbear instead of OpenSSH: both can't have port 22.
 if rc-service dropbear status >/dev/null 2>&1; then
@@ -998,6 +1001,11 @@ say "Avisos y actualizaciones"
 install -m 755 config/notify/projectai-notify /usr/local/sbin/projectai-notify
 install -m 755 config/notify/projectai-check /etc/periodic/15min/projectai-check
 install -m 755 config/notify/projectai-upgrade /etc/periodic/weekly/projectai-upgrade
+# -- After every boot, an email saying so (and how the services came back). Enabled, not started now: starting it
+# -- is what sends that email.
+install -m 755 config/notify/projectai-boot /usr/local/sbin/projectai-boot
+install -m 755 openrc/projectai-boot /etc/init.d/projectai-boot
+rc-update add projectai-boot default >/dev/null 2>&1 || true
 notify_new=
 if [ "$MAIL" = yes ]; then
     # -- The notices go out with vps@<domain>, an account that only sends (no mailbox). Its password, the one already
@@ -1031,7 +1039,7 @@ if [ "$MAIL" = yes ]; then
                 /usr/local/sbin/projectai-notify "Avisos activados" && ok "Correo de prueba enviado a $NOTIFY_TO" ||
                 warn "No se pudo enviar el correo de prueba a $NOTIFY_TO (¿maddy en marcha?)"
         fi
-        ok "Avisos a $NOTIFY_TO: cada 15 min si algo cambia, y la actualización de los sábados (03:00)"
+        ok "Avisos a $NOTIFY_TO: cada 15 min si algo cambia, al arrancar el VPS y la actualización de los sábados (03:00)"
     else
         warn "Sin NOTIFY_TO en $CONF: los avisos solo van a /var/log/messages"
     fi
