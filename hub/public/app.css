@@ -1,60 +1,73 @@
 /* ProjectAI hub: what the page adds to kd.css (K-Desktop's tokens, glass, buttons, sheets and toasts). */
 
-/* ── top bar ───────────────────────────────────────────────── */
+/* ── top bar: the machines on the left, editing on the right ── */
 
 .top {
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: calc(env(safe-area-inset-top) + 12px) max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
+  padding: calc(env(safe-area-inset-top) + 14px) max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left));
   border-bottom: 1px solid transparent;
   transition: background-color .3s, border-color .3s;
 }
-.top.scrolled { background: var(--glass); border-bottom-color: var(--line); }
-.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.brand img { width: 40px; height: 40px; border-radius: 12px; box-shadow: 0 6px 18px var(--accent-glow); }
-.brand h1 { font-size: 19px; letter-spacing: -.01em; }
-.brand span { display: block; font-size: 12.5px; color: var(--text-3); font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.top-actions { display: flex; align-items: center; gap: 6px; }
+.top.scrolled { background: rgba(19, 19, 19, .78); border-bottom-color: var(--kw-line); }
+.top-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 
 /* -- Connection with the VPS: nothing while it's fine; a red dot, pulsing, only when it's lost. */
 .conn-dot { display: none; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .conn-dot.lost { display: block; background: var(--danger); animation: pulse 1.2s infinite; }
 
+/* -- The machines: small pills, quiet like KobaWeb's corner. */
+.status { display: flex; gap: 6px; min-width: 0; }
+.st {
+  display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 32px; padding: 0 12px 0 11px; border-radius: 99px;
+  border: 1px solid var(--kw-line); background: rgba(30, 30, 30, .6); color: var(--kw-muted);
+  font-size: 12.5px; white-space: nowrap; cursor: default;
+}
+.st b { font-weight: 600; color: var(--kw-text); }
+.st small { font-size: 12px; color: var(--kw-faint); overflow: hidden; text-overflow: ellipsis; }
+.st-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--kw-faint); transition: background .4s; }
+.st.on .st-dot { background: #5fd38d; box-shadow: 0 0 8px rgba(95, 211, 141, .55); }
+.st.warn .st-dot { background: #fbbf24; }
+.st.busy .st-dot { background: var(--kw-accent); animation: pulse 1s infinite; }
+.st-act {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; margin: 0 -7px 0 2px; border-radius: 99px;
+  background: linear-gradient(180deg, #ffd35c, var(--kw-accent)); color: var(--kw-accent-ink); font-size: 11.5px; font-weight: 600;
+}
+.st-act svg { width: 12px; height: 12px; stroke-width: 2.2; }
+
 /* ── page ──────────────────────────────────────────────────── */
 
 .page {
   width: min(1000px, 100%); margin: 0 auto;
-  padding: 6px max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 40px) max(16px, env(safe-area-inset-left));
+  padding: 0 max(18px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 40px) max(18px, env(safe-area-inset-left));
 }
 .btn-img { width: 18px; height: 18px; border-radius: 5px; }
 .empty { text-align: center; padding: 26px 0; }
 
-/* ── machines: a slim line above the services ───────────── */
+/* -- Logo and title, as in KobaWeb. */
+.title {
+  display: flex; align-items: center; justify-content: center; gap: 16px; margin: 8vh 0 34px;
+  font-size: clamp(36px, 5.6vw, 50px); font-weight: 650; line-height: 1.05; letter-spacing: -.035em;
+  animation: kw-rise .7s var(--ease) both;
+}
+.title img { flex: none; width: 1.08em; height: 1.08em; border-radius: .3em; box-shadow: 0 10px 30px -10px rgba(255, 190, 40, .65); }
 
-.status { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.st {
-  flex: 1 1 210px; min-width: 0; display: flex; align-items: center; gap: 10px;
-  min-height: 50px; padding: 7px 8px 7px 10px; border-radius: 16px;
-  background: var(--glass); border: 1px solid var(--line);
-  -webkit-backdrop-filter: saturate(1.8) blur(22px); backdrop-filter: saturate(1.8) blur(22px);
+/* -- The icon preview in the editor: KobaWeb's 64 px plate (and not the editor's style for the fields' labels). */
+.field .icon-preview { display: grid; margin: 0; width: 64px; height: 64px; border-radius: 18px; }
+.field .icon-preview .mono { display: inline; margin: 0; font-size: 19px; font-weight: 600; color: hsl(var(--h, 40) 70% 76%); }
+
+@media (max-width: 560px) {
+  .title { margin: 6vh 0 26px; gap: 12px; }
 }
-.st-icon {
-  flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
-  background: var(--accent-soft); color: var(--accent-text); transition: background .4s, color .4s;
+/* -- Not much room: just the dot and the name (the state in the tooltip, and the button when it can be woken). */
+@media (max-width: 900px) {
+  .st small { display: none; }
+  .st { padding: 0 11px 0 10px; }
 }
-.st-icon svg { width: 18px; height: 18px; }
-.st.on .st-icon { background: var(--gold); color: var(--on-accent); }
-.st.busy .st-icon { animation: pulse 1.4s ease-in-out infinite; }
-.st-text { flex: 1; min-width: 0; line-height: 1.25; }
-.st-text b { display: block; font-size: 14px; font-weight: 650; }
-.st-text small { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-text small::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.st.on small { color: var(--success); }
-.st.warn small { color: var(--warning); }
-.st.busy small { color: var(--accent-text); }
-.st.busy small::before { animation: pulse 1s infinite; }
-.st .btn.small { flex: none; padding: 7px 12px; }
-.st .btn.small svg { width: 16px; height: 16px; }
+/* -- Editing on a narrow screen, the corner is for the edit tools. */
+@media (max-width: 720px) {
+  .editing .status { visibility: hidden; }
+}
 
 /* ── KobaWeb's look: graphite with an amber accent (the page, the search, the tiles and the categories are the same
    as KobaWeb's app.css; the editor, the menus and the dragging are the hub's own) ── */
@@ -121,7 +134,7 @@ body::after {
 /* ── search ────────────────────────────────────────────────── */
 
 .finder {
-  position: relative; display: flex; align-items: center; gap: 12px; width: min(480px, 100%); height: 50px; margin: 30px auto 46px; padding: 0 8px 0 18px;
+  position: relative; display: flex; align-items: center; gap: 12px; width: min(480px, 100%); height: 50px; margin: 0 auto 50px; padding: 0 8px 0 18px;
   border: 1px solid var(--kw-line); border-radius: 15px; background: rgba(34, 34, 34, .72);
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   box-shadow: 0 14px 40px -22px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .04);
@@ -150,7 +163,6 @@ body::after {
   border: 1px solid var(--kw-line-2); background: var(--kw-card-2); font-family: inherit; font-size: 11px; font-weight: 500; color: var(--kw-muted);
 }
 .finder:has(input:not(:placeholder-shown)) .finder-hint { display: inline-flex; }
-.editing .services-area { margin-top: 30px; }
 
 /* ── tiles ─────────────────────────────────────────────────── */
 
@@ -286,7 +298,7 @@ body::after {
 /* ── phones (KobaWeb's sizes) ──────────────────────────────── */
 
 @media (max-width: 560px) {
-  .finder { margin: 22px auto 34px; }
+  .finder { margin: 0 auto 36px; }
   .finder-hint { display: none !important; }
   .services { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
   .tile { min-height: 112px; padding: 16px 6px 12px; gap: 10px; border-radius: 16px; }
@@ -299,9 +311,6 @@ body::after {
   .tool { padding: 0 9px; }
   .tool span { display: none; }
 }
-.brand > div { min-width: 0; }
-.brand h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.top-actions { flex: none; }
 @media (hover: none) {
   .tile:hover { transform: none; }
   .tile::before { display: none; }

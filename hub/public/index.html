@@ -22,12 +22,10 @@
   <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
 
   <header class="top" id="top">
-    <div class="brand">
-      <img src="icons/icon.svg" alt="">
-      <div>
-        <h1>ProjectAI</h1>
-        <span id="host"></span>
-      </div>
+    <!-- The machines: two small pills in the corner (the details in their tooltip) -->
+    <div class="status" aria-live="polite">
+      <div class="st" id="pcSt"></div>
+      <div class="st" id="rpiSt"></div>
     </div>
     <div class="top-actions">
       <span class="conn-dot" id="conn" aria-hidden="true"></span>
@@ -42,11 +40,8 @@
   </header>
 
   <main class="page">
-    <!-- The machines: one slim line, the services are what matter -->
-    <div class="status" aria-live="polite">
-      <div class="st" id="pcSt"></div>
-      <div class="st" id="rpiSt"></div>
-    </div>
+    <!-- Logo and title, as in KobaWeb -->
+    <h1 class="title"><img src="icons/icon.svg" alt="">ProjectAI</h1>
 
     <!-- The search, as in KobaWeb -->
     <label class="finder" id="finder">

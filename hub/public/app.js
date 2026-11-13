@@ -142,11 +142,11 @@ function elapsed(since) {
 }
 
 function statusItem(el, { kind, iconName, title, text, detail, action = '' }) {
+  // -- A small pill: a dot of its colour, the name and its state; the details in the tooltip.
   el.className = `st ${kind}`
-  el.innerHTML = `
-    <span class="st-icon">${icon(iconName)}</span>
-    <span class="st-text"><b>${title}</b><small>${esc(text)}</small></span>
-    ${action}`
+  el.title = `${title}: ${text}. ${detail}`
+  const html = `<span class="st-dot"></span><b>${title}</b><small>${esc(text)}</small>${action}`
+  if (el.innerHTML !== html) el.innerHTML = html
 }
 
 function renderPc() {
@@ -167,8 +167,9 @@ function renderPc() {
   } else {
     kind = 'off'; text = 'Apagado'; detail = 'Se puede encender desde aquí'
   }
-  const action = !pc.online && pc.lan !== true
-    ? `<button class="btn small primary" type="button" data-wake ${rpi.online && !pc.waking ? '' : 'disabled'}>${icon('power')}Encender</button>`
+  // -- «Encender» only while it can be done (off, the Raspberry connected, not already waking it).
+  const action = !pc.online && pc.lan !== true && rpi.online && !pc.waking
+    ? `<button class="st-act" type="button" data-wake>${icon('power')}Encender</button>`
     : ''
   statusItem($('#pcSt'), { kind, iconName: 'pc', title: 'PC', text, detail, action })
 }
@@ -1329,7 +1330,6 @@ async function reloadCaddy() {
 // ── start ───────────────────────────────────────────────────────────
 
 function setupChrome() {
-  $('#host').textContent = location.hostname
   const top = $('#top')
   const onScroll = () => top.classList.toggle('scrolled', scrollY > 4)
   addEventListener('scroll', onScroll, { passive: true })
