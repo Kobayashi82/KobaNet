@@ -8,6 +8,22 @@ html.rl-left-panel-disabled #rl-left .b-content {
 	overflow-x: hidden;
 }
 
+/* Redactar: solo el avión, centrado (sin el «…» de cuando no cabe el texto) */
+html.rl-left-panel-disabled #rl-left .b-toolbar {
+	padding: 10px 0;
+	text-align: center;
+}
+html.rl-left-panel-disabled #rl-left .buttonCompose {
+	font-size: 0;
+	text-overflow: clip;
+	max-width: none;
+	padding-left: 12px;
+	padding-right: 12px;
+}
+html.rl-left-panel-disabled #rl-left .buttonCompose i {
+	font-size: 16px;
+}
+
 /* Carpetas del sistema: el icono centrado, sin el nombre */
 html.rl-left-panel-disabled #rl-left .b-folders-system a {
 	font-size: 0;
