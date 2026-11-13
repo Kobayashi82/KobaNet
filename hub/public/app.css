@@ -21,9 +21,9 @@
 #editToggle[aria-pressed="true"] { color: var(--on-accent); }
 .icon-btn[aria-pressed="true"] { background: var(--gold); color: var(--on-accent); box-shadow: 0 6px 18px var(--accent-glow); }
 
-.conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); margin-right: 6px; transition: background .3s; }
-.conn-dot.live { background: var(--success); }
-.conn-dot.lost { background: var(--danger); animation: pulse 1.2s infinite; }
+/* -- Connection with the VPS: nothing while it's fine; a red dot, pulsing, only when it's lost. */
+.conn-dot { display: none; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.conn-dot.lost { display: block; background: var(--danger); animation: pulse 1.2s infinite; }
 
 /* ── page ──────────────────────────────────────────────────── */
 
@@ -153,6 +153,8 @@ section { margin-top: 22px; }
 .editing #services { user-select: none; -webkit-user-select: none; }
 .editing #services .tile-wrap .tile { cursor: grab; }
 .tile-wrap.dragging { opacity: .25; }
+/* -- The gap a tile leaves in its own category while it's dragged to another (so that one doesn't shrink). */
+.drag-spacer { min-height: 118px; visibility: hidden; }
 .drag-ghost { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; }
 .drag-ghost .tile { animation: none !important; box-shadow: var(--shadow-lift); }
 .is-dragging, .is-dragging * { cursor: grabbing !important; }

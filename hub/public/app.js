@@ -301,6 +301,8 @@ function tileHTML(s, n) {
 }
 
 function renderServices() {
+  // -- Mid-drag the tiles are being moved by hand: a state update waits until it ends.
+  if (drag?.started) return
   const root = $('#services')
   const list = state.services
   const cats = categories(list)
@@ -400,7 +402,7 @@ function dragStart(x, y) {
   ghost.style.width = `${r.width}px`
   ghost.style.height = `${r.height}px`
   document.body.append(ghost)
-  drag = { ...drag, started: true, ghost, dx: x - r.left, dy: y - r.top }
+  drag = { ...drag, started: true, ghost, dx: x - r.left, dy: y - r.top, home: wrap.parentElement, spacer: null }
   wrap.classList.add('dragging')
   document.body.classList.add('is-dragging')
   navigator.vibrate?.(10)
@@ -414,15 +416,25 @@ function dragMove(x, y) {
   const section = under?.closest('#services .cat')
   if (!section) return
   const grid = section.querySelector('.grid')
-  const target = under.closest('.tile-wrap[data-id]')
-  if (target && target !== wrap) {
-    const r = target.getBoundingClientRect()
-    const after = x > r.left + r.width / 2
-    const ref = after ? target.nextElementSibling : target
-    if (ref !== wrap && wrap.nextElementSibling !== ref) grid.insertBefore(wrap, ref)
-  } else if (!target && wrap.parentElement !== grid) {
-    // -- Over an empty spot of another category: at its end (before its «Añadir»).
-    grid.insertBefore(wrap, grid.querySelector('.tile.add'))
+  // -- Where it goes: before the first tile of that category that comes after the pointer (reading order), or at
+  // -- its end (before its «Añadir»). The tile being dragged doesn't count.
+  const items = [...grid.querySelectorAll('.tile-wrap[data-id]:not(.dragging)')]
+  const before = items.find((c) => {
+    const r = c.getBoundingClientRect()
+    return y < r.top || (y <= r.bottom && x < r.left + r.width / 2)
+  }) ?? grid.querySelector('.tile.add')
+  if (wrap.parentElement !== grid || wrap.nextElementSibling !== before) {
+    // -- Out of its own category, it leaves a gap there of its size: that category doesn't shrink, so nothing below
+    // -- moves under the pointer (that's what made it jump). Back home, the gap goes.
+    if (grid !== drag.home && !drag.spacer) {
+      drag.spacer = document.createElement('div')
+      drag.spacer.className = 'tile-wrap drag-spacer'
+      drag.home.insertBefore(drag.spacer, wrap)
+    } else if (grid === drag.home && drag.spacer) {
+      drag.spacer.remove()
+      drag.spacer = null
+    }
+    grid.insertBefore(wrap, before)
   }
   // -- Near the top or the bottom of the window: it scrolls.
   const edge = 70
@@ -438,12 +450,15 @@ function dragEnd(cancelled = false) {
   if (!d.started) return
   dragEndedAt = Date.now()
   d.ghost.remove()
+  d.spacer?.remove()
   d.wrap.classList.remove('dragging')
   document.body.classList.remove('is-dragging')
+  // -- The tiles were moved by hand: drawn again from the state (with the new layout, or as they were).
+  tilesKey = ''
   if (cancelled) return render()
   const placed = placedOnScreen()
   const sig = (arr) => arr.map((p) => `${p.id}|${p.category}`).join()
-  if (sig(placed) === sig(state.services.map((s) => ({ id: s.id, category: catOf(s) })))) return
+  if (sig(placed) === sig(state.services.map((s) => ({ id: s.id, category: catOf(s) })))) return render()
   const byId = new Map(state.services.map((s) => [s.id, s]))
   saveLayout(placed.map((p) => ({ ...byId.get(p.id), category: p.category })).filter((s) => s.id))
 }
@@ -484,6 +499,8 @@ document.addEventListener('touchmove', (e) => {
 }, { passive: false })
 document.addEventListener('touchend', () => dragEnd())
 document.addEventListener('touchcancel', () => dragEnd(true))
+// -- The browser's own dragging (of a link or its icon image) would steal the pointer: never on the tiles.
+document.addEventListener('dragstart', (e) => e.target.closest?.('#services') && e.preventDefault())
 addEventListener('keydown', (e) => e.key === 'Escape' && drag?.started && dragEnd(true))
 
 // -- Categories in edit mode: renamed by clicking their name, moved with their arrows.
@@ -696,7 +713,9 @@ document.addEventListener('pointermove', (e) => {
 
 document.addEventListener('contextmenu', (e) => {
   const tile = e.target.closest('.services a.tile[data-id]')
-  if (!tile || editing) return
+  if (!tile) return
+  // -- Editing: holding a tile is for dragging it, not for the browser's link menu (Android).
+  if (editing) return void e.preventDefault()
   e.preventDefault()
   const s = state.services.find((x) => x.id === tile.dataset.id)
   if (!s || justPressed()) return // -- the long press already opened it
