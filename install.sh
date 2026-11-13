@@ -97,7 +97,7 @@ trap '[ -z "$wg_tmp" ] || rm -f "$wg_tmp"' EXIT
 # -- 1. Your user and its password (the password is for doas: SSH won't take it).
 if ! echo "${ADMIN_USER:-}" | grep -Eq "$USER_RE" || [ "$ADMIN_USER" = root ]; then
     interactive "Falta ADMIN_USER en $CONF"
-    say "1/7 · Tu usuario en el VPS"
+    say "1/8 · Tu usuario en el VPS"
     caller=${DOAS_USER:-${SUDO_USER:-}}
     [ "$caller" != root ] || caller=
     ask "Nombre (el único que podrá entrar por SSH)" "$caller" "$USER_RE" "Solo minúsculas, números, - y _ (y no root)"
@@ -109,7 +109,7 @@ user_pw=$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $2 }' /etc/shadow)
 case "$user_pw" in
     '' | '!'* | '*'*)
         interactive "$ADMIN_USER no tiene contraseña"
-        [ -n "$asked" ] || say "1/7 · Tu usuario en el VPS"
+        [ -n "$asked" ] || say "1/8 · Tu usuario en el VPS"
         echo "  La contraseña de $ADMIN_USER sirve para doas (por SSH se entra solo con la llave)."
         ask_secret "Contraseña de $ADMIN_USER"
         user_pass=$answer
@@ -123,7 +123,7 @@ home=${home:-/home/$ADMIN_USER}
 keys="$home/.ssh/authorized_keys"
 if [ ! -s "$keys" ]; then
     interactive "$ADMIN_USER no tiene llave SSH"
-    say "2/7 · Tu llave SSH (solo se podrá entrar con ella)"
+    say "2/8 · Tu llave SSH (solo se podrá entrar con ella)"
     if [ -s /root/.ssh/authorized_keys ]; then
         choose "¿Qué llave usará $ADMIN_USER?" "Pegar una llave pública (la .pub de tu ordenador)" \
             "La de root (la que pusiste al crear el VPS)" "Generar una nueva aquí (te digo dónde queda la privada)"
@@ -147,7 +147,7 @@ fi
 # -- 3. The domain.
 if ! echo "${DOMAIN:-}" | grep -Eq "$DOMAIN_RE" || [ "$DOMAIN" = mydomain.net ]; then
     interactive "Falta DOMAIN en $CONF"
-    say "3/7 · Tu dominio"
+    say "3/8 · Tu dominio"
     ask "Dominio (sin www ni https)" "" "$DOMAIN_RE" "No parece un dominio (ej. kobayashi82.net)"
     DOMAIN=$answer
     set_conf DOMAIN "$DOMAIN"
@@ -161,7 +161,7 @@ if [ ! -f /etc/wireguard/wg0.conf ]; then
         wg_src=$WG_IMPORT
     else
         interactive "Falta la configuración de WireGuard"
-        say "4/7 · WireGuard"
+        say "4/8 · WireGuard"
         choose "¿Traes el wg0.conf de antes? (conserva claves y peers: el PC y la Raspberry no cambian nada)" \
             "Pegar su contenido" "Está en un fichero de este VPS" "No: claves nuevas (los peers se añaden luego con wg-peer.sh)"
         case $choice in
@@ -193,7 +193,7 @@ fi
 # -- 5. Your user on the web (Authelia): its name (yours on the VPS is only the suggestion) and its password.
 if [ ! -s /var/lib/authelia/users.yml ]; then
     interactive "Falta el usuario de Authelia"
-    say "5/7 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
+    say "5/8 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
     KEEP_CASE=1
     ask "Usuario de la web (mayúsculas o minúsculas da igual al entrar)" "$ADMIN_USER" '^[A-Za-z0-9._-]{1,64}$' "Solo letras, números, punto, guion y guion bajo"
     KEEP_CASE=
@@ -210,7 +210,7 @@ fi
 # -- 6. Your own mail (maddy): whether you want it, your mailbox, and the relay it sends through.
 # -- The relay's key is never kept in projectai.conf (the services read that file): only in /etc/maddy/relay.conf.
 relay_conf_key() { [ -r /etc/maddy/relay.conf ] && awk '$1 == "auth" && $2 == "plain" { print $4 }' /etc/maddy/relay.conf; }
-mail_say() { [ -n "$mail_asked" ] || say "6/7 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
+mail_say() { [ -n "$mail_asked" ] || say "6/8 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
 mail_asked=
 mail_addr=
 mail_pass=
@@ -276,7 +276,7 @@ fi
 gitea_admin=
 if [ "${GITEA:-}" != yes ] && [ "${GITEA:-}" != no ]; then
     interactive "Falta GITEA en $CONF (yes o no)"
-    say "7/7 · Gitea (copia de tus repos en https://gitea.$DOMAIN)"
+    say "7/8 · Gitea (copia de tus repos en https://gitea.$DOMAIN)"
     choose "¿Montar Gitea aquí? (unos 120 MB más tus repos; lo normal es que sea espejo del Gitea de casa)" "Sí" "No"
     if [ "$choice" = 1 ]; then GITEA=yes; else GITEA=no; fi
     set_conf GITEA "$GITEA"
@@ -293,14 +293,30 @@ if [ "$GITEA" = yes ] && [ ! -s /var/lib/gitea/db/gitea.db ]; then
     asked=1
 fi
 
+# -- 8. Vaultwarden: your passwords, with the Bitwarden apps and browser extension, at https://vault.<domain>.
+if [ "${VAULTWARDEN:-}" != yes ] && [ "${VAULTWARDEN:-}" != no ]; then
+    interactive "Falta VAULTWARDEN en $CONF (yes o no)"
+    say "8/8 · Vaultwarden (tus contraseñas con las apps de Bitwarden, en https://vault.$DOMAIN)"
+    choose "¿Montar Vaultwarden aquí? (unos 40 MB de RAM; tu cuenta la creas luego desde su página)" "Sí" "No"
+    if [ "$choice" = 1 ]; then VAULTWARDEN=yes; else VAULTWARDEN=no; fi
+    set_conf VAULTWARDEN "$VAULTWARDEN"
+    asked=1
+fi
+
 [ -z "$asked" ] || say "Ya está todo: instalo sin preguntar nada más"
 
 # ── packages ─────────────────────────────────────────────────────────
 
 say "Paquetes"
-if ! grep -Eq '^[^#].*/community/?$' /etc/apk/repositories; then
-    main=$(grep -Em1 '^[^#].*/main/?$' /etc/apk/repositories) || die "No encuentro el repositorio main en /etc/apk/repositories"
-    echo "${main%/main*}/community" >> /etc/apk/repositories
+# -- A line at the end of /etc/apk/repositories (some images leave the last one without a newline: it'd be glued).
+add_repo() {
+    grep -qxF "$1" /etc/apk/repositories && return 0
+    [ -z "$(tail -c1 /etc/apk/repositories)" ] || echo >> /etc/apk/repositories
+    echo "$1" >> /etc/apk/repositories
+}
+main=$(grep -Em1 '^[^#@].*/main/?$' /etc/apk/repositories) || die "No encuentro el repositorio main en /etc/apk/repositories"
+if ! grep -Eq '^[^#@].*/community/?$' /etc/apk/repositories; then
+    add_repo "${main%/main*}/community"
     ok "Activado el repositorio community"
 fi
 apk update -q
@@ -538,10 +554,11 @@ ok "Configuración válida"
 # ── Caddy and the hub ────────────────────────────────────────────────
 
 say "Caddy y el hub"
-# -- Without mail or Gitea, their blocks are left out (Caddy would keep asking for certificates nobody uses).
+# -- Without mail, Gitea or Vaultwarden, their blocks are left out (Caddy would keep asking for certificates nobody uses).
 drop=
 [ "$MAIL" = yes ] || drop="$drop -e /^#.@mail:begin/,/^#.@mail:end/d"
 [ "$GITEA" = yes ] || drop="$drop -e /^#.@gitea:begin/,/^#.@gitea:end/d"
+[ "$VAULTWARDEN" = yes ] || drop="$drop -e /^#.@vault:begin/,/^#.@vault:end/d"
 # shellcheck disable=SC2086
 sed -e '' $drop config/caddy/Caddyfile > /etc/projectai/Caddyfile
 chmod 644 /etc/projectai/Caddyfile
@@ -579,6 +596,17 @@ for svc in projectai-wg projectai-authelia projectai-caddy projectai-hub; do
 done
 
 # ── mail (maddy) ─────────────────────────────────────────────────────
+
+# -- maddy's tool, as maddy. It loads the whole config and fails without the certificate (Caddy may not have it yet):
+# -- it runs on a copy without TLS, which is only read to find the databases.
+maddy_run() {
+    mtmp=$(mktemp)
+    sed -e 's#^tls file .*#tls off#' -e 's#tls://0\.0\.0\.0:993#tcp://127.0.0.1:993#' /etc/maddy/maddy.conf > "$mtmp"
+    chown maddy "$mtmp"
+    su -s /bin/sh -c "cd /var/lib/maddy && maddy --config $mtmp $*" maddy && mrc=0 || mrc=$?
+    rm -f "$mtmp"
+    return $mrc
+}
 
 if [ "$MAIL" = yes ]; then
     say "Correo (maddy)"
@@ -618,18 +646,11 @@ EOF
     relay_key=
     ok "Configuración: recibe en el 25, IMAPS en el 993, envío en el 587 $sending"
 
-    # -- Your mailbox. maddy's tool loads the whole config and fails without the certificate (Caddy may not have it
-    # -- yet): it runs on a copy without TLS, which is only read to find the databases.
+    # -- Your mailbox.
     if [ -n "$mail_addr" ]; then
-        tmp=$(mktemp)
-        sed -e 's#^tls file .*#tls off#' -e 's#tls://0\.0\.0\.0:993#tcp://127.0.0.1:993#' /etc/maddy/maddy.conf > "$tmp"
-        chown maddy "$tmp"
-        maddy_cli() { su -s /bin/sh -c "cd /var/lib/maddy && maddy --config $tmp $*" maddy; }
-        printf '%s\n' "$mail_pass" | maddy_cli creds create "$mail_addr" >/dev/null 2>&1 ||
-            { rm -f "$tmp"; die "No se pudo crear el usuario de correo $mail_addr"; }
-        maddy_cli imap-acct create "$mail_addr" >/dev/null 2>&1 ||
-            { rm -f "$tmp"; die "No se pudo crear el buzón de $mail_addr"; }
-        rm -f "$tmp"
+        printf '%s\n' "$mail_pass" | maddy_run creds create "$mail_addr" >/dev/null 2>&1 ||
+            die "No se pudo crear el usuario de correo $mail_addr"
+        maddy_run imap-acct create "$mail_addr" >/dev/null 2>&1 || die "No se pudo crear el buzón de $mail_addr"
         mail_pass=
         ok "Buzón $mail_addr creado"
     fi
@@ -701,6 +722,67 @@ if [ "$GITEA" = yes ]; then
     fi
 fi
 
+# ── Vaultwarden ──────────────────────────────────────────────────────
+
+if [ "$VAULTWARDEN" = yes ]; then
+    say "Vaultwarden"
+    # -- The stable branch can be behind what the Bitwarden apps need (since their 2026.8, Vaultwarden 1.37.2 or newer):
+    # -- it comes from edge, as a tagged repository that is only used for these three packages (the rest stays stable).
+    add_repo "@edge-community $(echo "$main" | sed -E 's#/[^/]+/main/?$##')/edge/community"
+    apk update -q
+    apk add -q vaultwarden@edge-community vaultwarden-web-vault@edge-community vaultwarden-openrc@edge-community
+    ok "$(vaultwarden --version 2>/dev/null | head -n1) (de edge)"
+
+    # -- Its mail goes out through maddy with vault@<domain>, an account that only sends (no mailbox). Its password is
+    # -- the one already in /etc/conf.d/vaultwarden, or a new random one.
+    vw_conf=/etc/conf.d/vaultwarden
+    smtp_pass=
+    vw_drop=
+    if [ "$MAIL" = yes ]; then
+        smtp_pass=$(sed -n 's/^export SMTP_PASSWORD=//p' "$vw_conf" 2>/dev/null || true)
+        if [ -z "$smtp_pass" ]; then
+            smtp_pass=$(openssl rand -hex 24)
+            if maddy_run creds list 2>/dev/null | grep -qx "vault@$DOMAIN"; then
+                printf '%s\n' "$smtp_pass" | maddy_run creds password "vault@$DOMAIN" >/dev/null 2>&1 ||
+                    die "No se pudo cambiar la contraseña de vault@$DOMAIN en maddy"
+            else
+                printf '%s\n' "$smtp_pass" | maddy_run creds create "vault@$DOMAIN" >/dev/null 2>&1 ||
+                    die "No se pudo crear vault@$DOMAIN en maddy"
+            fi
+            ok "Cuenta de envío vault@$DOMAIN en maddy"
+        fi
+    else
+        vw_drop="-e /^#.@smtp:begin/,/^#.@smtp:end/d"
+    fi
+    tmp=$(mktemp)
+    # shellcheck disable=SC2086
+    sed -e "s#@DOMAIN@#$DOMAIN#g" -e "s#@SMTP_PASSWORD@#$smtp_pass#" $vw_drop config/vaultwarden/vaultwarden.conf > "$tmp"
+    install -m 600 "$tmp" "$vw_conf"
+    rm -f "$tmp"
+    smtp_pass=
+    install -d -o vaultwarden -g vaultwarden -m 750 /var/lib/vaultwarden /var/log/vaultwarden
+    [ -f /var/log/vaultwarden/vaultwarden.log ] || install -o vaultwarden -g vaultwarden -m 640 /dev/null /var/log/vaultwarden/vaultwarden.log
+
+    # -- fail2ban: who keeps failing the login.
+    install -m 644 config/fail2ban/vaultwarden.conf /etc/fail2ban/filter.d/projectai-vaultwarden.conf
+    install -m 644 config/fail2ban/vaultwarden.local /etc/fail2ban/jail.d/projectai-vaultwarden.local
+    rc-service fail2ban restart >/dev/null 2>&1 || warn "fail2ban no se reinicia (fail2ban-client -t)"
+
+    rc-update add vaultwarden default >/dev/null 2>&1 || true
+    rc-service vaultwarden restart >/dev/null 2>&1 || rc-service vaultwarden start >/dev/null ||
+        die "No arranca Vaultwarden (mira /var/log/vaultwarden/)"
+    up=
+    for _ in $(seq 30); do
+        if netstat -tln 2>/dev/null | grep -Eq '[:.]8222 '; then up=1; break; fi
+        sleep 2
+    done
+    [ -n "$up" ] || die "Vaultwarden no escucha en el puerto 8222 (mira /var/log/vaultwarden/)"
+    ok "Vaultwarden en marcha: https://vault.$DOMAIN"
+elif [ -f /etc/fail2ban/jail.d/projectai-vaultwarden.local ]; then
+    rm -f /etc/fail2ban/jail.d/projectai-vaultwarden.local
+    rc-service fail2ban restart >/dev/null 2>&1 || true
+fi
+
 # ── backups ──────────────────────────────────────────────────────────
 
 say "Copias de seguridad"
@@ -739,6 +821,9 @@ fi
 if [ "$GITEA" = yes ]; then
     if listening 3000; then ok "Gitea escucha en el puerto 3000"; else warn "Gitea no escucha en el puerto 3000 (mira /var/log/gitea/)"; fi
 fi
+if [ "$VAULTWARDEN" = yes ]; then
+    if listening 8222; then ok "Vaultwarden escucha en el puerto 8222"; else warn "Vaultwarden no escucha en el puerto 8222 (mira /var/log/vaultwarden/)"; fi
+fi
 
 say "Listo"
 cat <<EOF
@@ -776,6 +861,12 @@ if [ "$GITEA" = yes ]; then
 EOF
     [ -z "$gitea_pass" ] || cat <<EOF
                     entra como $gitea_admin con la contraseña  $gitea_pass  (te pedirá cambiarla)
+EOF
+fi
+if [ "$VAULTWARDEN" = yes ]; then
+    cat <<EOF
+  Vaultwarden:      https://vault.$DOMAIN (DNS: CNAME vault → $DOMAIN, si no tienes el comodín *)
+                    tu cuenta: https://vault.$DOMAIN/admin (con Authelia) → Users → Invite User (ver VAULTWARDEN.md)
 EOF
 fi
 cat <<EOF

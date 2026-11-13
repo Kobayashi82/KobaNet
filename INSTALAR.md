@@ -79,10 +79,11 @@ Todas van al principio. Después instala solo, sin preguntar nada más.
 | 5 | **Contraseña de la web** | La de `https://tudominio.net`, con el mismo nombre de usuario. Puede ser la misma del paso 1 u otra. |
 | 6 | **Correo** | **1** sí o **2** no. Si sí: tu dirección (lo de antes de `@tudominio.net`), su contraseña (la del paso 1 u otra) y por dónde se envía: **1** Brevo, **2** otro relay o **3** ninguno (solo recibir). Con relay, su usuario y su clave SMTP. |
 | 7 | **Gitea** | **1** sí o **2** no. Si sí: tu usuario de administrador, **el mismo que en el Gitea de casa** (así los espejos quedan en las mismas rutas). La contraseña la genera él. |
+| 8 | **Vaultwarden** | **1** sí o **2** no. No pregunta nada más: tu cuenta la creas después desde su panel ([VAULTWARDEN.md](VAULTWARDEN.md)). |
 
 Lo que hace después, solo, en este orden:
 
-1. Instala los paquetes.
+1. Instala los paquetes y crea un swap de 1 GB.
 2. Crea tu usuario con su llave.
 3. Cierra el SSH: solo tu usuario, solo con llave, sin root. Antes comprueba que tu usuario tiene llave y contraseña;
    si falta algo, se para sin tocar nada.
@@ -92,6 +93,9 @@ Lo que hace después, solo, en este orden:
    se lo pasa a maddy. Si el DNS de `mail` aún no apunta al VPS, maddy arranca solo en cuanto haya certificado.
 7. Si elegiste Gitea: lo monta en `https://gitea.tudominio.net` con tu administrador, y en el resumen final te
    enseña su contraseña (apúntala; al entrar te pide cambiarla). Después, los espejos: [GITEA.md](GITEA.md).
+8. Si elegiste Vaultwarden: lo instala (de Alpine edge) en `https://vault.tudominio.net`, con fail2ban y, si hay
+   correo, la cuenta de envío `vault@`. Tu cuenta la creas tú: [VAULTWARDEN.md](VAULTWARDEN.md).
+9. Monta las copias de seguridad diarias: [COPIAS.md](COPIAS.md).
 
 Al final hace unas comprobaciones y te enseña un resumen.
 

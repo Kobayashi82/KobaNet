@@ -57,3 +57,8 @@ MAIL_RELAY_USER=
 # Gitea at https://gitea.DOMAIN: yes | no. Empty: install.sh asks. Meant as a mirror of the Gitea at home (push
 # mirrors on every commit; GITEA.md). No Authelia in front: git can't pass it, Gitea has its own login.
 GITEA=
+
+# Vaultwarden (passwords, with the Bitwarden apps) at https://vault.DOMAIN: yes | no. Empty: install.sh asks. Comes
+# from Alpine edge (the stable one can be too old for the apps). No Authelia on the vault (the apps can't pass it),
+# only on its admin page /admin. Settings in /etc/conf.d/vaultwarden (VAULTWARDEN.md).
+VAULTWARDEN=

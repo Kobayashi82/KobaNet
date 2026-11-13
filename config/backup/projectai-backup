@@ -24,7 +24,7 @@ paths="etc/projectai etc/wireguard etc/fail2ban/jail.d etc/ssh var/lib/projectai
 [ -z "$home" ] || paths="$paths ${home#/}/.ssh"
 paths="$paths etc/maddy var/lib/maddy"
 paths="$paths etc/gitea var/lib/gitea/db"
-paths="$paths var/lib/vaultwarden var/lib/filebrowser srv/archivos"
+paths="$paths etc/conf.d/vaultwarden var/lib/vaultwarden var/lib/filebrowser srv/archivos"
 
 work=$(mktemp -d /var/tmp/projectai-backup.XXXXXX)
 trap 'rm -rf "$work"' EXIT

@@ -73,5 +73,27 @@ gitea.{$DOMAIN} {
 }
 # @gitea:end
 
+# @vault:begin  (install.sh leaves this block out when VAULTWARDEN isn't yes)
+# Vaultwarden. No Authelia on the vault: the Bitwarden apps can't pass its login; Vaultwarden has its own (and
+# nobody can sign up). Its admin page, only after Authelia.
+vault.{$DOMAIN} {
+	import security_headers
+	request_body {
+		max_size 525MB
+	}
+	handle /admin* {
+		import authelia
+		reverse_proxy 127.0.0.1:8222 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8222 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}
+# @vault:end
+
 # Services at <subdominio>.mydomain.net (added from the page):
 # @hub:sites
