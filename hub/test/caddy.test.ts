@@ -18,6 +18,11 @@ test('subdomain service with Authelia and an open path', () => {
     assert.ok(!out.includes('# @hub:sites\n'), 'marker replaced')
 })
 
+test('a subdomain can have several parts (gitea.pc)', () => {
+    const s = svc({ name: 'Gitea del PC', port: 3000, slug: 'gitea.pc' })
+    assert.match(render(base, [s]), /^gitea\.pc\.\{\$DOMAIN\} \{$/m)
+})
+
 test('path service keeps the prefix and tells the app (X-Forwarded-Prefix)', () => {
     const s = svc({ name: 'K-Desktop', kind: 'kdesktop', port: 2502, mode: 'path', slug: 'kdesktop', auth: false })
     const out = render(base, [s])
@@ -47,6 +52,11 @@ test('braces, spaces and newlines never get through', () => {
     const bad: [Record<string, unknown>, string][] = [
         [{ slug: 'a}b' }, 'slug'],
         [{ slug: 'a b' }, 'slug'],
+        [{ slug: 'a..b' }, 'slug'],
+        [{ slug: '.a' }, 'slug'],
+        [{ slug: 'a.' }, 'slug'],
+        [{ slug: 'a.-b' }, 'slug'],
+        [{ mode: 'path', slug: 'a.b' }, 'slug'],
         [{ target: 'host', host: 'x {\n}' }, 'host'],
         [{ open: '/a {' }, 'open'],
         [{ open: '/a\nimport x' }, 'open'],

@@ -1038,6 +1038,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
           <em data-pre>${esc(host)}/</em><input name="slug" value="${esc(s.slug)}" placeholder="navidrome" spellcheck="false" autocapitalize="off"><em data-post>.${esc(host)}</em>
         </div>
         <small class="hint" data-hint="subdomain">Funciona con cualquier app. Necesita un registro DNS <code>*.${esc(host)}</code> apuntando al VPS (una sola vez).</small>
+        <small class="hint" data-hint="deep" hidden></small>
         <small class="hint" data-hint="path">Solo si la app admite una ruta base (Navidrome: <code>ND_BASEURL</code>, Jellyfin, qBittorrent, K-Desktop…). Si no, sus páginas no cargarán bien: usa subdominio.</small>
       </div>
 
@@ -1100,7 +1101,18 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     $('[data-pre]', el).hidden = !path
     $('[data-post]', el).hidden = path
     $('[data-hint="path"]', el).hidden = !path
-    $('[data-hint="subdomain"]', el).hidden = path
+    // -- A subdomain with several parts (gitea.pc): the DNS wildcard covers only one level, so it needs its own record.
+    const sub = F.slug.value.trim().toLowerCase()
+    const deep = sub.includes('.')
+    $('[data-hint="subdomain"]', el).hidden = path || deep
+    const deepHint = $('[data-hint="deep"]', el)
+    deepHint.hidden = path || !deep
+    if (deep) {
+      const parent = sub.slice(sub.indexOf('.') + 1)
+      deepHint.innerHTML = `El comodín <code>*.${esc(host)}</code> solo cubre un nivel: añade en el DNS un registro para
+        <code>${esc(sub)}</code> (o <code>*.${esc(parent)}</code>, que vale para todos los de <code>${esc(parent)}</code>)
+        apuntando al VPS. Hasta entonces no tendrá certificado.`
+    }
     $('[data-row="strip"]', el).hidden = !path
     // -- Written by hand: the options that build the block don't apply (the port still tells whether it's up).
     const manual = F.manual.checked

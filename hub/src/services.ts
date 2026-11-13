@@ -1,7 +1,7 @@
 // The services the page shows and Caddy routes: what they are, how they are checked, and where they are kept.
 //
-// Nothing a person types reaches Caddy as text except values that passed these checks: slugs of [a-z0-9-],
-// whole numbers, a host name of letters, digits, dots and dashes, and paths without spaces or braces.
+// Nothing a person types reaches Caddy as text except values that passed these checks: slugs of [a-z0-9-] (a
+// subdomain may also have dots between its parts), whole numbers, a host name of letters, digits, dots and dashes, and paths without spaces or braces.
 // The display name never reaches Caddy.
 
 import { randomBytes } from 'node:crypto'
@@ -73,6 +73,10 @@ export class ValidationError extends Error {
 }
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
+// -- A subdomain may have several parts, as any domain name (gitea.pc → gitea.pc.mydomain.net): each one of
+// -- [a-z0-9-], not starting or ending with a hyphen, separated by single dots.
+const LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+const SUBDOMAIN = new RegExp(`^(?=.{1,60}$)${LABEL}(?:\\.${LABEL})*$`)
 const HOST = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$/
 const OPEN_PATH = /^\/[A-Za-z0-9._~\-/]*\*?$/
 const COMMAND_ID = /^[A-Za-z0-9_-]{1,64}$/
@@ -167,7 +171,10 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
     if (mode !== 'path' && mode !== 'subdomain') throw new ValidationError('mode', 'Elige ruta o subdominio')
 
     const slug = text(raw.slug).toLowerCase().replace(/^\/+|\/+$/g, '')
-    if (!SLUG.test(slug)) throw new ValidationError('slug', 'Solo minúsculas, números y guiones (máx. 40)')
+    if (mode === 'path' && !SLUG.test(slug)) throw new ValidationError('slug', 'Solo minúsculas, números y guiones (máx. 40)')
+    if (mode === 'subdomain' && !SUBDOMAIN.test(slug)) {
+        throw new ValidationError('slug', 'Minúsculas, números y guiones; puntos solo entre partes, como gitea.pc (máx. 60)')
+    }
     if (mode === 'path' && RESERVED_PATHS.has(slug)) throw new ValidationError('slug', `/${slug} la usa el propio hub`)
     if (mode === 'subdomain' && RESERVED_SUBDOMAINS.has(slug)) throw new ValidationError('slug', `${slug}. ya está en uso`)
     const clash = others.find((o) => o.id !== id && o.kind !== 'link' && o.mode === mode && o.slug === slug)

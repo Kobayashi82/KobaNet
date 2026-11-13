@@ -38,6 +38,8 @@ En el editor eliges **qué es**:
 - **Servicio:** una web de una de tus máquinas (el PC, la Raspberry u otra dirección) que KobaNet publica con HTTPS.
   Pones el puerto y cómo se entra:
   - **Subdominio** (`jellyfin.tudominio.net`): funciona con cualquier app. Necesita el DNS comodín `*.tudominio.net`.
+    Puede tener varias partes (`gitea.pc.tudominio.net`), pero entonces el comodín no lo cubre: hace falta un registro
+    DNS para ese nombre (o `*.pc.tudominio.net`, que vale para todos los que acaben en `.pc`).
   - **Ruta** (`tudominio.net/jellyfin/`): solo con apps que admiten una ruta base (Navidrome, Jellyfin,
     qBittorrent, K-Desktop…). Si la app no la admite, sus páginas no cargan bien: usa subdominio.
 - **Enlace:** solo una baldosa que abre una web, con su estado. Es lo que hay que usar para Gitea, Vaultwarden, el
