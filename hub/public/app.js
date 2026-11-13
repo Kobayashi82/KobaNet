@@ -142,10 +142,10 @@ function elapsed(since) {
 }
 
 function statusItem(el, { kind, iconName, title, text, detail, action = '' }) {
-  // -- A small pill: a dot of its colour, the name and its state; the details in the tooltip.
+  // -- A small pill: a dot of its colour and the name; its state and the details in the tooltip.
   el.className = `st ${kind}`
   el.title = `${title}: ${text}. ${detail}`
-  const html = `<span class="st-dot"></span><b>${title}</b><small>${esc(text)}</small>${action}`
+  const html = `<span class="st-dot"></span><b>${title}</b>${action}`
   if (el.innerHTML !== html) el.innerHTML = html
 }
 
@@ -182,7 +182,7 @@ function renderRpi() {
   } else if (rpi.online) {
     kind = 'on'; text = 'Conectada'; detail = pc.lan === true ? 'Ve el PC encendido en casa' : 'Lista para encender el PC'
   } else {
-    kind = 'warn'; text = 'Sin conexión'; detail = 'Sin túnel o k-wake parado: no se puede encender el PC desde fuera'
+    kind = 'off'; text = 'Sin conexión'; detail = 'Sin túnel o k-wake parado: no se puede encender el PC desde fuera'
   }
   statusItem($('#rpiSt'), { kind, iconName: 'rpi', title: 'Raspberry', text, detail })
 }
@@ -294,7 +294,6 @@ function tileHTML(s, n) {
   return `
       <div class="tile-wrap" style="--n:${n}" data-id="${s.id}">
         <a class="${tileClass(s)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}" title="${esc(serviceWhere(s))}" draggable="false">
-          ${editing ? `<span class="tile-badge">${icon('edit')}</span>` : ''}
           <span class="tile-icon" style="--h:${hue(s.name)}">${art}</span>
           <span class="tile-label">${esc(s.name)}</span>
           <span class="tile-busy"${busy ? '' : ' hidden'}>${esc(busy)}</span>
@@ -557,7 +556,7 @@ function connect() {
   const conn = $('#conn')
   const events = new EventSource('api/events')
   events.addEventListener('state', (e) => {
-    conn.className = 'conn-dot live'
+    conn.hidden = true
     applyState({ ...JSON.parse(e.data) })
   })
   events.addEventListener('notice', (e) => {
@@ -565,7 +564,7 @@ function connect() {
     toast(n.kind, n.title, n.text)
   })
   events.onerror = async () => {
-    conn.className = 'conn-dot lost'
+    conn.hidden = false
     // -- If it was the session (Authelia), go log in again; otherwise EventSource reconnects by itself.
     try {
       const res = await fetch('api/state', { redirect: 'manual' })

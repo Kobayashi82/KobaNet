@@ -12,9 +12,6 @@
 .top.scrolled { background: rgba(19, 19, 19, .78); border-bottom-color: var(--kw-line); }
 .top-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 
-/* -- Connection with the VPS: nothing while it's fine; a red dot, pulsing, only when it's lost. */
-.conn-dot { display: none; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
-.conn-dot.lost { display: block; background: var(--danger); animation: pulse 1.2s infinite; }
 
 /* -- The machines: small pills, quiet like KobaWeb's corner. */
 .status { display: flex; gap: 6px; min-width: 0; }
@@ -24,7 +21,6 @@
   font-size: 12.5px; white-space: nowrap; cursor: default;
 }
 .st b { font-weight: 600; color: var(--kw-text); }
-.st small { font-size: 12px; color: var(--kw-faint); overflow: hidden; text-overflow: ellipsis; }
 .st-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--kw-faint); transition: background .4s; }
 .st.on .st-dot { background: #5fd38d; box-shadow: 0 0 8px rgba(95, 211, 141, .55); }
 .st.warn .st-dot { background: #fbbf24; }
@@ -44,6 +40,14 @@
 .btn-img { width: 18px; height: 18px; border-radius: 5px; }
 .empty { text-align: center; padding: 26px 0; }
 
+/* -- Lost the live link with the VPS: a notice above the title, until it reconnects by itself. */
+.lost {
+  display: flex; align-items: center; justify-content: center; gap: 9px; width: fit-content; max-width: 100%; margin: 4vh auto -4vh;
+  padding: 8px 15px 8px 13px; border-radius: 99px; border: 1px solid rgba(255, 107, 107, .4); background: rgba(255, 107, 107, .08);
+  color: #ff9a9a; font-size: 13px; font-weight: 500; animation: kw-rise .4s var(--ease) both;
+}
+.lost span { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff6b6b; box-shadow: 0 0 10px rgba(255, 107, 107, .8); animation: pulse 1.2s infinite; }
+
 /* -- Logo and title, as in KobaWeb. */
 .title {
   display: flex; align-items: center; justify-content: center; gap: 16px; margin: 8vh 0 34px;
@@ -58,11 +62,6 @@
 
 @media (max-width: 560px) {
   .title { margin: 6vh 0 26px; gap: 12px; }
-}
-/* -- Not much room: just the dot and the name (the state in the tooltip, and the button when it can be woken). */
-@media (max-width: 900px) {
-  .st small { display: none; }
-  .st { padding: 0 11px 0 10px; }
 }
 /* -- Editing on a narrow screen, the corner is for the edit tools. */
 @media (max-width: 720px) {
@@ -285,13 +284,6 @@ body::after {
 .drag-ghost .tile { animation: none !important; box-shadow: 0 22px 40px -22px #000, 0 14px 44px -26px rgba(255, 200, 61, .55); border-color: var(--kw-accent-line); }
 .is-dragging, .is-dragging * { cursor: grabbing !important; }
 
-.tile-badge {
-  position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center;
-  background: linear-gradient(180deg, #ffd35c, var(--kw-accent)); color: var(--kw-accent-ink); box-shadow: 0 4px 12px -4px rgba(255, 200, 61, .7);
-  animation: badge-in .3s var(--spring) both;
-}
-@keyframes badge-in { from { opacity: 0; transform: scale(.6); } }
-.tile-badge svg { width: 13px; height: 13px; stroke-width: 2.4; }
 .editing .services .tile:not(.add) { animation: wiggle .5s ease-in-out infinite alternate; animation-delay: calc(var(--n, 0) * -90ms); }
 @keyframes wiggle { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
 

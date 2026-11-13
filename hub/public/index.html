@@ -28,7 +28,6 @@
       <div class="st" id="rpiSt"></div>
     </div>
     <div class="top-actions">
-      <span class="conn-dot" id="conn" aria-hidden="true"></span>
       <!-- Edit mode: its tools next to the button, as KobaWeb's Exportar/Importar -->
       <div class="edit-tools" id="editTools" hidden>
         <button class="tool" id="kdBtn" type="button"></button>
@@ -40,6 +39,9 @@
   </header>
 
   <main class="page">
+    <!-- Lost the live link with the VPS: a notice above the title (it reconnects by itself) -->
+    <p class="lost" id="conn" role="status" hidden><span></span>Sin conexión con el VPS · reintentando…</p>
+
     <!-- Logo and title, as in KobaWeb -->
     <h1 class="title"><img src="icons/icon.svg" alt="">ProjectAI</h1>
 
