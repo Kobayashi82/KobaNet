@@ -96,6 +96,8 @@ vault.{$DOMAIN} {
 	request_body {
 		max_size 525MB
 	}
+	# -- Its web is ~9 MB of JavaScript: compressed, ~2 MB.
+	encode zstd gzip
 	handle /admin* {
 		import authelia
 		reverse_proxy 127.0.0.1:8222 {
