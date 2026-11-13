@@ -1,5 +1,7 @@
 // KobaNet hub: the machines, waking the PC and the services Caddy routes. State arrives live (server-sent events).
 
+import { EN } from './i18n.js'
+
 const $ = (s, root = document) => root.querySelector(s)
 
 const ICONS = {
@@ -18,12 +20,22 @@ const ICONS = {
   up: '<path d="M6 15l6-6 6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+  download: '<path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
   wand: '<path d="M4 20L16 8"/><path d="M15 4v3M18.5 5.5l-2 2M20 9h-3"/>',
   open: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 }
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+// -- The language (ES / EN, remembered in this browser). The texts are written in Spanish; t() gives the English one
+// -- from i18n.js when the page is in English ({0}, {1}… are filled with the arguments).
+const LANG_KEY = 'kobanet-lang'
+let lang = (() => { try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'es' } catch { return 'es' } })()
+function t(text, ...args) {
+  const s = (lang === 'en' && EN[text]) || text
+  return s.replace(/\{(\d)\}/g, (_, i) => args[i] ?? '')
+}
 
 let me = {}
 let state = null
@@ -48,7 +60,7 @@ async function api(path, { method = 'GET', body } = {}) {
   // -- Authelia's session ended: reloading takes the browser to the login page.
   if (res.type === 'opaqueredirect' || res.status === 401) {
     location.reload()
-    throw new Error('Sesión caducada')
+    throw new Error(t('Sesión caducada'))
   }
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
@@ -83,8 +95,9 @@ function toast(kind, title, text = '') {
 function openSheet(html, { keepOpen = false } = {}) {
   const back = document.createElement('div')
   back.className = 'sheet-back'
-  // -- An X in the top right corner closes it too (as Cancelar / Cerrar).
-  back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><button class="sheet-x" type="button" aria-label="Cerrar" title="Cerrar">${icon('x')}</button>${html}</div>`
+  // -- An X in the top right corner closes it too (as Cancelar / Cerrar). It stays in the panel's corner: what
+  // -- scrolls is the content under it.
+  back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><button class="sheet-x" type="button" aria-label="${t('Cerrar')}" title="${t('Cerrar')}">${icon('x')}</button><div class="sheet-body">${html}</div></div>`
   const close = () => {
     back.classList.add('out')
     back.addEventListener('animationend', () => back.remove(), { once: true })
@@ -116,7 +129,7 @@ function combo(input, options) {
   toggle.type = 'button'
   toggle.className = 'combo-toggle'
   toggle.tabIndex = -1
-  toggle.setAttribute('aria-label', 'Ver las opciones')
+  toggle.setAttribute('aria-label', t('Ver las opciones'))
   toggle.innerHTML = icon('down')
   const list = document.createElement('ul')
   list.className = 'combo-list'
@@ -193,7 +206,7 @@ function confirmSheet({ title, text, ok, danger = false }) {
     const { el, close } = openSheet(`
       <h2>${esc(title)}</h2><p>${esc(text)}</p>
       <div class="sheet-buttons">
-        <button class="btn" type="button" data-no>Cancelar</button>
+        <button class="btn" type="button" data-no>${t('Cancelar')}</button>
         <button class="btn ${danger ? 'danger' : 'primary'}" type="button" data-yes>${esc(ok)}</button>
       </div>`)
     $('[data-no]', el).onclick = () => { close(); resolve(false) }
@@ -257,23 +270,23 @@ function renderPc() {
   const { pc, rpi } = state
   let kind, text, detail
   if (pc.waking) {
-    kind = 'busy'; text = `Encendiendo… ${elapsed(pc.waking)}`; detail = 'La Raspberry ha enviado el paquete mágico'
+    kind = 'busy'; text = t('Encendiendo… {0}', elapsed(pc.waking)); detail = t('La Raspberry ha enviado el paquete mágico')
   } else if (pc.online && state.kdesktop?.paired && !state.kdesktop.online) {
-    kind = 'warn'; text = 'Encendido · sin K-Desktop'; detail = 'Responde por WireGuard, pero K-Desktop no (¿sesión de Windows sin iniciar?)'
+    kind = 'warn'; text = t('Encendido · sin K-Desktop'); detail = t('Responde por WireGuard, pero K-Desktop no (¿sesión de Windows sin iniciar?)')
   } else if (pc.online) {
-    kind = 'on'; text = 'Encendido'; detail = state.kdesktop?.online ? 'Responde por WireGuard · K-Desktop listo' : 'Responde por WireGuard'
+    kind = 'on'; text = t('Encendido'); detail = state.kdesktop?.online ? t('Responde por WireGuard · K-Desktop listo') : t('Responde por WireGuard')
   } else if (pc.lan === true) {
-    kind = 'warn'; text = 'Sin túnel'; detail = 'Está encendido en casa, pero su WireGuard no responde'
+    kind = 'warn'; text = t('Sin túnel'); detail = t('Está encendido en casa, pero su WireGuard no responde')
   } else if (!rpi.online) {
-    kind = 'down'; text = 'Apagado'; detail = 'La Raspberry no está conectada: ahora no se puede encender'
+    kind = 'down'; text = t('Apagado'); detail = t('La Raspberry no está conectada: ahora no se puede encender')
   } else if (pc.wakeTimedOut) {
-    kind = 'warn'; text = 'Apagado · no respondió'; detail = 'No respondió al último intento de encenderlo. ¿Wake-on-LAN activado?'
+    kind = 'warn'; text = t('Apagado · no respondió'); detail = t('No respondió al último intento de encenderlo. ¿Wake-on-LAN activado?')
   } else {
-    kind = 'down'; text = 'Apagado'; detail = 'Se puede encender desde aquí'
+    kind = 'down'; text = t('Apagado'); detail = t('Se puede encender desde aquí')
   }
   // -- «Encender» only while it can be done (off, the Raspberry connected, not already waking it).
   const action = !pc.online && pc.lan !== true && rpi.online && !pc.waking
-    ? `<button class="st-act" type="button" data-wake>${icon('power')}Encender</button>`
+    ? `<button class="st-act" type="button" data-wake>${icon('power')}${t('Encender')}</button>`
     : ''
   statusItem($('#pcSt'), { kind, iconName: 'pc', title: 'PC', text, detail, action })
 }
@@ -282,11 +295,11 @@ function renderRpi() {
   const { pc, rpi } = state
   let kind, text, detail
   if (!rpi.configured) {
-    kind = 'off'; text = 'Sin configurar'; detail = 'Falta KWAKE_URL en /etc/projectai/projectai.conf'
+    kind = 'off'; text = t('Sin configurar'); detail = t('Falta KWAKE_URL en /etc/projectai/projectai.conf')
   } else if (rpi.online) {
-    kind = 'on'; text = 'Conectada'; detail = pc.lan === true ? 'Ve el PC encendido en casa' : 'Lista para encender el PC'
+    kind = 'on'; text = t('Conectada'); detail = pc.lan === true ? t('Ve el PC encendido en casa') : t('Lista para encender el PC')
   } else {
-    kind = 'down'; text = 'Sin conexión'; detail = 'Sin túnel o k-wake parado: no se puede encender el PC desde fuera'
+    kind = 'down'; text = t('Sin conexión'); detail = t('Sin túnel o k-wake parado: no se puede encender el PC desde fuera')
   }
   statusItem($('#rpiSt'), { kind, iconName: 'rpi', title: 'Raspberry', text, detail })
 }
@@ -300,9 +313,9 @@ const hasProgram = (s) => !!(s.openCmd || s.closeCmd)
 function busyText(s) {
   const busy = busyOf(s)
   if (!busy) return ''
-  if (busy.action === 'opening') return 'Abriendo…'
-  if (busy.action === 'closing') return 'Cerrando…'
-  return state.pc.online ? 'Esperando a K-Desktop…' : 'Encendiendo el PC…'
+  if (busy.action === 'opening') return t('Abriendo…')
+  if (busy.action === 'closing') return t('Cerrando…')
+  return state.pc.online ? t('Esperando a K-Desktop…') : t('Encendiendo el PC…')
 }
 const tileWhere = (s) => busyText(s) || serviceWhere(s)
 
@@ -456,18 +469,18 @@ function renderServices() {
       head = `<h2 class="cat-title foldable" data-fold role="button" tabindex="0" aria-expanded="${!closed}"><span class="cat-name">${esc(cat)}</span><span class="cat-count">${items.length}</span><span class="cat-chev">${icon('down')}</span></h2>`
     } else if (cat) {
       const move = editing && cats.length > 1 ? `<span class="cat-move">
-          <button type="button" data-cat-move="-1" aria-label="Subir categoría" title="Subir categoría"${ci === 0 ? ' disabled' : ''}>${icon('up')}</button>
-          <button type="button" data-cat-move="1" aria-label="Bajar categoría" title="Bajar categoría"${ci === cats.length - 1 ? ' disabled' : ''}>${icon('down')}</button>
+          <button type="button" data-cat-move="-1" aria-label="${t('Subir categoría')}" title="${t('Subir categoría')}"${ci === 0 ? ' disabled' : ''}>${icon('up')}</button>
+          <button type="button" data-cat-move="1" aria-label="${t('Bajar categoría')}" title="${t('Bajar categoría')}"${ci === cats.length - 1 ? ' disabled' : ''}>${icon('down')}</button>
         </span>` : ''
-      head = `<h2 class="cat-title"><span class="cat-name"${editing ? ' contenteditable="plaintext-only" spellcheck="false" title="Clic para renombrar"' : ''}>${esc(cat)}</span><span class="cat-count">${items.length}</span>${move}</h2>`
+      head = `<h2 class="cat-title"><span class="cat-name"${editing ? ` contenteditable="plaintext-only" spellcheck="false" title="${t('Clic para renombrar')}"` : ''}>${esc(cat)}</span><span class="cat-count">${items.length}</span>${move}</h2>`
     } else if (editing && cats.length) {
-      head = '<h2 class="cat-title muted"><span>Sin categoría</span></h2>'
+      head = `<h2 class="cat-title muted"><span>${t('Sin categoría')}</span></h2>`
     }
     const tiles = items.map((s) => tileHTML(s, n++))
     if (editing) {
-      tiles.push(`<button class="tile add" type="button" data-add data-cat="${esc(cat)}" style="--n:${n++}"><span class="tile-icon">${icon('plus')}</span><span class="tile-label">Añadir servicio</span></button>`)
+      tiles.push(`<button class="tile add" type="button" data-add data-cat="${esc(cat)}" style="--n:${n++}"><span class="tile-icon">${icon('plus')}</span><span class="tile-label">${t('Añadir servicio')}</span></button>`)
       if (cat === '' && !kdesktop()) {
-        tiles.push(`<button class="tile add" type="button" data-add-kd style="--n:${n++}"><span class="tile-icon"><img class="app" src="icons/kdesktop.png" alt=""></span><span class="tile-label">Añadir K-Desktop</span></button>`)
+        tiles.push(`<button class="tile add" type="button" data-add-kd style="--n:${n++}"><span class="tile-icon"><img class="app" src="icons/kdesktop.png" alt=""></span><span class="tile-label">${t('Añadir K-Desktop')}</span></button>`)
       }
     }
     sections.push(`<section class="cat${closed ? ' closed' : ''}" data-cat="${esc(cat)}">${head}<div class="cat-body"><div class="grid services">${tiles.join('')}</div></div></section>`)
@@ -478,7 +491,7 @@ function renderServices() {
   armFavicons(root)
   const empty = $('#empty')
   empty.hidden = list.length > 0 || editing
-  if (!empty.hidden) empty.textContent = q ? `Nada coincide con «${query.trim()}».` : 'Todavía no hay servicios. Pulsa el lápiz para añadir uno.'
+  if (!empty.hidden) empty.textContent = q ? t('Nada coincide con «{0}».', query.trim()) : t('Todavía no hay servicios. Pulsa el lápiz para añadir uno.')
 }
 
 // ── layout: order, categories, dragging ─────────────────────────────
@@ -494,7 +507,7 @@ async function saveLayout(next, okText = '') {
   } catch (err) {
     state = { ...state, services: prev }
     render()
-    toast('error', 'No se pudo guardar', err.message)
+    toast('error', t('No se pudo guardar'), err.message)
   }
 }
 
@@ -514,7 +527,7 @@ function renameCategory(old, name) {
   // -- The same name as another one (but for upper case): they merge.
   name = categories().find((c) => c !== old && norm(c) === norm(name)) ?? name
   if (collapsed.delete(old)) { collapsed.add(name); saveCollapsed() }
-  saveLayout(state.services.map((s) => (catOf(s) === old ? { ...s, category: name } : s)), 'Categoría renombrada')
+  saveLayout(state.services.map((s) => (catOf(s) === old ? { ...s, category: name } : s)), t('Categoría renombrada'))
 }
 
 /** Folds or unfolds a category in place (no re-render) and remembers it. */
@@ -680,6 +693,8 @@ function render() {
   renderServices()
   document.body.classList.toggle('editing', editing)
   $('#editTools').hidden = !editing
+  const kdTitle = state.kdesktop?.paired ? t('K-Desktop (emparejado)') : t('Emparejar con K-Desktop')
+  if ($('#kdBtn').title !== kdTitle) { $('#kdBtn').title = kdTitle; $('#kdBtn').setAttribute('aria-label', kdTitle) }
 }
 
 // -- The «Encendiendo… 0:23» counter moves on its own.
@@ -691,9 +706,9 @@ function applyState(next) {
   const prev = state
   state = next
   if (prev) {
-    if (prev.pc.waking && !next.pc.waking && next.pc.online) toast('ok', 'PC encendido', 'Ya responde por WireGuard')
-    if (!prev.pc.wakeTimedOut && next.pc.wakeTimedOut) toast('error', 'El PC no ha respondido', '¿Está activado Wake-on-LAN en su tarjeta de red?')
-    if (prev.rpi.online && !next.rpi.online) toast('warning', 'Raspberry sin conexión', 'No se podrá encender el PC desde fuera')
+    if (prev.pc.waking && !next.pc.waking && next.pc.online) toast('ok', t('PC encendido'), t('Ya responde por WireGuard'))
+    if (!prev.pc.wakeTimedOut && next.pc.wakeTimedOut) toast('error', t('El PC no ha respondido'), t('¿Está activado Wake-on-LAN en su tarjeta de red?'))
+    if (prev.rpi.online && !next.rpi.online) toast('warning', t('Raspberry sin conexión'), t('No se podrá encender el PC desde fuera'))
   }
   render()
 }
@@ -726,10 +741,10 @@ function connect() {
 async function wake() {
   try {
     const r = await api('api/wake', { method: 'POST', body: {} })
-    if (r.already) toast('ok', 'El PC ya está encendido')
-    else toast('info', 'Encendiendo el PC', 'La Raspberry ha enviado el paquete mágico')
+    if (r.already) toast('ok', t('El PC ya está encendido'))
+    else toast('info', t('Encendiendo el PC'), t('La Raspberry ha enviado el paquete mágico'))
   } catch (err) {
-    toast('error', 'No se pudo encender', err.message)
+    toast('error', t('No se pudo encender'), err.message)
   }
 }
 
@@ -738,11 +753,11 @@ async function wake() {
 async function program(s, what) {
   try {
     const r = await api(`api/services/${s.id}/${what}`, { method: 'POST', body: {} })
-    if (r.status === 'waiting') toast('info', state.pc.online ? `Esperando a K-Desktop` : 'Encendiendo el PC', `Abriré ${s.name} en cuanto K-Desktop responda`)
-    else if (r.status === 'opening') toast('info', `Abriendo ${s.name}`, 'Se pondrá en verde cuando responda')
-    else if (r.status === 'closing') toast('info', `Cerrando ${s.name}`)
+    if (r.status === 'waiting') toast('info', state.pc.online ? t('Esperando a K-Desktop') : t('Encendiendo el PC'), t('Abriré {0} en cuanto K-Desktop responda', s.name))
+    else if (r.status === 'opening') toast('info', t('Abriendo {0}', s.name), t('Se pondrá en verde cuando responda'))
+    else if (r.status === 'closing') toast('info', t('Cerrando {0}', s.name))
   } catch (err) {
-    toast('error', what === 'open' ? `No se pudo abrir ${s.name}` : `No se pudo cerrar ${s.name}`, err.message)
+    toast('error', what === 'open' ? t('No se pudo abrir {0}', s.name) : t('No se pudo cerrar {0}', s.name), err.message)
   }
 }
 
@@ -754,16 +769,16 @@ function menuItems(s) {
   const canWake = state.rpi.online
   const paired = !!state.kdesktop?.paired
   const items = []
-  if (s.up || !pcOff) items.push({ go: 'web', icon: 'open', label: 'Abrir la web', sub: serviceWhere(s) })
+  if (s.up || !pcOff) items.push({ go: 'web', icon: 'open', label: t('Abrir la web'), sub: serviceWhere(s) })
   if (s.openCmd && !s.up) {
-    if (!paired) items.push({ go: 'open', icon: 'play', label: 'Abrir programa', sub: 'Falta emparejar el hub con K-Desktop', disabled: true })
-    else if (pcOff) items.push({ go: 'open', icon: 'power', label: 'Encender y abrir', sub: canWake ? 'Enciende el PC y abre el programa' : 'La Raspberry no está conectada', cls: 'accent', disabled: !canWake })
-    else items.push({ go: 'open', icon: 'play', label: 'Abrir programa', sub: 'Con su comando de K-Desktop', cls: 'accent' })
+    if (!paired) items.push({ go: 'open', icon: 'play', label: t('Abrir programa'), sub: t('Falta emparejar el hub con K-Desktop'), disabled: true })
+    else if (pcOff) items.push({ go: 'open', icon: 'power', label: t('Encender y abrir'), sub: canWake ? t('Enciende el PC y abre el programa') : t('La Raspberry no está conectada'), cls: 'accent', disabled: !canWake })
+    else items.push({ go: 'open', icon: 'play', label: t('Abrir programa'), sub: t('Con su comando de K-Desktop'), cls: 'accent' })
   }
   if (s.closeCmd && s.up) {
-    items.push({ go: 'close', icon: 'stop', label: 'Cerrar programa', sub: paired ? 'Con su comando de K-Desktop' : 'Falta emparejar el hub con K-Desktop', cls: 'danger', disabled: !paired })
+    items.push({ go: 'close', icon: 'stop', label: t('Cerrar programa'), sub: paired ? t('Con su comando de K-Desktop') : t('Falta emparejar el hub con K-Desktop'), cls: 'danger', disabled: !paired })
   }
-  if (pcOff && !s.openCmd) items.push({ go: 'wake', icon: 'power', label: 'Encender el PC', sub: canWake ? '' : 'La Raspberry no está conectada', cls: 'accent', disabled: !canWake })
+  if (pcOff && !s.openCmd) items.push({ go: 'wake', icon: 'power', label: t('Encender el PC'), sub: canWake ? '' : t('La Raspberry no está conectada'), cls: 'accent', disabled: !canWake })
   return items
 }
 
@@ -773,7 +788,7 @@ function doMenu(s, go) {
   else program(s, go)
 }
 
-const stateText = (s) => (busyOf(s) ? tileWhere(s) : s.up ? 'En marcha' : s.target === 'pc' && !state.pc.online ? 'El PC está apagado' : 'Cerrado')
+const stateText = (s) => (busyOf(s) ? tileWhere(s) : s.up ? t('En marcha') : s.target === 'pc' && !state.pc.online ? t('El PC está apagado') : t('Cerrado'))
 
 /** Phone: the menu comes up from the bottom. */
 function menuSheet(s) {
@@ -784,7 +799,7 @@ function menuSheet(s) {
     <h2>${esc(s.name)}</h2>
     <p>${esc(stateText(s))}</p>
     <div class="group">${rows.join('')}</div>
-    <div class="sheet-buttons"><button class="btn" type="button" data-cancel>Cerrar</button></div>`)
+    <div class="sheet-buttons"><button class="btn" type="button" data-cancel>${t('Cerrar')}</button></div>`)
   $('[data-cancel]', el).onclick = close
   el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
     close()
@@ -888,8 +903,8 @@ function setEditing(on) {
   editing = on
   const toggle = $('#editToggle')
   toggle.setAttribute('aria-pressed', String(editing))
-  toggle.setAttribute('aria-label', editing ? 'Terminar' : 'Editar servicios')
-  toggle.title = editing ? '' : 'Editar'
+  toggle.setAttribute('aria-label', editing ? t('Terminar') : t('Editar servicios'))
+  toggle.title = editing ? '' : t('Editar')
   // -- Editing shows every tile (the order is saved from the screen): the search is cleared and put away.
   if (editing) setQuery('')
   $('#finder').hidden = editing
@@ -931,7 +946,7 @@ document.addEventListener('pointermove', (e) => {
 
 // -- Edit mode ends with a click anywhere that isn't the services, their tools, an open sheet or menu, or Escape.
 document.addEventListener('click', (e) => {
-  if (editing && e.target.isConnected && !e.target.closest('#services, #editTools, #editToggle, .sheet-back, .ctx, .toasts')) setEditing(false)
+  if (editing && e.target.isConnected && !e.target.closest('#services, #editTools, #editToggle, #langSw, .sheet-back, .ctx, .toasts')) setEditing(false)
 })
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && editing && !document.querySelector('.sheet-back, .ctx')) setEditing(false)
@@ -996,25 +1011,25 @@ async function fillCommands(el, s) {
   const selects = [['openCmd', s.openCmd], ['closeCmd', s.closeCmd]].map(([name, value]) => [$(`select[name="${name}"]`, el), value])
   const fill = (commands, missing) => {
     for (const [select, value] of selects) {
-      const options = ['<option value="">— Ninguno —</option>', ...commands.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)]
+      const options = [`<option value="">${t('— Ninguno —')}</option>`, ...commands.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)]
       if (value && !commands.some((c) => c.id === value)) options.push(`<option value="${esc(value)}">${esc(missing)}</option>`)
       select.innerHTML = options.join('')
       select.value = value || ''
     }
   }
-  fill([], 'Comando guardado')
+  fill([], t('Comando guardado'))
   if (!state.kdesktop?.paired) {
-    note.textContent = 'Empareja el hub con K-Desktop (botón «K-Desktop» en modo edición) para elegir sus comandos.'
+    note.textContent = t('Empareja el hub con K-Desktop (botón «K-Desktop» en modo edición) para elegir sus comandos.')
     selects.forEach(([select]) => (select.disabled = true))
     return
   }
-  note.textContent = 'Cargando los comandos de K-Desktop…'
+  note.textContent = t('Cargando los comandos de K-Desktop…')
   try {
     const { commands } = await api('api/kdesktop/commands')
-    fill(commands, 'Comando que ya no existe en K-Desktop')
-    note.textContent = 'Créalos en K-Desktop (abrir el programa, cerrarlo) y elígelos aquí. Opcional.'
+    fill(commands, t('Comando que ya no existe en K-Desktop'))
+    note.textContent = t('Créalos en K-Desktop (abrir el programa, cerrarlo) y elígelos aquí. Opcional.')
   } catch (err) {
-    note.textContent = `No se pueden leer los comandos ahora (${err.message}). Se conservan los que ya tenía.`
+    note.textContent = t('No se pueden leer los comandos ahora ({0}). Se conservan los que ya tenía.', err.message)
   }
 }
 
@@ -1026,83 +1041,82 @@ function editService(existing, defaults = NEW_DEFAULTS) {
   let dlgIcon = s.icon ?? ''
 
   const { el, close } = openSheet(`
-    <h2>${existing ? `Editar ${esc(s.name)}` : isKd ? 'Añadir K-Desktop' : 'Añadir servicio'}</h2>
-    ${isKd ? `<div class="note">En K-Desktop: <b>Ajustes → Web</b>, activa el acceso desde Internet y pon como dirección pública
-      <b class="kd-url"></b>. Su emparejamiento ya protege el acceso: con Authelia delante, la app de Android no podría entrar.</div>` : ''}
+    <h2>${existing ? t('Editar {0}', esc(s.name)) : isKd ? t('Añadir K-Desktop') : t('Añadir servicio')}</h2>
+    ${isKd ? `<div class="note">${t('En K-Desktop: <b>Ajustes → Web</b>, activa el acceso desde Internet y pon como dirección pública <b class="kd-url"></b>. Su emparejamiento ya protege el acceso: con Authelia delante, la app de Android no podría entrar.')}</div>` : ''}
     <form novalidate autocomplete="off">
-      <label class="field" data-field="name"><span>Nombre</span><input name="name" maxlength="40" value="${esc(s.name)}" placeholder="Navidrome" required></label>
+      <label class="field" data-field="name"><span>${t('Nombre')}</span><input name="name" maxlength="40" value="${esc(s.name)}" placeholder="Navidrome" required></label>
 
-      <div class="field" data-field="icon"><span>Icono</span>
+      <div class="field" data-field="icon"><span>${t('Icono')}</span>
         <div class="icon-pick">
           <span class="tile-icon icon-preview" data-icon-preview></span>
           <div class="icon-modes">
             <div class="chips">
-              <button type="button" class="chip" data-icon-mode="auto">${icon('wand')}Automático</button>
-              <button type="button" class="chip" data-icon-mode="upload">${icon('upload')}Subir imagen</button>
-              <button type="button" class="chip" data-icon-mode="url">${icon('link')}Desde URL</button>
+              <button type="button" class="chip" data-icon-mode="auto">${icon('wand')}${t('Automático')}</button>
+              <button type="button" class="chip" data-icon-mode="upload">${icon('upload')}${t('Subir imagen')}</button>
+              <button type="button" class="chip" data-icon-mode="url">${icon('link')}${t('Desde URL')}</button>
             </div>
             <small class="hint" data-icon-hint></small>
           </div>
         </div>
         <div class="icon-url" data-icon-url hidden>
           <input name="iconUrl" placeholder="https://…/logo.png" spellcheck="false" autocapitalize="off" inputmode="url">
-          <button class="btn small" type="button" data-icon-url-use>Usar</button>
+          <button class="btn small" type="button" data-icon-url-use>${t('Usar')}</button>
         </div>
         <input type="file" accept="image/*" data-icon-file hidden>
       </div>
 
-      <label class="field" data-field="category"><span>Categoría</span>
-        <input name="category" maxlength="40" value="${esc(s.category ?? '')}" placeholder="Opcional: elige una o escribe una nueva" autocomplete="off">
+      <label class="field" data-field="category"><span>${t('Categoría')}</span>
+        <input name="category" maxlength="40" value="${esc(s.category ?? '')}" placeholder="${t('Opcional: elige una o escribe una nueva')}" autocomplete="off">
       </label>
 
-      ${isKd ? '' : `<div class="field" data-field="kind"><span>Qué es</span>${seg('kind', [['web', 'Servicio'], ['link', 'Enlace']], s.kind === 'link' ? 'link' : 'web')}
-        <small class="hint" data-hint="link">Solo una baldosa que abre esa web. No toca Caddy: para lo que ya tiene su propio bloque (Gitea, Vaultwarden…) o webs de fuera.</small></div>`}
+      ${isKd ? '' : `<div class="field" data-field="kind"><span>${t('Qué es')}</span>${seg('kind', [['web', t('Servicio')], ['link', t('Enlace')]], s.kind === 'link' ? 'link' : 'web')}
+        <small class="hint" data-hint="link">${t('Solo una baldosa que abre esa web. No toca Caddy: para lo que ya tiene su propio bloque (Gitea, Vaultwarden…) o webs de fuera.')}</small></div>`}
 
-      <label class="field" data-field="url" ${s.kind === 'link' ? '' : 'hidden'}><span>Dirección</span>
+      <label class="field" data-field="url" ${s.kind === 'link' ? '' : 'hidden'}><span>${t('Dirección')}</span>
         <input name="url" value="${esc(s.url ?? '')}" placeholder="https://gitea.${esc(host)}" spellcheck="false" autocapitalize="off" inputmode="url"></label>
 
       <div data-web>
-      <div class="field" data-field="target"><span>Dónde está</span>${seg('target', [['pc', 'PC'], ['rpi', 'Raspberry'], ['host', 'Otro']], s.target)}</div>
+      <div class="field" data-field="target"><span>${t('Dónde está')}</span>${seg('target', [['pc', 'PC'], ['rpi', 'Raspberry'], ['host', t('Otro')]], s.target)}</div>
 
       <div class="field-row">
-        <label class="field" data-field="host" ${s.target === 'host' ? '' : 'hidden'}><span>Contenedor o dirección</span><input name="host" value="${esc(s.host)}" placeholder="navidrome" spellcheck="false" autocapitalize="off"></label>
-        <label class="field port" data-field="port"><span>Puerto</span><input name="port" type="number" min="1" max="65535" inputmode="numeric" value="${esc(s.port)}" placeholder="4533" required></label>
+        <label class="field" data-field="host" ${s.target === 'host' ? '' : 'hidden'}><span>${t('Contenedor o dirección')}</span><input name="host" value="${esc(s.host)}" placeholder="navidrome" spellcheck="false" autocapitalize="off"></label>
+        <label class="field port" data-field="port"><span>${t('Puerto')}</span><input name="port" type="number" min="1" max="65535" inputmode="numeric" value="${esc(s.port)}" placeholder="4533" required></label>
       </div>
 
-      <div class="field" data-field="mode"><span>Cómo se entra</span>${seg('mode', [['subdomain', 'Subdominio'], ['path', 'Ruta']], s.mode)}</div>
+      <div class="field" data-field="mode"><span>${t('Cómo se entra')}</span>${seg('mode', [['subdomain', t('Subdominio')], ['path', t('Ruta')]], s.mode)}</div>
 
       <div class="field" data-field="slug">
         <div class="affix">
           <em data-pre>${esc(host)}/</em><input name="slug" value="${esc(s.slug)}" placeholder="navidrome" spellcheck="false" autocapitalize="off"><em data-post>.${esc(host)}</em>
         </div>
         <small class="hint" data-hint="deep" hidden></small>
-        <small class="hint" data-hint="path">Solo si la app admite una ruta base; si no, usa subdominio.</small>
+        <small class="hint" data-hint="path">${t('Solo si la app admite una ruta base; si no, usa subdominio.')}</small>
       </div>
 
-      ${switchRow('strip', 'Quitar la ruta al pasarla a la app', 'Para apps sin opción de ruta base. Puede que no funcione si la app usa enlaces absolutos.', s.strip)}
+      ${switchRow('strip', t('Quitar la ruta al pasarla a la app'), t('Para apps sin opción de ruta base. Puede que no funcione si la app usa enlaces absolutos.'), s.strip)}
 
       <details class="adv" data-group="access">
-        <summary><span>Conexión y acceso</span><em data-access-sum></em></summary>
-        ${switchRow('tls', 'El servicio usa HTTPS', 'Con su propio certificado (Sunshine, por ejemplo). No se comprueba.', s.tls)}
-        ${switchRow('auth', 'Pedir Authelia', 'Inicio de sesión antes de entrar.', s.auth)}
-        <label class="field" data-field="open" ${s.auth ? '' : 'hidden'}><span>Rutas sin Authelia (opcional)</span>
+        <summary><span>${t('Conexión y acceso')}</span><em data-access-sum></em></summary>
+        ${switchRow('tls', t('El servicio usa HTTPS'), t('Con su propio certificado (Sunshine, por ejemplo). No se comprueba.'), s.tls)}
+        ${switchRow('auth', t('Pedir Authelia'), t('Inicio de sesión antes de entrar.'), s.auth)}
+        <label class="field" data-field="open" ${s.auth ? '' : 'hidden'}><span>${t('Rutas sin Authelia (opcional)')}</span>
           <input name="open" value="${esc(s.open.join(', '))}" placeholder="/rest/*" spellcheck="false" autocapitalize="off">
-          <small class="hint">Separadas por comas, dentro del servicio. Ej. <code>/rest/*</code> para las apps de móvil de Navidrome.</small>
+          <small class="hint">${t('Separadas por comas, dentro del servicio. Ej. <code>/rest/*</code> para las apps de móvil de Navidrome.')}</small>
         </label>
       </details>
 
       <details class="adv" ${s.startPath || s.openWs || s.stream || s.compress || s.manual ? 'open' : ''}>
-        <summary><span>Opciones avanzadas</span></summary>
-        <label class="field" data-field="startPath"><span>Ruta de inicio (opcional)</span>
+        <summary><span>${t('Opciones avanzadas')}</span></summary>
+        <label class="field" data-field="startPath"><span>${t('Ruta de inicio (opcional)')}</span>
           <input name="startPath" value="${esc(s.startPath ?? '')}" placeholder="/ui/" spellcheck="false" autocapitalize="off">
-          <small class="hint">Si la app no empieza en «/»: su raíz te lleva ahí (llama-swap <code>/ui/</code>, mcpo <code>/docs/</code>, kokoro <code>/web/</code>).</small>
+          <small class="hint">${t('Si la app no empieza en «/»: su raíz te lleva ahí (llama-swap <code>/ui/</code>, mcpo <code>/docs/</code>, kokoro <code>/web/</code>).')}</small>
         </label>
-        ${switchRow('openWs', 'WebSockets sin Authelia', 'Para apps que abren conexiones en directo sin la sesión (ComfyUI y su progreso).', s.openWs)}
-        ${switchRow('stream', 'Sin búfer', 'Las respuestas salen según llegan (<code>flush_interval -1</code>): ComfyUI, chats de IA.', s.stream)}
-        ${switchRow('compress', 'Comprimir', 'Respuestas comprimidas (<code>encode zstd gzip</code>).', s.compress)}
-        ${switchRow('manual', 'Caddy a mano', 'Escribes tú lo que va dentro de su bloque de Caddy, para lo que estas opciones no cubren. Empieza con lo que el hub pondría.', s.manual)}
+        ${switchRow('openWs', t('WebSockets sin Authelia'), t('Para apps que abren conexiones en directo sin la sesión (ComfyUI y su progreso).'), s.openWs)}
+        ${switchRow('stream', t('Sin búfer'), t('Las respuestas salen según llegan (<code>flush_interval -1</code>): ComfyUI, chats de IA.'), s.stream)}
+        ${switchRow('compress', t('Comprimir'), t('Respuestas comprimidas (<code>encode zstd gzip</code>).'), s.compress)}
+        ${switchRow('manual', t('Caddy a mano'), t('Escribes tú lo que va dentro de su bloque de Caddy, para lo que estas opciones no cubren. Empieza con lo que el hub pondría.'), s.manual)}
         <label class="field" data-field="caddy" ${s.manual ? '' : 'hidden'}>
-          <span>Bloque de Caddy</span>
+          <span>${t('Bloque de Caddy')}</span>
           <textarea name="caddy" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off">${esc(s.caddy ?? '')}</textarea>
           <small class="hint" data-caddy-hint></small>
         </label>
@@ -1110,18 +1124,18 @@ function editService(existing, defaults = NEW_DEFAULTS) {
 
       ${isKd ? '' : `
       <details class="adv" data-group="prog" ${s.openCmd || s.closeCmd ? 'open' : ''}>
-        <summary><span>Programa en el PC</span></summary>
+        <summary><span>${t('Programa en el PC')}</span></summary>
         <p class="hint" data-prog-note></p>
-        <label class="field" data-field="openCmd"><span>Comando para abrir</span><select name="openCmd"><option value="">— Ninguno —</option></select></label>
-        <label class="field" data-field="closeCmd"><span>Comando para cerrar</span><select name="closeCmd"><option value="">— Ninguno —</option></select></label>
+        <label class="field" data-field="openCmd"><span>${t('Comando para abrir')}</span><select name="openCmd"><option value="">${t('— Ninguno —')}</option></select></label>
+        <label class="field" data-field="closeCmd"><span>${t('Comando para cerrar')}</span><select name="closeCmd"><option value="">${t('— Ninguno —')}</option></select></label>
       </details>`}
       </div>
 
       <p class="form-error" role="alert"></p>
       <div class="sheet-buttons">
-        ${existing ? '<button class="btn-text danger" type="button" data-delete>Quitar servicio</button><span class="grow"></span>' : ''}
-        <button class="btn" type="button" data-cancel>Cancelar</button>
-        <button class="btn primary" type="submit">${existing ? 'Guardar' : 'Añadir'}</button>
+        ${existing ? `<button class="btn-text danger" type="button" data-delete>${t('Quitar servicio')}</button><span class="grow"></span>` : ''}
+        <button class="btn" type="button" data-cancel>${t('Cancelar')}</button>
+        <button class="btn primary" type="submit">${existing ? t('Guardar') : t('Añadir')}</button>
       </div>
     </form>`, { keepOpen: true })
 
@@ -1148,11 +1162,11 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     deepHint.hidden = path || !deep
     if (deep) {
       const parent = sub.slice(sub.indexOf('.') + 1)
-      deepHint.innerHTML = `Necesita su propio registro DNS: <code>${esc(sub)}</code> o <code>*.${esc(parent)}</code>.`
+      deepHint.innerHTML = t('Necesita su propio registro DNS: <code>{0}</code> o <code>*.{1}</code>.', esc(sub), esc(parent))
     }
     // -- The access group, folded, says in its title what's on.
     const accessSum = $('[data-access-sum]', el)
-    if (accessSum) accessSum.textContent = F.manual.checked ? 'Caddy a mano' : [F.auth.checked ? 'Authelia' : 'Sin Authelia', F.tls.checked ? 'HTTPS' : ''].filter(Boolean).join(' · ')
+    if (accessSum) accessSum.textContent = F.manual.checked ? t('Caddy a mano') : [F.auth.checked ? 'Authelia' : t('Sin Authelia'), F.tls.checked ? 'HTTPS' : ''].filter(Boolean).join(' · ')
     $('[data-row="strip"]', el).hidden = !path
     // -- Written by hand: the options that build the block don't apply (the port still tells whether it's up).
     const manual = F.manual.checked
@@ -1164,8 +1178,10 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     $('[data-field="startPath"]', el).hidden = manual
     $('[data-field="caddy"]', el).hidden = !manual
     $('[data-group="access"]', el).hidden = manual
-    const where = path ? `handle /${F.slug.value.trim() || 'ruta'}/* { … }` : `${F.slug.value.trim() || 'subdominio'}.${location.hostname} { … }`
-    $('[data-caddy-hint]', el).innerHTML = `Va tal cual dentro de <code>${esc(where)}</code>. <code>import authelia</code> pide la sesión${path ? '' : '; <code>import security_headers</code>, las cabeceras de seguridad'}. Si Caddy no lo acepta, no se guarda y verás por qué.`
+    const where = path ? `handle /${F.slug.value.trim() || t('ruta')}/* { … }` : `${F.slug.value.trim() || t('subdominio')}.${location.hostname} { … }`
+    $('[data-caddy-hint]', el).innerHTML = path
+      ? t('Va tal cual dentro de <code>{0}</code>. <code>import authelia</code> pide la sesión. Si Caddy no lo acepta, no se guarda y verás por qué.', esc(where))
+      : t('Va tal cual dentro de <code>{0}</code>. <code>import authelia</code> pide la sesión; <code>import security_headers</code>, las cabeceras de seguridad. Si Caddy no lo acepta, no se guarda y verás por qué.', esc(where))
     const kdUrl = $('.kd-url', el)
     if (kdUrl) kdUrl.textContent = serviceUrl({ mode: values.mode, slug: F.slug.value.trim() || 'kdesktop' })
   }
@@ -1208,10 +1224,10 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     const mode = urlOpen ? 'url' : dlgIcon ? 'upload' : 'auto'
     el.querySelectorAll('[data-icon-mode]').forEach((c) => c.classList.toggle('on', c.dataset.iconMode === mode))
     $('[data-icon-hint]', el).innerHTML = dlgIcon
-      ? 'Icono propio, guardado en el VPS. <button type="button" class="link" data-icon-mode="auto">Quitar y usar el automático</button>'
-      : isKd && values.kind !== 'link' ? 'El de K-Desktop.'
-      : existing ? 'El de la web del servicio, guardado en el VPS (sigue ahí aunque el servicio esté caído). Si no tiene, las iniciales.'
-      : 'El de la web del servicio: se busca al guardar. Si no tiene, las iniciales.'
+      ? `${t('Icono propio, guardado en el VPS.')} <button type="button" class="link" data-icon-mode="auto">${t('Quitar y usar el automático')}</button>`
+      : isKd && values.kind !== 'link' ? t('El de K-Desktop.')
+      : existing ? t('El de la web del servicio, guardado en el VPS (sigue ahí aunque el servicio esté caído). Si no tiene, las iniciales.')
+      : t('El de la web del servicio: se busca al guardar. Si no tiene, las iniciales.')
   }
   const useIcon = async (payload) => {
     const pick = $('.icon-pick', el)
@@ -1230,11 +1246,11 @@ function editService(existing, defaults = NEW_DEFAULTS) {
   /** A bitmap → 128×128 PNG (small, and the same size as every icon); an SVG as it is. */
   const imageToDataUrl = (file) => new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onerror = () => reject(new Error('No se pudo leer el archivo'))
+    reader.onerror = () => reject(new Error(t('No se pudo leer el archivo')))
     reader.onload = () => {
       if (file.type === 'image/svg+xml') return resolve(reader.result)
       const img = new Image()
-      img.onerror = () => reject(new Error('Formato de imagen no soportado'))
+      img.onerror = () => reject(new Error(t('Formato de imagen no soportado')))
       img.onload = () => {
         const n = 128, c = document.createElement('canvas')
         c.width = c.height = n
@@ -1247,7 +1263,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     reader.readAsDataURL(file)
   })
   const useFile = async (file) => {
-    if (!file?.type.startsWith('image/')) return fail(new Error('Eso no es una imagen'))
+    if (!file?.type.startsWith('image/')) return fail(new Error(t('Eso no es una imagen')))
     try {
       await useIcon({ data: await imageToDataUrl(file) })
     } catch (err) {
@@ -1334,7 +1350,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       F.caddy.value = caddy
       $('.form-error', el).textContent = ''
     } catch (err) {
-      fail(new Error(`Para empezar desde lo que generaría el hub, completa antes lo de arriba: ${err.message}`))
+      fail(new Error(t('Para empezar desde lo que generaría el hub, completa antes lo de arriba: {0}', err.message)))
     }
   })
 
@@ -1358,9 +1374,9 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       if (existing) await api(`api/services/${existing.id}`, { method: 'PUT', body })
       else await api('api/services', { method: 'POST', body })
       close()
-      toast('ok', existing ? 'Guardado' : `${body.name.trim()} añadido`, body.kind === 'link'
-        ? `Abre ${body.url.trim()}`
-        : `Caddy ya lo sirve en ${serviceUrl({ mode: body.mode, slug: body.slug.trim().toLowerCase() })}`)
+      toast('ok', existing ? t('Guardado') : t('{0} añadido', body.name.trim()), body.kind === 'link'
+        ? t('Abre {0}', body.url.trim())
+        : t('Caddy ya lo sirve en {0}', serviceUrl({ mode: body.mode, slug: body.slug.trim().toLowerCase() })))
     } catch (err) {
       fail(err)
     } finally {
@@ -1370,14 +1386,14 @@ function editService(existing, defaults = NEW_DEFAULTS) {
 
   $('[data-delete]', el)?.addEventListener('click', async () => {
     close()
-    const text = s.kind === 'link' ? 'Solo se quita la baldosa: la web no se toca.' : 'Caddy dejará de servirlo. El servicio en sí no se toca.'
-    const yes = await confirmSheet({ title: `¿Quitar ${s.name}?`, text, ok: 'Quitar', danger: true })
+    const text = s.kind === 'link' ? t('Solo se quita la baldosa: la web no se toca.') : t('Caddy dejará de servirlo. El servicio en sí no se toca.')
+    const yes = await confirmSheet({ title: t('¿Quitar {0}?', s.name), text, ok: t('Quitar'), danger: true })
     if (!yes) return
     try {
       await api(`api/services/${existing.id}`, { method: 'DELETE' })
-      toast('ok', `${s.name} quitado`)
+      toast('ok', t('{0} quitado', s.name))
     } catch (err) {
-      toast('error', 'No se pudo quitar', err.message)
+      toast('error', t('No se pudo quitar'), err.message)
     }
   })
 
@@ -1390,31 +1406,31 @@ async function showWakeLink() {
   try {
     info = await api('api/wake-link')
   } catch (err) {
-    return toast('error', 'No disponible', err.message)
+    return toast('error', t('No disponible'), err.message)
   }
   if (!info.enabled) {
-    return openSheet(`<h2>Encender desde K-Desktop</h2><p>Falta <code>WAKE_TOKEN</code> en <code>/etc/projectai/projectai.conf</code>. <code>install.sh</code> lo genera si está vacío.</p>
-      <div class="sheet-buttons"><button class="btn" type="button" onclick="this.closest('.sheet-back').click()">Cerrar</button></div>`)
+    return openSheet(`<h2>${t('Encender desde K-Desktop')}</h2><p>${t('Falta <code>WAKE_TOKEN</code> en <code>/etc/projectai/projectai.conf</code>. <code>install.sh</code> lo genera si está vacío.')}</p>
+      <div class="sheet-buttons"><button class="btn" type="button" onclick="this.closest('.sheet-back').click()">${t('Cerrar')}</button></div>`)
   }
   const url = `${location.origin}${info.path}`
   const { el, close } = openSheet(`
-    <h2>Encender desde K-Desktop</h2>
-    <p>En K-Desktop: <b>Ajustes → Web → Encender mediante URL</b>. Así la app de Android enciende el PC desde fuera de casa, por la Raspberry.</p>
+    <h2>${t('Encender desde K-Desktop')}</h2>
+    <p>${t('En K-Desktop: <b>Ajustes → Web → Encender mediante URL</b>. Así la app de Android enciende el PC desde fuera de casa, por la Raspberry.')}</p>
     <div class="kv">
-      <div><span>URL</span><code>${esc(url)}<button type="button" data-copy="${esc(url)}">Copiar</button></code></div>
-      <div><span>Método</span><code>POST</code></div>
-      <div><span>Cabecera</span><code>${esc(info.header)}<button type="button" data-copy="${esc(info.header)}">Copiar</button></code></div>
-      <div><span>Valor</span><code>${esc(info.token)}<button type="button" data-copy="${esc(info.token)}">Copiar</button></code></div>
+      <div><span>URL</span><code>${esc(url)}<button type="button" data-copy="${esc(url)}">${t('Copiar')}</button></code></div>
+      <div><span>${t('Método')}</span><code>POST</code></div>
+      <div><span>${t('Cabecera')}</span><code>${esc(info.header)}<button type="button" data-copy="${esc(info.header)}">${t('Copiar')}</button></code></div>
+      <div><span>${t('Valor')}</span><code>${esc(info.token)}<button type="button" data-copy="${esc(info.token)}">${t('Copiar')}</button></code></div>
     </div>
-    <div class="sheet-buttons"><button class="btn primary" type="button" data-close>Hecho</button></div>`)
+    <div class="sheet-buttons"><button class="btn primary" type="button" data-close>${t('Hecho')}</button></div>`)
   $('[data-close]', el).onclick = close
   el.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(b.dataset.copy)
-      b.textContent = 'Copiado'
-      setTimeout(() => (b.textContent = 'Copiar'), 1500)
+      b.textContent = t('Copiado')
+      setTimeout(() => (b.textContent = t('Copiar')), 1500)
     } catch {
-      toast('warning', 'No se pudo copiar', 'Selecciónalo y cópialo a mano')
+      toast('warning', t('No se pudo copiar'), t('Selecciónalo y cópialo a mano'))
     }
   }))
 }
@@ -1424,40 +1440,39 @@ async function kdesktopSheet() {
   try {
     info = await api('api/kdesktop')
   } catch (err) {
-    return toast('error', 'No disponible', err.message)
+    return toast('error', t('No disponible'), err.message)
   }
   if (info.paired) {
     const { el, close } = openSheet(`
       <h2>K-Desktop</h2>
-      <p>El hub está emparejado con <b>${esc(info.machine)}</b> como «${esc(info.device)}» desde el ${esc(new Date(info.pairedAt).toLocaleDateString('es-ES'))}.
-      ${info.online ? 'K-Desktop responde ahora.' : 'Ahora mismo K-Desktop no responde.'}</p>
+      <p>${t('El hub está emparejado con <b>{0}</b> como «{1}» desde el {2}.', esc(info.machine), esc(info.device), esc(new Date(info.pairedAt).toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES')))}
+      ${info.online ? t('K-Desktop responde ahora.') : t('Ahora mismo K-Desktop no responde.')}</p>
       <div class="sheet-buttons">
-        <button class="btn" type="button" data-close>Cerrar</button>
-        <button class="btn danger" type="button" data-unpair>Desemparejar</button>
+        <button class="btn" type="button" data-close>${t('Cerrar')}</button>
+        <button class="btn danger" type="button" data-unpair>${t('Desemparejar')}</button>
       </div>`)
     $('[data-close]', el).onclick = close
     $('[data-unpair]', el).onclick = async () => {
       close()
       try {
         await api('api/kdesktop', { method: 'DELETE' })
-        toast('ok', 'Hub desemparejado', 'También se quita de los dispositivos de K-Desktop si respondía')
+        toast('ok', t('Hub desemparejado'), t('También se quita de los dispositivos de K-Desktop si respondía'))
       } catch (err) {
-        toast('error', 'No se pudo desemparejar', err.message)
+        toast('error', t('No se pudo desemparejar'), err.message)
       }
     }
     return
   }
   const { el, close } = openSheet(`
-    <h2>Emparejar con K-Desktop</h2>
-    <p>Así el hub puede abrir y cerrar programas con tus comandos de K-Desktop. En K-Desktop: <b>Ajustes → Web</b>, crea un
-      código para emparejar un dispositivo y escríbelo aquí.</p>
-    ${state.pc.online ? '' : '<div class="note">El PC está apagado: enciéndelo primero.</div>'}
+    <h2>${t('Emparejar con K-Desktop')}</h2>
+    <p>${t('Así el hub puede abrir y cerrar programas con tus comandos de K-Desktop. En K-Desktop: <b>Ajustes → Web</b>, crea un código para emparejar un dispositivo y escríbelo aquí.')}</p>
+    ${state.pc.online ? '' : `<div class="note">${t('El PC está apagado: enciéndelo primero.')}</div>`}
     <form novalidate autocomplete="off">
-      <label class="field" data-field="code"><span>Código</span><input name="code" maxlength="20" placeholder="XXXX-XXXX" autocapitalize="characters" spellcheck="false"></label>
+      <label class="field" data-field="code"><span>${t('Código')}</span><input name="code" maxlength="20" placeholder="XXXX-XXXX" autocapitalize="characters" spellcheck="false"></label>
       <p class="form-error" role="alert"></p>
       <div class="sheet-buttons">
-        <button class="btn" type="button" data-close>Cancelar</button>
-        <button class="btn primary" type="submit">Emparejar</button>
+        <button class="btn" type="button" data-close>${t('Cancelar')}</button>
+        <button class="btn primary" type="submit">${t('Emparejar')}</button>
       </div>
     </form>`)
   const form = $('form', el)
@@ -1470,7 +1485,7 @@ async function kdesktopSheet() {
     try {
       const r = await api('api/kdesktop', { method: 'POST', body: { code: form.elements.namedItem('code').value } })
       close()
-      toast('ok', 'Emparejado con K-Desktop', r.machine)
+      toast('ok', t('Emparejado con K-Desktop'), r.machine)
     } catch (err) {
       $('.form-error', el).textContent = err.message
       $('[data-field="code"]', el).classList.add('error')
@@ -1480,12 +1495,68 @@ async function kdesktopSheet() {
   })
 }
 
+// -- Export / import the services (a JSON file), as KobaWeb's Exportar / Importar.
+const EXPORT_KEYS = ['id', 'name', 'kind', 'icon', 'category', 'url', 'target', 'host', 'port', 'tls', 'mode', 'slug', 'strip', 'auth', 'open',
+  'startPath', 'openWs', 'stream', 'compress', 'manual', 'caddy', 'openCmd', 'closeCmd']
+
+function exportServices() {
+  const services = state.services.map((s) => Object.fromEntries(EXPORT_KEYS.map((k) => [k, s[k]])))
+  const json = JSON.stringify({ kobanet: 1, exported: new Date().toISOString(), services }, null, 2)
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+  a.download = `kobanet-servicios-${new Date().toISOString().slice(0, 10)}.json`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  toast('ok', t('Servicios exportados'), t('{0} servicios', services.length))
+}
+
+/** The ones with an id that exists are overwritten; the rest are added. Each goes through the server's checks. */
+function importServices() {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'application/json,.json'
+  input.onchange = async () => {
+    const file = input.files[0]
+    if (!file) return
+    let list
+    try {
+      const data = JSON.parse(await file.text())
+      list = Array.isArray(data) ? data : data?.services
+      if (!Array.isArray(list) || !list.length) throw new Error()
+    } catch {
+      return toast('error', t('No se pudo importar'), t('El archivo no es una copia de los servicios de KobaNet'))
+    }
+    const ids = new Set(state.services.map((s) => s.id))
+    const known = list.filter((s) => ids.has(s?.id)).length
+    const yes = await confirmSheet({
+      title: t('¿Importar {0} servicios?', list.length),
+      text: t('{0} nuevos y {1} que ya existen (se sobrescriben). Los demás no se tocan.', list.length - known, known),
+      ok: t('Importar'),
+    })
+    if (!yes) return
+    let done = 0
+    const errors = []
+    for (const s of list) {
+      try {
+        if (ids.has(s?.id)) await api(`api/services/${s.id}`, { method: 'PUT', body: s })
+        else await api('api/services', { method: 'POST', body: { ...s, id: undefined } })
+        done++
+      } catch (err) {
+        errors.push(`${s?.name ?? '?'}: ${err.message}`)
+      }
+    }
+    if (errors.length) toast('error', t('{0} importados, {1} con error', done, errors.length), errors.slice(0, 3).join(' · '))
+    else toast('ok', t('{0} servicios importados', done))
+  }
+  input.click()
+}
+
 async function reloadCaddy() {
   try {
     await api('api/caddy/reload', { method: 'POST', body: {} })
-    toast('ok', 'Caddy recargado', 'Con el Caddyfile base y los servicios')
+    toast('ok', t('Caddy recargado'), t('Con el Caddyfile base y los servicios'))
   } catch (err) {
-    toast('error', 'Caddy no lo ha aceptado', err.message)
+    toast('error', t('Caddy no lo ha aceptado'), err.message)
   }
 }
 
@@ -1498,18 +1569,55 @@ function setupChrome() {
   onScroll()
 
   const toggle = $('#editToggle')
-  toggle.innerHTML = `${icon('edit')}<span>Hecho</span>`
   toggle.hidden = false
   toggle.onclick = () => setEditing(!editing)
-  $('#wakeLinkBtn').innerHTML = `${icon('link')}<span>Encender desde K-Desktop</span>`
-  $('#wakeLinkBtn').title = 'Encender desde K-Desktop'
   $('#wakeLinkBtn').onclick = showWakeLink
-  $('#reloadBtn').innerHTML = `${icon('refresh')}<span>Recargar Caddy</span>`
-  $('#reloadBtn').title = 'Recargar Caddy'
   $('#reloadBtn').onclick = reloadCaddy
+  $('#exportBtn').onclick = exportServices
+  $('#importBtn').onclick = importServices
   $('#kdBtn').innerHTML = '<img class="btn-img" src="icons/kdesktop.png" alt=""><span>K-Desktop</span>'
-  $('#kdBtn').title = 'K-Desktop'
   $('#kdBtn').onclick = kdesktopSheet
+  // -- ES / EN, as in KobaWeb.
+  $('#langSw').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lang]')
+    if (b) setLang(b.dataset.lang)
+  })
+  applyTexts()
+}
+
+/** The fixed texts of the page (index.html and the header buttons), in the current language. */
+function applyTexts() {
+  document.documentElement.lang = lang
+  document.querySelectorAll('#langSw [data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang))
+  $('#langSw').title = t('Idioma')
+  $('#editToggle').innerHTML = `${icon('edit')}<span>${t('Hecho')}</span>`
+  $('#editToggle').setAttribute('aria-label', editing ? t('Terminar') : t('Editar servicios'))
+  $('#editToggle').title = editing ? '' : t('Editar')
+  $('#wakeLinkBtn').innerHTML = `${icon('link')}<span>${t('Encender desde K-Desktop')}</span>`
+  $('#wakeLinkBtn').title = t('Encender desde K-Desktop')
+  $('#reloadBtn').innerHTML = `${icon('refresh')}<span>${t('Recargar Caddy')}</span>`
+  $('#reloadBtn').title = t('Recargar Caddy')
+  $('#exportBtn').innerHTML = `${icon('download')}<span>${t('Exportar')}</span>`
+  $('#exportBtn').title = t('Exportar servicios')
+  $('#importBtn').innerHTML = `${icon('upload')}<span>${t('Importar')}</span>`
+  $('#importBtn').title = t('Importar servicios')
+  $('#kdBtn').title = state?.kdesktop?.paired ? t('K-Desktop (emparejado)') : t('Emparejar con K-Desktop')
+  for (const b of ['exportBtn', 'importBtn', 'kdBtn', 'wakeLinkBtn', 'reloadBtn']) $(`#${b}`).setAttribute('aria-label', $(`#${b}`).title)
+  $('#conn').lastChild.textContent = t('Sin conexión con el VPS · reintentando…')
+  $('#search').placeholder = t('Buscar')
+  $('#search').setAttribute('aria-label', t('Buscar servicios'))
+  $('.finder-hint').innerHTML = `${t('abrir')} <kbd>↵</kbd>`
+  $('#searchClear').title = t('Borrar búsqueda')
+  $('#searchClear').setAttribute('aria-label', t('Borrar búsqueda'))
+}
+
+function setLang(l) {
+  if (l === lang || !['es', 'en'].includes(l)) return
+  lang = l
+  try { localStorage.setItem(LANG_KEY, l) } catch { /* no storage */ }
+  applyTexts()
+  tilesKey = '' // -- the tiles are drawn again, with their texts
+  render()
 }
 
 async function start() {
@@ -1518,7 +1626,7 @@ async function start() {
     me = first.me
     applyState({ pc: first.pc, rpi: first.rpi, services: first.services })
   } catch (err) {
-    toast('error', 'Sin conexión con el hub', err.message)
+    toast('error', t('Sin conexión con el hub'), err.message)
   }
   setupChrome()
   connect()
