@@ -273,6 +273,24 @@ body::after {
 .cat-move svg { width: 14px; height: 14px; }
 .cat-title.muted { color: var(--kw-faint); }
 .cat-title.muted::before { background: var(--kw-ctl); box-shadow: none; }
+/* -- Folding categories (outside edit mode): click the title; remembered in the browser. */
+.cat-title { transition: margin .3s ease, color .2s; }
+.cat-title.foldable { cursor: pointer; user-select: none; -webkit-user-select: none; outline: none; }
+.cat-title.foldable:hover, .cat-title.foldable:focus-visible { color: var(--kw-text); }
+.cat-chev {
+  order: 2; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid transparent; border-radius: 8px;
+  color: var(--kw-muted); transition: transform .3s ease, color .2s, background .2s, border-color .2s;
+}
+.cat-chev svg { width: 14px; height: 14px; stroke-width: 2; }
+.cat-title.foldable:hover .cat-chev { color: var(--kw-accent); background: var(--kw-card); }
+.cat-title.foldable:focus-visible .cat-chev { border-color: var(--kw-accent-line); }
+.cat.closed .cat-chev { transform: rotate(-90deg); }
+.cat.closed .cat-title { margin-bottom: 0; }
+.cat.closed + .cat { margin-top: 28px; }
+.cat-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .3s ease, opacity .3s ease; }
+.cat-body > * { min-height: 0; }
+.cat.closed .cat-body { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .3s ease, opacity .3s ease, visibility 0s .3s; }
+.cat.closed .cat-body > *, .cat.folding .cat-body > * { overflow: hidden; }
 .editing .cat-name[contenteditable] { cursor: text; box-shadow: inset 0 0 0 1px var(--kw-line-2); user-select: text; -webkit-user-select: text; }
 .editing .cat-name:hover, .editing .cat-name:focus { background: rgba(255, 255, 255, .05); color: var(--kw-text); }
 .editing .cat-name:focus { box-shadow: inset 0 0 0 1px var(--kw-accent-line); }

@@ -29,6 +29,13 @@ let me = {}
 let state = null
 let editing = false
 
+// -- Collapsed categories (by name), remembered in this browser.
+const COLLAPSED_KEY = 'kobanet-collapsed'
+const collapsed = new Set((() => { try { return JSON.parse(localStorage.getItem(COLLAPSED_KEY)) || [] } catch { return [] } })())
+function saveCollapsed() {
+  try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsed])) } catch { /* no storage */ }
+}
+
 // ── API ─────────────────────────────────────────────────────────────
 
 async function api(path, { method = 'GET', body } = {}) {
@@ -439,8 +446,13 @@ function renderServices() {
     const items = list.filter((s) => catOf(s, cats) === cat)
     if (!items.length && !(editing && cat === '')) continue
     const ci = cats.indexOf(cat)
+    // -- Foldable outside edit mode and without a search (a search shows everything that matches).
+    const fold = !!cat && !editing && !q
+    const closed = fold && collapsed.has(cat)
     let head = ''
-    if (cat) {
+    if (fold) {
+      head = `<h2 class="cat-title foldable" data-fold role="button" tabindex="0" aria-expanded="${!closed}"><span class="cat-name">${esc(cat)}</span><span class="cat-count">${items.length}</span><span class="cat-chev">${icon('down')}</span></h2>`
+    } else if (cat) {
       const move = editing && cats.length > 1 ? `<span class="cat-move">
           <button type="button" data-cat-move="-1" aria-label="Subir categoría" title="Subir categoría"${ci === 0 ? ' disabled' : ''}>${icon('up')}</button>
           <button type="button" data-cat-move="1" aria-label="Bajar categoría" title="Bajar categoría"${ci === cats.length - 1 ? ' disabled' : ''}>${icon('down')}</button>
@@ -456,7 +468,7 @@ function renderServices() {
         tiles.push(`<button class="tile add" type="button" data-add-kd style="--n:${n++}"><span class="tile-icon"><img class="app" src="icons/kdesktop.png" alt=""></span><span class="tile-label">Añadir K-Desktop</span></button>`)
       }
     }
-    sections.push(`<section class="cat" data-cat="${esc(cat)}">${head}<div class="grid services">${tiles.join('')}</div></section>`)
+    sections.push(`<section class="cat${closed ? ' closed' : ''}" data-cat="${esc(cat)}">${head}<div class="cat-body"><div class="grid services">${tiles.join('')}</div></div></section>`)
   }
   root.innerHTML = sections.join('')
   // -- With a search, the first result is the one Enter opens.
@@ -499,7 +511,23 @@ function renameCategory(old, name) {
   if (!name || name === old) return render()
   // -- The same name as another one (but for upper case): they merge.
   name = categories().find((c) => c !== old && norm(c) === norm(name)) ?? name
+  if (collapsed.delete(old)) { collapsed.add(name); saveCollapsed() }
   saveLayout(state.services.map((s) => (catOf(s) === old ? { ...s, category: name } : s)), 'Categoría renombrada')
+}
+
+/** Folds or unfolds a category in place (no re-render) and remembers it. */
+function toggleFold(sec) {
+  const cat = sec.dataset.cat
+  const closed = !sec.classList.contains('closed')
+  if (closed) collapsed.add(cat)
+  else collapsed.delete(cat)
+  saveCollapsed()
+  // -- Clipped only while it moves, so the tiles' hover shadow isn't cut the rest of the time.
+  sec.classList.add('folding')
+  clearTimeout(sec._fold)
+  sec._fold = setTimeout(() => sec.classList.remove('folding'), 350)
+  sec.classList.toggle('closed', closed)
+  sec.querySelector('.cat-title').setAttribute('aria-expanded', String(!closed))
 }
 
 /** The order and category each tile has on the screen right now. */
@@ -633,6 +661,14 @@ document.addEventListener('focusout', (e) => {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('#services [data-cat-move]')
   if (b) moveCategory(b.closest('.cat').dataset.cat, Number(b.dataset.catMove))
+  const f = e.target.closest('#services [data-fold]')
+  if (f && !editing) toggleFold(f.closest('.cat'))
+})
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('#services [data-fold]')) {
+    e.preventDefault()
+    toggleFold(e.target.closest('.cat'))
+  }
 })
 
 function render() {
