@@ -68,7 +68,12 @@ function toast(kind, title, text = '') {
 
 // ── sheets ──────────────────────────────────────────────────────────
 
-function openSheet(html) {
+/**
+ * A sheet. Clicking outside closes it, but only when the click also started outside (selecting text inside and
+ * letting go outside doesn't). With `keepOpen` (the editors, where something is being written) only its buttons or
+ * Escape close it, as KobaWeb's.
+ */
+function openSheet(html, { keepOpen = false } = {}) {
   const back = document.createElement('div')
   back.className = 'sheet-back'
   back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`
@@ -78,10 +83,100 @@ function openSheet(html) {
     document.removeEventListener('keydown', onKey)
   }
   const onKey = (e) => e.key === 'Escape' && close()
-  back.addEventListener('click', (e) => e.target === back && close())
+  let downOutside = false
+  back.addEventListener('pointerdown', (e) => { downOutside = e.target === back })
+  back.addEventListener('click', (e) => {
+    if (!keepOpen && downOutside && e.target === back) close()
+    downOutside = false
+  })
   document.addEventListener('keydown', onKey)
   document.body.append(back)
   return { el: $('.sheet', back), close }
+}
+
+/**
+ * A text box with its own list of suggestions, in the page's style (a <datalist> is drawn by the browser, and only
+ * shows the options that match what's already written). Opening it shows them all; typing filters them; anything
+ * else can be written too.
+ */
+function combo(input, options) {
+  const box = document.createElement('div')
+  box.className = 'combo'
+  input.replaceWith(box)
+  const toggle = document.createElement('button')
+  toggle.type = 'button'
+  toggle.className = 'combo-toggle'
+  toggle.tabIndex = -1
+  toggle.setAttribute('aria-label', 'Ver las opciones')
+  toggle.innerHTML = icon('down')
+  const list = document.createElement('ul')
+  list.className = 'combo-list'
+  list.setAttribute('role', 'listbox')
+  list.hidden = true
+  box.append(input, toggle, list)
+  input.setAttribute('role', 'combobox')
+  input.setAttribute('aria-expanded', 'false')
+  let shown = []
+  let active = -1
+
+  const hide = () => {
+    list.hidden = true
+    input.setAttribute('aria-expanded', 'false')
+    active = -1
+  }
+  const mark = () => {
+    list.querySelectorAll('li').forEach((li, i) => li.classList.toggle('active', i === active))
+    list.children[active]?.scrollIntoView({ block: 'nearest' })
+  }
+  const show = (all) => {
+    const q = norm(input.value)
+    shown = all || !q || options.some((o) => norm(o) === q) ? options : options.filter((o) => norm(o).includes(q))
+    if (!shown.length) return hide()
+    list.innerHTML = shown.map((o, i) => `<li role="option" data-i="${i}"${norm(o) === q ? ' class="on"' : ''}>${esc(o)}</li>`).join('')
+    list.hidden = false
+    input.setAttribute('aria-expanded', 'true')
+    active = -1
+    // -- Upwards when it doesn't fit below, inside the sheet that scrolls.
+    const area = (box.closest('.sheet') ?? document.documentElement).getBoundingClientRect()
+    const r = box.getBoundingClientRect()
+    const below = Math.min(area.bottom, innerHeight) - r.bottom
+    box.classList.toggle('up', below < Math.min(list.scrollHeight, 220) + 12 && r.top - Math.max(area.top, 0) > below)
+  }
+  const pick = (i) => {
+    input.value = shown[i]
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    hide()
+  }
+
+  input.addEventListener('focus', () => show(true))
+  input.addEventListener('input', (e) => e.isTrusted && show(false))
+  input.addEventListener('blur', () => setTimeout(hide, 120))
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (list.hidden) return show(true)
+      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length
+      mark()
+    } else if (e.key === 'Enter' && !list.hidden && active >= 0) {
+      e.preventDefault()
+      pick(active)
+    } else if (e.key === 'Escape' && !list.hidden) {
+      e.stopPropagation() // -- closes the list, not the sheet
+      hide()
+    }
+  })
+  toggle.addEventListener('mousedown', (e) => {
+    e.preventDefault()
+    if (!list.hidden) return hide()
+    input.focus()
+    show(true)
+  })
+  list.addEventListener('mousedown', (e) => {
+    const li = e.target.closest('li')
+    if (!li) return
+    e.preventDefault()
+    pick(Number(li.dataset.i))
+  })
 }
 
 function confirmSheet({ title, text, ok, danger = false }) {
@@ -906,8 +1001,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       </div>
 
       <label class="field" data-field="category"><span>Categoría</span>
-        <input name="category" maxlength="40" value="${esc(s.category ?? '')}" placeholder="Opcional: elige una o escribe una nueva" list="catList" autocomplete="off">
-        <datalist id="catList">${categories().map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+        <input name="category" maxlength="40" value="${esc(s.category ?? '')}" placeholder="Opcional: elige una o escribe una nueva" autocomplete="off">
       </label>
 
       ${isKd ? '' : `<div class="field" data-field="kind"><span>Qué es</span>${seg('kind', [['web', 'Servicio'], ['link', 'Enlace']], s.kind === 'link' ? 'link' : 'web')}
@@ -975,10 +1069,11 @@ function editService(existing, defaults = NEW_DEFAULTS) {
         <button class="btn primary" type="submit">${existing ? 'Guardar' : 'Añadir'}</button>
       </div>
       ${existing ? '<button class="btn ghost-danger" type="button" data-delete>Quitar servicio</button>' : ''}
-    </form>`)
+    </form>`, { keepOpen: true })
 
   const form = $('form', el)
   const F = new Proxy({}, { get: (_, key) => form.elements.namedItem(key) })
+  combo(F.category, categories())
   const values = { kind: s.kind, target: s.target, mode: s.mode }
 
   const sync = () => {

@@ -405,6 +405,29 @@ body::after {
 .icon-url input { flex: 1; min-width: 0; }
 .btn.ghost-danger { color: var(--danger); background: transparent; border-color: color-mix(in srgb, var(--danger) 35%, transparent); width: 100%; margin-top: 10px; }
 
+/* -- A text box with its list of suggestions (the category): in the page's style, not the browser's. */
+.combo { position: relative; }
+.field .combo input { padding-right: 48px; }
+.combo-toggle {
+  position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center;
+  color: var(--text-3); transition: color .2s, background-color .2s, transform .25s var(--ease);
+}
+.combo-toggle:hover { color: var(--text); background: var(--line); }
+.combo-toggle svg { width: 18px; height: 18px; }
+.combo:has(input[aria-expanded="true"]) .combo-toggle { color: var(--accent-text); transform: translateY(-50%) rotate(180deg); }
+.combo-list {
+  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 5;
+  max-height: 220px; overflow-y: auto; margin: 0; padding: 6px; list-style: none;
+  border-radius: 16px; border: 1px solid var(--line-strong); background: var(--bg-2); box-shadow: var(--shadow-lift);
+  animation: combo-in .16s var(--ease);
+}
+.combo.up .combo-list { top: auto; bottom: calc(100% + 6px); }
+@keyframes combo-in { from { opacity: 0; transform: translateY(-4px); } }
+.combo-list li { padding: 10px 12px; border-radius: 10px; font-size: 15px; font-weight: 550; cursor: pointer; }
+.combo-list li:hover, .combo-list li.active { background: var(--line-strong); }
+.combo-list li.on { color: var(--accent-text); }
+
 /* ── wake link sheet ───────────────────────────────────────── */
 
 .kv { display: grid; gap: 10px; margin-bottom: 16px; }
