@@ -59,7 +59,7 @@ done
     echo "Alpine $(cat /etc/alpine-release), kernel $(uname -r)"
     echo "Contents:$present"
     echo
-    echo "Restore: doas sh scripts/restore-backup.sh <this .tar.gz> (see COPIAS.md)"
+    echo "Restore: doas sh scripts/restore-backup.sh <this .tar.gz> (see docs/COPIAS.md)"
 } > "$work/root/BACKUP-INFO.txt"
 apk info -v 2>/dev/null | sort > "$work/root/BACKUP-PACKAGES.txt" || true
 

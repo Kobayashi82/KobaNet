@@ -7,7 +7,7 @@
 #   echo "text" | projectai-telegram    sends it (exit 1 if it couldn't)
 #
 # Its settings (API keys, recipient) are in /etc/projectai/telegram.conf and the logged-in session in
-# /etc/projectai/telegram.session, both 600 root: the session gives full access to that account (AVISOS.md).
+# /etc/projectai/telegram.session, both 600 root: the session gives full access to that account (docs/AVISOS.md).
 import asyncio
 import getpass
 import os

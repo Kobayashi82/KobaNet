@@ -1,6 +1,6 @@
 #!/sbin/openrc-run
 # KobaNet: at boot, after the other services, starts projectai-boot in the background: it emails you that the VPS
-# has restarted and how everything came back (AVISOS.md). Installed as /etc/init.d/projectai-boot by install.sh.
+# has restarted and how everything came back (docs/AVISOS.md). Installed as /etc/init.d/projectai-boot by install.sh.
 
 name="projectai-boot"
 description="Aviso por correo de que el VPS ha arrancado"

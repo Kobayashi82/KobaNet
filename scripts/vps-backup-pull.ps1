@@ -1,6 +1,6 @@
 # KobaNet: brings the VPS backups (/var/backups/projectai, made every night by projectai-backup) to this PC.
 # Downloads the ones it doesn't have yet, checks their SHA-256, keeps the last $Keep and warns (a window) when
-# something fails or the newest backup is too old. Windows PowerShell 5.1; a scheduled task runs it (COPIAS.md).
+# something fails or the newest backup is too old. Windows PowerShell 5.1; a scheduled task runs it (docs/COPIAS.md).
 #
 #   powershell -ExecutionPolicy Bypass -File vps-backup-pull.ps1 [-Dest <folder>] [-Server <ssh host>] [-Keep 30]
 param(

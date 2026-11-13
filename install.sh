@@ -916,7 +916,7 @@ if [ "$FILEBROWSER" = yes ]; then
     system_user filebrowser /var/lib/filebrowser
 
     # -- The program: one static binary from its GitHub releases (Alpine has no package), checked against its sums.
-    # -- The project is archived since 2026-09: this keeps the last release (FILEBROWSER.md).
+    # -- The project is archived since 2026-09: this keeps the last release (docs/FILEBROWSER.md).
     installed=$(/usr/local/bin/filebrowser version 2>/dev/null | grep -o 'v[0-9][0-9.]*' | head -n1 || true)
     latest=$(curl -fsSL https://api.github.com/repos/filebrowser/filebrowser/releases/latest |
         grep -o '"tag_name": *"v[0-9.]*"' | grep -o 'v[0-9.]*' || true)
@@ -940,10 +940,10 @@ if [ "$FILEBROWSER" = yes ]; then
     else
         ok "FileBrowser $installed (al día)"
     fi
-    warn "FileBrowser está archivado desde 2026-09: sin más arreglos de seguridad (Authelia delante lo protege; ver FILEBROWSER.md)"
+    warn "FileBrowser está archivado desde 2026-09: sin más arreglos de seguridad (Authelia delante lo protege; ver docs/FILEBROWSER.md)"
 
     # -- Its files, on a disk of their own (an ext4 image): when it's full, FileBrowser says so and the VPS doesn't
-    # -- notice. Made once; to change its size later, see FILEBROWSER.md.
+    # -- notice. Made once; to change its size later, see docs/FILEBROWSER.md.
     img=/var/lib/archivos.img
     mnt=/srv/archivos
     fb_mb=${FILEBROWSER_MB:-1024}
@@ -1005,7 +1005,7 @@ install -m 755 config/backup/projectai-backup /etc/periodic/daily/projectai-back
 install -d -o root -g "$ADMIN_USER" -m 750 /var/backups/projectai
 rc-update add crond default >/dev/null 2>&1 || true
 rc-service crond start >/dev/null 2>&1 || true
-ok "Cada día a las 02:00 en /var/backups/projectai (las últimas ${BACKUP_KEEP:-3}; el PC se las lleva, ver COPIAS.md)"
+ok "Cada día a las 02:00 en /var/backups/projectai (las últimas ${BACKUP_KEEP:-3}; el PC se las lleva, ver docs/COPIAS.md)"
 
 # ── notices and weekly updates ───────────────────────────────────────
 
@@ -1047,7 +1047,7 @@ if [ "$MAIL" = yes ]; then
     fi
     if [ -n "${NOTIFY_TO:-}" ]; then
         if [ -n "$notify_new" ]; then
-            printf 'A partir de ahora este VPS te escribe aquí cuando algo falla, cuando se arregla y cuando se\nactualiza (los sábados por la noche). Ver AVISOS.md.\n' |
+            printf 'A partir de ahora este VPS te escribe aquí cuando algo falla, cuando se arregla y cuando se\nactualiza (los sábados por la noche). Ver docs/AVISOS.md.\n' |
                 /usr/local/sbin/projectai-notify "Avisos activados" && ok "Correo de prueba enviado a $NOTIFY_TO" ||
                 warn "No se pudo enviar el correo de prueba a $NOTIFY_TO (¿maddy en marcha?)"
         fi
@@ -1136,7 +1136,7 @@ if [ "$MAIL" = yes ]; then
     ip4=$(ip -4 -o addr show dev "$ext" 2>/dev/null | awk '{ split($4, a, "/"); print a[1]; exit }')
     cat <<EOF
   Correo:           IMAP mail.$DOMAIN:993 (SSL/TLS) · SMTP mail.$DOMAIN:587 (STARTTLS) · usuario: la dirección entera
-                    webmail: $([ "$WEBMAIL" = yes ] && echo "https://mail.$DOMAIN (ver CORREO.md)" || echo 'no (WEBMAIL=no)')
+                    webmail: $([ "$WEBMAIL" = yes ] && echo "https://mail.$DOMAIN (ver docs/CORREO.md)" || echo 'no (WEBMAIL=no)')
                     otro buzón: doas -u maddy maddy creds create x@$DOMAIN && doas -u maddy maddy imap-acct create x@$DOMAIN
     DNS del correo: A    mail    → ${ip4:-<IP del VPS>}
                     MX   @       → mail.$DOMAIN (prioridad 10)
@@ -1149,7 +1149,7 @@ fi
 if [ "$GITEA" = yes ]; then
     cat <<EOF
   Gitea:            https://gitea.$DOMAIN (DNS: CNAME gitea → $DOMAIN, si no tienes el comodín *)
-                    espejos desde el Gitea de casa: ver GITEA.md
+                    espejos desde el Gitea de casa: ver docs/GITEA.md
 EOF
     [ -z "$gitea_pass" ] || cat <<EOF
                     entra como $gitea_admin con la contraseña  $gitea_pass  (te pedirá cambiarla)
@@ -1158,13 +1158,13 @@ fi
 if [ "$VAULTWARDEN" = yes ]; then
     cat <<EOF
   Vaultwarden:      https://vault.$DOMAIN (DNS: CNAME vault → $DOMAIN, si no tienes el comodín *)
-                    tu cuenta: https://vault.$DOMAIN/admin (con Authelia) → Users → Invite User (ver VAULTWARDEN.md)
+                    tu cuenta: https://vault.$DOMAIN/admin (con Authelia) → Users → Invite User (ver docs/VAULTWARDEN.md)
 EOF
 fi
 if [ "$FILEBROWSER" = yes ]; then
     cat <<EOF
   FileBrowser:      https://drive.$DOMAIN (DNS: CNAME drive → $DOMAIN, si no tienes el comodín *)
-                    con tu login de Authelia; archivos en /srv/archivos (${FILEBROWSER_MB:-1024} MB, sin copia: FILEBROWSER.md)
+                    con tu login de Authelia; archivos en /srv/archivos (${FILEBROWSER_MB:-1024} MB, sin copia: docs/FILEBROWSER.md)
 EOF
 fi
 cat <<EOF

@@ -1,0 +1,66 @@
+# Avisos y actualizaciones
+
+El VPS te avisa por correo (y, si quieres, por Telegram) cuando algo falla, y se mantiene actualizado solo.
+
+## Qué te avisa
+
+- **Cada 15 minutos revisa** que los servicios estén en marcha, que haya disco y memoria, y que la copia de la noche
+  se haya hecho. **Solo te escribe cuando algo cambia**: un problema nuevo o uno que se ha resuelto. Si un problema
+  sigue igual, no repite el aviso.
+- **Un servicio parado lo intenta arrancar** antes de avisarte. Si arranca, te llega «Servicio rearrancado»; si no,
+  «Problema en el VPS».
+- **Cada vez que el VPS arranca** te llega «VPS reiniciado» con el estado de los servicios. Si el reinicio no lo
+  pediste tú ni la actualización, dice «sin pedirlo» (por ejemplo, mantenimiento de Clouding).
+- **Si la copia de la noche falla**, también te avisa.
+
+Los correos salen de `vps@tudominio.net` y llegan a tu buzón (o a `NOTIFY_TO` de `/etc/projectai/projectai.conf`).
+
+> **Límites:** si se cae el correo, el aviso llega por Telegram (si lo tienes) o cuando el correo vuelva. Si se cae
+> el VPS entero no puede avisar: te enteras porque el PC deja de bajar las copias ([COPIAS](COPIAS.md)).
+
+## Actualizaciones
+
+- **Los sábados a las 03:00** actualiza los paquetes de Alpine, reinicia los servicios y te cuenta qué ha cambiado.
+- **Si hay kernel nuevo, reinicia el VPS** un minuto después. Vuelve en unos 30 segundos y te llega «VPS
+  reiniciado». **Si ese aviso no llega, algo no ha arrancado bien.** Para que no reinicie solo:
+  `AUTO_REBOOT=no` en `projectai.conf`.
+- Ejecutar `install.sh` también actualiza, y además trae las versiones nuevas de Authelia, el webmail y FileBrowser.
+- El salto de versión de Alpine (3.23 → 3.24…) nunca se hace solo: es a mano.
+- `doas reboot` no pide contraseña (solo eso, sin opciones).
+
+## Telegram
+
+Los avisos también por Telegram: llegan al momento al móvil y **funcionan aunque el correo esté caído**.
+
+El VPS usa **una cuenta de Telegram solo para esto** (con su propio número) y desde ella te escribe a tu cuenta
+personal. Para montarlo (pregunta 10 del instalador, o cuando quieras con `doas projectai-telegram --setup`):
+
+1. En **https://my.telegram.org**, con la cuenta de avisos: *API development tools* → crea una aplicación (cualquier
+   nombre). Te da un **api_id** y un **api_hash**.
+2. El asistente te pide esos dos datos, tu **@usuario personal**, el número de la cuenta de avisos, el **código** que
+   le llega y, si tiene, su contraseña de verificación en dos pasos.
+3. Te llega «✅ Avisos del VPS activados».
+
+> **La sesión da acceso completo a esa cuenta**, por eso la cuenta es solo para esto. Sale en *Ajustes →
+> Dispositivos* de esa cuenta como «KobaNet VPS» (o «ProjectAI VPS» si se inició antes del cambio de nombre): si
+> crees que se ha visto comprometida, ciérrala ahí y vuelve a ejecutar `--setup`.
+
+## Día a día
+
+| Para | Haz |
+|---|---|
+| Mandarte un aviso de prueba | `echo prueba \| doas /usr/local/sbin/projectai-notify "Prueba"` |
+| Revisar ahora | `doas /etc/periodic/15min/projectai-check` |
+| Actualizar ahora | `doas /etc/periodic/weekly/projectai-upgrade` |
+| Ver qué se ha avisado | `grep projectai-notify /var/log/messages` |
+| Rehacer la sesión de Telegram o cambiar a quién escribe | `doas projectai-telegram --setup` |
+| Quitar Telegram | `TELEGRAM=no` en `projectai.conf`, y cierra la sesión en *Dispositivos* de esa cuenta |
+
+## Si algo falla
+
+| Síntoma | Qué hacer |
+|---|---|
+| No llega ningún aviso | Manda uno de prueba y mira `grep projectai-notify /var/log/messages`. ¿Está en spam? ¿maddy en marcha? |
+| No llega por Telegram | El mismo registro dice por qué. Si es «la sesión no está iniciada»: `doas projectai-telegram --setup`. |
+| «could not send» en el registro | Borra `/etc/projectai/notify.conf` y vuelve a ejecutar `install.sh` (crea la cuenta de envío otra vez). |
+| Tras un reinicio no llega «VPS reiniciado» | Si `ssh VPS` funciona, mira `rc-status`. Si no, entra por la consola de Clouding. |
