@@ -396,6 +396,17 @@ function tileHTML(s, n) {
       </div>`
 }
 
+// -- A favicon that didn't come (the service was just added, or was down): asked for again once, when the service
+// -- answers, without drawing the tiles again.
+const favRetried = new Set()
+function retryFavicon(s, tile) {
+  if (!s.up || s.icon || !s.id || s.kind === 'kdesktop' || favRetried.has(s.id)) return
+  const box = tile.querySelector('.tile-icon')
+  if (!box || box.classList.contains('has-img') || box.querySelector('img.fav')) return
+  favRetried.add(s.id)
+  box.insertAdjacentHTML('beforeend', `<img class="fav" src="api/favicon/${s.id}?v=${encodeURIComponent(favKey(s))}&r=${Date.now()}" alt="">`)
+}
+
 function renderServices() {
   // -- Mid-drag the tiles are being moved by hand: a state update waits until it ends.
   if (drag?.started) return
@@ -415,10 +426,12 @@ function renderServices() {
       const line = tile.querySelector('.tile-busy')
       if (line.textContent !== busy) line.textContent = busy
       line.hidden = !busy
+      retryFavicon(s, tile)
     }
     return
   }
   tilesKey = key
+  favRetried.clear()
   let n = 0
   const sections = []
   // -- First the services without a category, at the top and with no title; then each category, as in KobaWeb.

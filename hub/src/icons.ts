@@ -183,7 +183,8 @@ async function readMeta(id: string): Promise<Meta | null> {
     }
 }
 
-/** The <link rel="icon"> of a page, biggest first; apple-touch-icon counts as 180 px. */
+/** The <link rel="icon"> of a page, biggest first; apple-touch-icon counts as 180 px and an SVG as 512 (it looks
+ *  sharp at any size), the same choice KobaWeb makes. */
 function iconLinks(html: string, base: string): string[] {
     const found: { size: number; href: string }[] = []
     for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
@@ -194,9 +195,12 @@ function iconLinks(html: string, base: string): string[] {
         const relText = (rel[2] ?? rel[3] ?? rel[4] ?? '').toLowerCase()
         if (!/\bicon\b|apple-touch-icon/.test(relText) || /mask-icon/.test(relText)) continue
         const sizes = /(\d+)x\d+/.exec((attr('sizes')?.[2] ?? attr('sizes')?.[3] ?? '') || '')
-        const size = sizes ? Number(sizes[1]) : relText.includes('apple-touch-icon') ? 180 : 32
+        const hrefText = href[2] ?? href[3] ?? href[4] ?? ''
+        const type = attr('type')
+        const svg = /\.svg(\?|#|$)/i.test(hrefText) || /svg/i.test(type?.[2] ?? type?.[3] ?? type?.[4] ?? '')
+        const size = svg ? 512 : sizes ? Number(sizes[1]) : relText.includes('apple-touch-icon') ? 180 : 32
         try {
-            found.push({ size, href: new URL(href[2] ?? href[3] ?? href[4] ?? '', base).href })
+            found.push({ size, href: new URL(hrefText, base).href })
         } catch {
             // -- a broken href: skipped
         }
@@ -256,7 +260,9 @@ export async function favicon(s: Service, up: boolean): Promise<{ data: Buffer; 
     if (meta && meta.origin !== origin) meta = null
     const age = meta ? Date.now() - meta.checked : Infinity
     const due = !meta || (meta.ext ? age > FRESH_MS : age > RETRY_MS)
-    if (due && up) {
+    // -- Never looked for (a service just added, whose state isn't known yet): looked for now, whether it answers or
+    // -- not; if it doesn't, it's tried again once it does.
+    if (due && (up || !meta)) {
         let job = inflight.get(s.id)
         if (!job) {
             job = refresh(s, origin, meta).catch(() => undefined).finally(() => inflight.delete(s.id))
