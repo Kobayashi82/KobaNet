@@ -904,7 +904,7 @@ function setEditing(on) {
   const toggle = $('#editToggle')
   toggle.setAttribute('aria-pressed', String(editing))
   toggle.setAttribute('aria-label', editing ? t('Terminar') : t('Editar servicios'))
-  toggle.title = editing ? '' : t('Editar')
+  toggle.title = editing ? t('Terminar') : t('Editar')
   // -- Editing shows every tile (the order is saved from the screen): the search is cleared and put away.
   if (editing) setQuery('')
   $('#finder').hidden = editing
@@ -1592,7 +1592,7 @@ function applyTexts() {
   $('#langSw').title = t('Idioma')
   $('#editToggle').innerHTML = `${icon('edit')}<span>${t('Hecho')}</span>`
   $('#editToggle').setAttribute('aria-label', editing ? t('Terminar') : t('Editar servicios'))
-  $('#editToggle').title = editing ? '' : t('Editar')
+  $('#editToggle').title = editing ? t('Terminar') : t('Editar')
   $('#wakeLinkBtn').innerHTML = `${icon('power')}<span>${t('Encender desde K-Desktop')}</span>`
   $('#wakeLinkBtn').title = t('Encender desde K-Desktop')
   $('#reloadBtn').innerHTML = `${icon('refresh')}<span>${t('Recargar Caddy')}</span>`

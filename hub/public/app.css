@@ -118,14 +118,10 @@ body::after {
 .ghost:hover { color: var(--kw-text); background: var(--kw-card); border-color: var(--kw-line); }
 .ghost:active { transform: scale(.95); }
 .ghost span { display: none; font-size: 13.5px; font-weight: 600; }
-.editing .ghost {
-  padding: 0 18px; color: var(--kw-accent-ink); border-color: transparent;
-  background: linear-gradient(180deg, #ffd35c, var(--kw-accent));
-  box-shadow: 0 6px 20px -8px rgba(255, 200, 61, .7), inset 0 1px 0 rgba(255, 255, 255, .35);
-}
-.editing .ghost:hover { background: linear-gradient(180deg, #ffdb78, #ffce4f); }
-.editing .ghost svg { display: none; }
-.editing .ghost span { display: inline; }
+/* -- Editing: the same pencil, marked in amber (no «Hecho» text). */
+.editing .ghost { color: var(--kw-accent); background: var(--kw-accent-soft); border-color: var(--kw-accent-line); box-shadow: 0 0 18px -6px rgba(255, 200, 61, .45); }
+.editing .ghost:hover { color: var(--kw-accent); background: rgba(255, 200, 61, .2); border-color: var(--kw-accent); }
+.editing .ghost span { display: none; }
 
 .top-actions .edit-tools { display: flex; gap: 4px; margin-right: 4px; animation: kw-fade .3s; }
 /* -- The edit tools: only their icon (the name is in their tooltip). */
