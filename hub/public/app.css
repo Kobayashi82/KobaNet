@@ -24,7 +24,7 @@
 .st-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--kw-faint); transition: background .4s; }
 .st.on .st-dot { background: #5fd38d; box-shadow: 0 0 8px rgba(95, 211, 141, .55); }
 .st.warn .st-dot { background: #fbbf24; }
-/* -- Something that should be there and isn't (the Raspberry offline: the PC can't be woken from outside): red. */
+/* -- Off or offline (the PC off, the Raspberry without connection): red. */
 .st.down .st-dot { background: #ff6b6b; box-shadow: 0 0 8px rgba(255, 107, 107, .6); }
 .st.busy .st-dot { background: var(--kw-accent); animation: pulse 1s infinite; }
 .st-act {

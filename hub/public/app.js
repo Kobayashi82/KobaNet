@@ -161,11 +161,11 @@ function renderPc() {
   } else if (pc.lan === true) {
     kind = 'warn'; text = 'Sin túnel'; detail = 'Está encendido en casa, pero su WireGuard no responde'
   } else if (!rpi.online) {
-    kind = 'off'; text = 'Apagado'; detail = 'La Raspberry no está conectada: ahora no se puede encender'
+    kind = 'down'; text = 'Apagado'; detail = 'La Raspberry no está conectada: ahora no se puede encender'
   } else if (pc.wakeTimedOut) {
     kind = 'warn'; text = 'Apagado · no respondió'; detail = 'No respondió al último intento de encenderlo. ¿Wake-on-LAN activado?'
   } else {
-    kind = 'off'; text = 'Apagado'; detail = 'Se puede encender desde aquí'
+    kind = 'down'; text = 'Apagado'; detail = 'Se puede encender desde aquí'
   }
   // -- «Encender» only while it can be done (off, the Raspberry connected, not already waking it).
   const action = !pc.online && pc.lan !== true && rpi.online && !pc.waking
