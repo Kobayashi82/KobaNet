@@ -1,5 +1,5 @@
 # ProjectAI on the VPS: /etc/projectai/projectai.conf (600, root); the services read it from there.
-# install.sh creates it from this file the first time and asks for DOMAIN and ADMIN_USER (and WG_IMPORT, MAIL…).
+# install.sh creates it from this file the first time and asks for DOMAIN and ADMIN_USER (and WG_IMPORT, MAIL, GITEA…).
 
 # Your domain (mydomain.net, auth.mydomain.net, *.mydomain.net → this VPS).
 DOMAIN=mydomain.net
@@ -47,3 +47,7 @@ MAIL=
 # file): it lives only in /etc/maddy/relay.conf (640 root:maddy). Brevo: smtp-relay.brevo.com:2525.
 MAIL_RELAY=
 MAIL_RELAY_USER=
+
+# Gitea at https://gitea.DOMAIN: yes | no. Empty: install.sh asks. Meant as a mirror of the Gitea at home (push
+# mirrors on every commit; GITEA.md). No Authelia in front: git can't pass it, Gitea has its own login.
+GITEA=

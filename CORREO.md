@@ -104,7 +104,7 @@ Resolve-DnsName -Type TXT _dmarc.tudominio.net  -Server dns1.registrar-servers.c
 
 ## 5. El instalador
 
-En el VPS, `doas ./install.sh` (ver [INSTALAR.md](INSTALAR.md)). El correo es la **pregunta 6/6**. Si ProjectAI ya
+En el VPS, `doas ./install.sh` (ver [INSTALAR.md](INSTALAR.md)). El correo es la **pregunta 6/7**. Si ProjectAI ya
 estaba instalado, al volver a ejecutarlo solo pregunta esto.
 
 | Pregunta | Qué responder |

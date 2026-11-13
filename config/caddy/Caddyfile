@@ -62,5 +62,16 @@ mail.{$DOMAIN} {
 }
 # @mail:end
 
+# @gitea:begin  (install.sh leaves this block out when GITEA isn't yes)
+# Gitea (mirror of the one at home). No Authelia: git clients can't pass its login; Gitea has its own.
+gitea.{$DOMAIN} {
+	import security_headers
+	request_body {
+		max_size 2GB
+	}
+	reverse_proxy 127.0.0.1:3000
+}
+# @gitea:end
+
 # Services at <subdominio>.mydomain.net (added from the page):
 # @hub:sites

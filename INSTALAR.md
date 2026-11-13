@@ -24,7 +24,8 @@ Pasos en orden, desde crear el VPS hasta tenerlo todo funcionando. Se tarda unos
 
 - `tudominio.net`
 - `auth.tudominio.net`
-- `*.tudominio.net` (para los servicios por subdominio)
+- `*.tudominio.net` (para los servicios por subdominio; también cubre `gitea.tudominio.net`. Sin el comodín, un
+  `CNAME` por cada subdominio: `gitea` → `tudominio.net`)
 
 **Si vas a montar el correo**, además (guía completa, con Brevo y el cliente: [CORREO.md](CORREO.md)) (en Namecheap:
 *Advanced DNS*; el MX va en *Mail Settings* → *Custom MX*):
@@ -77,6 +78,7 @@ Todas van al principio. Después instala solo, sin preguntar nada más.
 | 4 | **WireGuard** | **1** pegar tu `wg0.conf` antiguo: lo pegas entero y pulsas **Ctrl-D** en una línea vacía. **2** si ya lo copiaste al VPS, su ruta. **3** si empiezas de cero. |
 | 5 | **Contraseña de la web** | La de `https://tudominio.net`, con el mismo nombre de usuario. Puede ser la misma del paso 1 u otra. |
 | 6 | **Correo** | **1** sí o **2** no. Si sí: tu dirección (lo de antes de `@tudominio.net`), su contraseña (la del paso 1 u otra) y por dónde se envía: **1** Brevo, **2** otro relay o **3** ninguno (solo recibir). Con relay, su usuario y su clave SMTP. |
+| 7 | **Gitea** | **1** sí o **2** no. Si sí: tu usuario de administrador, **el mismo que en el Gitea de casa** (así los espejos quedan en las mismas rutas). La contraseña la genera él. |
 
 Lo que hace después, solo, en este orden:
 
@@ -88,6 +90,8 @@ Lo que hace después, solo, en este orden:
 5. Monta WireGuard, Authelia, Caddy y el hub, y los arranca. Arrancarán solos cada vez que se encienda el VPS.
 6. Si elegiste correo: monta maddy con tu buzón. Caddy saca el certificado de `mail.tudominio.net` y un script diario
    se lo pasa a maddy. Si el DNS de `mail` aún no apunta al VPS, maddy arranca solo en cuanto haya certificado.
+7. Si elegiste Gitea: lo monta en `https://gitea.tudominio.net` con tu administrador, y en el resumen final te
+   enseña su contraseña (apúntala; al entrar te pide cambiarla). Después, los espejos: [GITEA.md](GITEA.md).
 
 Al final hace unas comprobaciones y te enseña un resumen.
 
@@ -199,6 +203,7 @@ doas ./scripts/add-user.sh --password Kobayashi82  # cambiar la contraseña de l
 doas -u maddy maddy creds create otro@tudominio.net && doas -u maddy maddy imap-acct create otro@tudominio.net  # otro buzón
 doas -u maddy maddy creds password tú@tudominio.net   # cambiar la contraseña del correo
 doas vi /etc/maddy/aliases && doas rc-service maddy reload   # alias: «contacto@tudominio.net: tú@tudominio.net»
+tail -f /var/log/gitea/gitea.log                  # registros de Gitea
 ```
 
 El repositorio queda en `/root/ProjectAI`: por eso se actualiza con `doas sh -c '…'`. Si al actualizar falta algún
@@ -218,3 +223,4 @@ ajuste nuevo (como `MAIL` la primera vez), lo pregunta.
 - **El correo no llega o no sale:** `doas grep -E 'maddy|maddy-certs' /var/log/messages`. Si maddy no arranca por el
   certificado, comprueba que `mail.tudominio.net` apunta al VPS y ejecuta `doas /etc/periodic/daily/maddy-certs`. Lo
   enviado por el relay se ve en su panel (en Brevo: *Transaccional → Registros*).
+- **Gitea no carga o los espejos fallan:** ver «Si algo falla» en [GITEA.md](GITEA.md).

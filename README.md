@@ -12,6 +12,7 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
    projectai-hub       la página (127.0.0.1:4000)
    projectai-authelia  inicio de sesión (127.0.0.1:9091)
    maddy               tu correo (opcional): recibe en 25, IMAPS 993, envía por 587 → relay
+   gitea               copia de tus repos (opcional), espejo del Gitea de casa (127.0.0.1:3000)
    sshd + fail2ban
                     │ túnel WireGuard
         ┌───────────┴────────────┐
@@ -40,20 +41,23 @@ por WireGuard. Con el aspecto de K-Desktop, siempre en oscuro.
 | `config/wireguard/nat.sh` | Los puertos que van directos a una máquina (SSH al PC y a la RPi, Sunshine). |
 | `config/ssh/`, `config/fail2ban/` | SSH solo con llave y sin root; baneo de quien insiste. |
 | `config/maddy/` | El correo: `maddy.conf` (plantilla con `@DOMAIN@`) y `maddy-certs` (le pasa el certificado de Caddy). |
+| `config/gitea/app.ini` | Gitea (plantilla con `@DOMAIN@` y los secretos, que genera `install.sh`). |
 | `openrc/` | Los cuatro servicios: `projectai-wg`, `-authelia`, `-caddy`, `-hub`. |
-| `scripts/` | `add-user.sh` (usuarios de Authelia) y `wg-peer.sh` (máquinas nuevas en el túnel). |
+| `scripts/` | `add-user.sh` (usuarios de Authelia), `wg-peer.sh` (máquinas nuevas en el túnel) y `gitea-mirrors.mjs` (los espejos, desde el PC). |
 | `rpi/` | `k-wake` para la Raspberry: Python sin dependencias + servicio de systemd. |
 
 ## Instalación en el VPS
 
 > **Paso a paso detallado (qué hacer en Clouding, qué responder, qué comprobar antes de cerrar la sesión de root):
-> [INSTALAR.md](INSTALAR.md).** El correo (Namecheap, Brevo, el instalador y el cliente): **[CORREO.md](CORREO.md).**
+> [INSTALAR.md](INSTALAR.md).** El correo (Namecheap, Brevo, el instalador y el cliente): **[CORREO.md](CORREO.md).** Gitea y sus espejos:
+> **[GITEA.md](GITEA.md).**
 
 1. **Crea el VPS** con Alpine y tu llave SSH (en Clouding, «Seleccionar llave SSH»). Abre en su cortafuegos:
    `22/tcp`, `80/tcp`, `443/tcp+udp`, `51820/udp`, `2022/tcp`, `2023/tcp` y los de Sunshine (tabla de abajo); con
    correo, también `25/tcp`, `587/tcp` y `993/tcp`.
 2. **DNS:** `mydomain.net`, `auth.mydomain.net` y **`*.mydomain.net`** apuntando al VPS. Con correo: `mail` (A), MX,
-   SPF, DMARC y los DKIM del relay (detalle en [INSTALAR.md](INSTALAR.md)).
+   SPF, DMARC y los DKIM del relay (detalle en [INSTALAR.md](INSTALAR.md)). Con Gitea: `gitea` (lo cubre el `*`; si no
+   lo tienes, un CNAME).
 3. **Entra y ejecuta el instalador:**
 
 ```bash
@@ -76,6 +80,8 @@ La primera vez lo pregunta todo al principio y después instala sin preguntar na
 6. **Tu correo** (opcional): la dirección, su contraseña y el relay para enviar (Brevo, otro o ninguno), con su
    usuario y clave SMTP. La clave no se guarda en `projectai.conf` (lo leen los servicios): solo en
    `/etc/maddy/relay.conf` (640 root:maddy).
+7. **Gitea** (opcional): sí o no, y tu usuario de administrador (el mismo que en el Gitea de casa). La contraseña la
+   genera y te la enseña al final; Gitea te pide cambiarla al entrar.
 
 Lo guarda en `/etc/projectai/projectai.conf` (el resto de ajustes ya traen valores y se pueden cambiar ahí) y no lo
 vuelve a preguntar: al ejecutarlo otra vez solo pregunta lo que falte. Si ya tienes tu usuario con su llave, ejecútalo
@@ -96,6 +102,8 @@ con `doas ./install.sh` y se salta esos pasos.
 7. **El correo** (si lo elegiste): maddy con tu buzón. Caddy saca el certificado de `mail.mydomain.net` y
    `/etc/periodic/daily/maddy-certs` se lo copia a maddy (y lo arranca si estaba esperándolo). Clouding bloquea los
    puertos 25 y 587 de salida: se envía por el relay en el 2525.
+8. **Gitea** (si lo elegiste) en `https://gitea.mydomain.net`, sin Authelia delante (git no puede pasar su login;
+   Gitea tiene el suyo y nadie puede registrarse). Los espejos se añaden desde el PC: [GITEA.md](GITEA.md).
 
 Para actualizar: `git pull && doas ./install.sh`. No toca claves, usuarios, secretos, servicios ni certificados.
 

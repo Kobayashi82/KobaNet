@@ -97,7 +97,7 @@ trap '[ -z "$wg_tmp" ] || rm -f "$wg_tmp"' EXIT
 # -- 1. Your user and its password (the password is for doas: SSH won't take it).
 if ! echo "${ADMIN_USER:-}" | grep -Eq "$USER_RE" || [ "$ADMIN_USER" = root ]; then
     interactive "Falta ADMIN_USER en $CONF"
-    say "1/6 · Tu usuario en el VPS"
+    say "1/7 · Tu usuario en el VPS"
     caller=${DOAS_USER:-${SUDO_USER:-}}
     [ "$caller" != root ] || caller=
     ask "Nombre (el único que podrá entrar por SSH)" "$caller" "$USER_RE" "Solo minúsculas, números, - y _ (y no root)"
@@ -109,7 +109,7 @@ user_pw=$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $2 }' /etc/shadow)
 case "$user_pw" in
     '' | '!'* | '*'*)
         interactive "$ADMIN_USER no tiene contraseña"
-        [ -n "$asked" ] || say "1/6 · Tu usuario en el VPS"
+        [ -n "$asked" ] || say "1/7 · Tu usuario en el VPS"
         echo "  La contraseña de $ADMIN_USER sirve para doas (por SSH se entra solo con la llave)."
         ask_secret "Contraseña de $ADMIN_USER"
         user_pass=$answer
@@ -123,7 +123,7 @@ home=${home:-/home/$ADMIN_USER}
 keys="$home/.ssh/authorized_keys"
 if [ ! -s "$keys" ]; then
     interactive "$ADMIN_USER no tiene llave SSH"
-    say "2/6 · Tu llave SSH (solo se podrá entrar con ella)"
+    say "2/7 · Tu llave SSH (solo se podrá entrar con ella)"
     if [ -s /root/.ssh/authorized_keys ]; then
         choose "¿Qué llave usará $ADMIN_USER?" "Pegar una llave pública (la .pub de tu ordenador)" \
             "La de root (la que pusiste al crear el VPS)" "Generar una nueva aquí (te digo dónde queda la privada)"
@@ -147,7 +147,7 @@ fi
 # -- 3. The domain.
 if ! echo "${DOMAIN:-}" | grep -Eq "$DOMAIN_RE" || [ "$DOMAIN" = mydomain.net ]; then
     interactive "Falta DOMAIN en $CONF"
-    say "3/6 · Tu dominio"
+    say "3/7 · Tu dominio"
     ask "Dominio (sin www ni https)" "" "$DOMAIN_RE" "No parece un dominio (ej. kobayashi82.net)"
     DOMAIN=$answer
     set_conf DOMAIN "$DOMAIN"
@@ -161,7 +161,7 @@ if [ ! -f /etc/wireguard/wg0.conf ]; then
         wg_src=$WG_IMPORT
     else
         interactive "Falta la configuración de WireGuard"
-        say "4/6 · WireGuard"
+        say "4/7 · WireGuard"
         choose "¿Traes el wg0.conf de antes? (conserva claves y peers: el PC y la Raspberry no cambian nada)" \
             "Pegar su contenido" "Está en un fichero de este VPS" "No: claves nuevas (los peers se añaden luego con wg-peer.sh)"
         case $choice in
@@ -193,7 +193,7 @@ fi
 # -- 5. Your user on the web (Authelia): its name (yours on the VPS is only the suggestion) and its password.
 if [ ! -s /var/lib/authelia/users.yml ]; then
     interactive "Falta el usuario de Authelia"
-    say "5/6 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
+    say "5/7 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
     KEEP_CASE=1
     ask "Usuario de la web (mayúsculas o minúsculas da igual al entrar)" "$ADMIN_USER" '^[A-Za-z0-9._-]{1,64}$' "Solo letras, números, punto, guion y guion bajo"
     KEEP_CASE=
@@ -210,7 +210,7 @@ fi
 # -- 6. Your own mail (maddy): whether you want it, your mailbox, and the relay it sends through.
 # -- The relay's key is never kept in projectai.conf (the services read that file): only in /etc/maddy/relay.conf.
 relay_conf_key() { [ -r /etc/maddy/relay.conf ] && awk '$1 == "auth" && $2 == "plain" { print $4 }' /etc/maddy/relay.conf; }
-mail_say() { [ -n "$mail_asked" ] || say "6/6 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
+mail_say() { [ -n "$mail_asked" ] || say "6/7 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
 mail_asked=
 mail_addr=
 mail_pass=
@@ -270,6 +270,27 @@ if [ "$MAIL" = yes ]; then
         ask_secret "Clave SMTP del relay"
         relay_key=$answer
     fi
+fi
+
+# -- 7. Gitea: a copy of the Gitea at home (its repos push here on every commit), at https://gitea.<domain>.
+gitea_admin=
+if [ "${GITEA:-}" != yes ] && [ "${GITEA:-}" != no ]; then
+    interactive "Falta GITEA en $CONF (yes o no)"
+    say "7/7 · Gitea (copia de tus repos en https://gitea.$DOMAIN)"
+    choose "¿Montar Gitea aquí? (unos 120 MB más tus repos; lo normal es que sea espejo del Gitea de casa)" "Sí" "No"
+    if [ "$choice" = 1 ]; then GITEA=yes; else GITEA=no; fi
+    set_conf GITEA "$GITEA"
+    asked=1
+fi
+if [ "$GITEA" = yes ] && [ ! -s /var/lib/gitea/db/gitea.db ]; then
+    interactive "Falta el administrador de Gitea"
+    # -- The same name as in the Gitea at home: the mirrors keep the same paths (Usuario/repo).
+    KEEP_CASE=1
+    ask "Tu usuario en Gitea (el mismo que en el Gitea de casa; la contraseña la genero yo)" "$ADMIN_USER" \
+        '^[A-Za-z0-9._-]{1,40}$' "Solo letras, números, punto, guion y guion bajo"
+    KEEP_CASE=
+    gitea_admin=$answer
+    asked=1
 fi
 
 [ -z "$asked" ] || say "Ya está todo: instalo sin preguntar nada más"
@@ -499,13 +520,13 @@ ok "Configuración válida"
 # ── Caddy and the hub ────────────────────────────────────────────────
 
 say "Caddy y el hub"
-# -- Without mail, the mail.<domain> block is left out (Caddy would keep asking for a certificate nobody uses).
-if [ "$MAIL" = yes ]; then
-    install -m 644 config/caddy/Caddyfile /etc/projectai/Caddyfile
-else
-    sed '/^# @mail:begin/,/^# @mail:end/d' config/caddy/Caddyfile > /etc/projectai/Caddyfile
-    chmod 644 /etc/projectai/Caddyfile
-fi
+# -- Without mail or Gitea, their blocks are left out (Caddy would keep asking for certificates nobody uses).
+drop=
+[ "$MAIL" = yes ] || drop="$drop -e /^#.@mail:begin/,/^#.@mail:end/d"
+[ "$GITEA" = yes ] || drop="$drop -e /^#.@gitea:begin/,/^#.@gitea:end/d"
+# shellcheck disable=SC2086
+sed -e '' $drop config/caddy/Caddyfile > /etc/projectai/Caddyfile
+chmod 644 /etc/projectai/Caddyfile
 DOMAIN="$DOMAIN" caddy validate --config /etc/projectai/Caddyfile --adapter caddyfile >/dev/null 2>&1 ||
     die "Caddy no acepta /etc/projectai/Caddyfile (DOMAIN=$DOMAIN caddy validate --config /etc/projectai/Caddyfile)"
 # -- Alpine's own caddy service would take 80/443 too: ours is projectai-caddy.
@@ -614,6 +635,54 @@ EOF
     fi
 fi
 
+# ── Gitea ────────────────────────────────────────────────────────────
+
+gitea_pass=
+if [ "$GITEA" = yes ]; then
+    say "Gitea"
+    apk add -q gitea gitea-openrc
+    # -- Alpine's gitea user has www-data as its group (shared with Caddy): its files are only for the user.
+    for d in /var/lib/gitea /var/lib/gitea/git /var/lib/gitea/data /var/lib/gitea/db /var/lib/gitea/custom /var/log/gitea; do
+        install -d -o gitea -g www-data -m 750 "$d"
+    done
+    install -d -o gitea -g www-data -m 755 /etc/gitea
+
+    # -- The secrets: the ones already in app.ini (changing them would log everyone out and break the tokens), or new.
+    ini_get() { [ -r /etc/gitea/app.ini ] && awk -F' *= *' -v k="$1" '$1 == k { print $2; exit }' /etc/gitea/app.ini; }
+    sedargs="-e s#@DOMAIN@#$DOMAIN#g"
+    for key in SECRET_KEY INTERNAL_TOKEN JWT_SECRET LFS_JWT_SECRET; do
+        value=$(ini_get "$key" || true)
+        case $value in '' | @*) value=$(gitea generate secret "$key") || die "gitea generate secret $key falló" ;; esac
+        sedargs="$sedargs -e s#@${key}@#$value#"
+    done
+    tmp=$(mktemp)
+    # shellcheck disable=SC2086
+    sed $sedargs config/gitea/app.ini > "$tmp"
+    install -o gitea -g www-data -m 600 "$tmp" /etc/gitea/app.ini
+    rm -f "$tmp"
+    sedargs=
+    value=
+
+    rc-update add gitea default >/dev/null 2>&1 || true
+    rc-service gitea restart >/dev/null 2>&1 || rc-service gitea start >/dev/null || die "No arranca Gitea (mira /var/log/gitea/)"
+    up=
+    for _ in $(seq 30); do
+        if netstat -tln 2>/dev/null | grep -Eq '[:.]3000 '; then up=1; break; fi
+        sleep 2
+    done
+    [ -n "$up" ] || die "Gitea no escucha en el puerto 3000 (mira /var/log/gitea/)"
+    ok "Gitea en marcha: https://gitea.$DOMAIN"
+
+    # -- Your admin, with a random password that Gitea makes you change the first time you log in.
+    if [ -n "$gitea_admin" ]; then
+        out=$(su -s /bin/sh -c "cd /var/lib/gitea && gitea admin user create --config /etc/gitea/app.ini --admin \
+            --username '$gitea_admin' --email '$ADMIN_USER@$DOMAIN' --random-password --must-change-password" gitea 2>&1) ||
+            die "No se pudo crear el administrador de Gitea: $out"
+        gitea_pass=$(printf '%s\n' "$out" | sed -n "s/.*generated random password is '\(.*\)'.*/\1/p")
+        ok "Administrador $gitea_admin creado"
+    fi
+fi
+
 # ── checks ───────────────────────────────────────────────────────────
 
 say "Comprobaciones"
@@ -639,6 +708,9 @@ if [ "$MAIL" = yes ]; then
     for port in 25 587 993; do
         if listening "$port"; then ok "maddy escucha en el puerto $port"; else warn "maddy no escucha en el puerto $port (grep maddy /var/log/messages)"; fi
     done
+fi
+if [ "$GITEA" = yes ]; then
+    if listening 3000; then ok "Gitea escucha en el puerto 3000"; else warn "Gitea no escucha en el puerto 3000 (mira /var/log/gitea/)"; fi
 fi
 
 say "Listo"
@@ -667,6 +739,15 @@ if [ "$MAIL" = yes ]; then
                     TXT  _dmarc  → v=DMARC1; p=reject;
                     y los DKIM del relay (Brevo: los CNAME brevo1/brevo2._domainkey que da al autenticar el dominio)
     Cortafuegos:    25, 587 y 993/tcp abiertos en Clouding
+EOF
+fi
+if [ "$GITEA" = yes ]; then
+    cat <<EOF
+  Gitea:            https://gitea.$DOMAIN (DNS: CNAME gitea → $DOMAIN, si no tienes el comodín *)
+                    espejos desde el Gitea de casa: ver GITEA.md
+EOF
+    [ -z "$gitea_pass" ] || cat <<EOF
+                    entra como $gitea_admin con la contraseña  $gitea_pass  (te pedirá cambiarla)
 EOF
 fi
 cat <<EOF
