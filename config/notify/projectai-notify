@@ -1,11 +1,13 @@
 #!/bin/sh
-# ProjectAI: sends you an email from this VPS. Installed as /usr/local/sbin/projectai-notify by install.sh.
+# ProjectAI: sends you a notice from this VPS, by email and by Telegram. Installed as /usr/local/sbin/projectai-notify
+# by install.sh.
 #
 #   echo "body" | projectai-notify "Subject"
 #
-# It goes out through maddy (submission, 587) with vps@<DOMAIN>, an account that only sends; its password is in
-# /etc/projectai/notify.conf (600, root). The recipient is NOTIFY_TO (projectai.conf). Without own mail (MAIL=no)
-# or without NOTIFY_TO, the message only goes to syslog. Exit status 1 when it couldn't be sent.
+# Email: through maddy (submission, 587) with vps@<DOMAIN>, an account that only sends; its password is in
+# /etc/projectai/notify.conf (600, root); to NOTIFY_TO (projectai.conf). Needs MAIL=yes.
+# Telegram: with TELEGRAM=yes, through projectai-telegram (its own way out: it still works when maddy is down).
+# Without either, the notice only goes to syslog. Exit status 0 when at least one channel delivered it.
 set -u
 subject=${1:-Aviso}
 body=$(cat)
@@ -13,29 +15,45 @@ body=$(cat)
 [ -r /etc/projectai/projectai.conf ] && . /etc/projectai/projectai.conf
 [ -r /etc/projectai/notify.conf ] && . /etc/projectai/notify.conf
 host=$(hostname)
-
 logger -t projectai-notify "$subject"
-if [ "${MAIL:-}" != yes ] || [ -z "${NOTIFY_TO:-}" ] || [ -z "${NOTIFY_PASS:-}" ]; then
-    exit 0
+
+channels=0
+delivered=0
+
+# ── email ──
+if [ "${MAIL:-}" = yes ] && [ -n "${NOTIFY_TO:-}" ] && [ -n "${NOTIFY_PASS:-}" ]; then
+    channels=$((channels + 1))
+    from="vps@$DOMAIN"
+    msg=$(mktemp)
+    {
+        printf 'From: VPS %s <%s>\r\n' "$host" "$from"
+        printf 'To: <%s>\r\n' "$NOTIFY_TO"
+        # -- The subject in UTF-8 (tildes, «»), encoded so every client shows it right.
+        printf 'Subject: =?UTF-8?B?%s?=\r\n' "$(printf '[%s] %s' "$host" "$subject" | base64 | tr -d '\n')"
+        printf 'Date: %s\r\n' "$(date -R)"
+        printf 'Message-ID: <%s.%s@%s>\r\n' "$(date +%s)" "$$" "$DOMAIN"
+        printf 'MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n'
+        printf '%s\n\n-- \nprojectai-notify en %s (%s)\n' "$body" "$host" "$DOMAIN" | sed 's/$/\r/'
+    } > "$msg"
+    if curl -s --max-time 60 --url "smtp://mail.$DOMAIN:587" --ssl-reqd --user "$from:$NOTIFY_PASS" \
+        --mail-from "$from" --mail-rcpt "$NOTIFY_TO" -T "$msg" 2>/dev/null; then
+        delivered=$((delivered + 1))
+    else
+        logger -t projectai-notify "could not email «$subject» to $NOTIFY_TO (is maddy up?)"
+    fi
+    rm -f "$msg"
 fi
 
-from="vps@$DOMAIN"
-msg=$(mktemp)
-trap 'rm -f "$msg"' EXIT
-{
-    printf 'From: VPS %s <%s>\r\n' "$host" "$from"
-    printf 'To: <%s>\r\n' "$NOTIFY_TO"
-    # -- The subject in UTF-8 (tildes, «»), encoded so every client shows it right.
-    printf 'Subject: =?UTF-8?B?%s?=\r\n' "$(printf '[%s] %s' "$host" "$subject" | base64 | tr -d '\n')"
-    printf 'Date: %s\r\n' "$(date -R)"
-    printf 'Message-ID: <%s.%s@%s>\r\n' "$(date +%s)" "$$" "$DOMAIN"
-    printf 'MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n'
-    printf '%s\n\n-- \nprojectai-notify en %s (%s)\n' "$body" "$host" "$DOMAIN" | sed 's/$/\r/'
-} > "$msg"
-
-if curl -s --max-time 60 --url "smtp://mail.$DOMAIN:587" --ssl-reqd --user "$from:$NOTIFY_PASS" \
-    --mail-from "$from" --mail-rcpt "$NOTIFY_TO" -T "$msg" 2>/dev/null; then
-    exit 0
+# ── Telegram ──
+if [ "${TELEGRAM:-}" = yes ] && [ -x /usr/local/sbin/projectai-telegram ]; then
+    channels=$((channels + 1))
+    if printf '🖥 %s · %s\n\n%s\n' "$host" "$subject" "$body" | /usr/local/sbin/projectai-telegram 2>/tmp/projectai-telegram.err; then
+        delivered=$((delivered + 1))
+    else
+        logger -t projectai-notify "could not send «$subject» by Telegram: $(head -c 300 /tmp/projectai-telegram.err)"
+    fi
+    rm -f /tmp/projectai-telegram.err
 fi
-logger -t projectai-notify "could not send «$subject» to $NOTIFY_TO (is maddy up?)"
-exit 1
+
+# -- No channel set up: syslog is all there is, and that's not a failure. Otherwise one delivery is enough.
+[ "$channels" = 0 ] || [ "$delivered" -gt 0 ]

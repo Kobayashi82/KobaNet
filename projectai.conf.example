@@ -78,3 +78,8 @@ NOTIFY_TO=
 # The Saturday update reboots the VPS by itself when it brings a new kernel (and emails you before and after): yes | no
 # (no: it only asks you to reboot).
 AUTO_REBOOT=yes
+
+# Notices by Telegram too: yes | no. Empty: install.sh asks. From a Telegram account of yours (its own number) to you;
+# its keys, recipient and logged-in session live in /etc/projectai/telegram.conf and telegram.session (600, root).
+# Set up or log in again: doas projectai-telegram --setup (AVISOS.md).
+TELEGRAM=

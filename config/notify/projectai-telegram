@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+# ProjectAI: sends the VPS's notices by Telegram, from a Telegram account of yours (its own number) to you.
+# Installed as /usr/local/sbin/projectai-telegram by install.sh; projectai-notify calls it. Uses Telethon (py3-telethon).
+#
+#   doas projectai-telegram --setup     asks for the API keys, who gets the messages, and logs that account in
+#   doas projectai-telegram --check     exit 0 if it's set up and logged in
+#   echo "text" | projectai-telegram    sends it (exit 1 if it couldn't)
+#
+# Its settings (API keys, recipient) are in /etc/projectai/telegram.conf and the logged-in session in
+# /etc/projectai/telegram.session, both 600 root: the session gives full access to that account (AVISOS.md).
+import asyncio
+import getpass
+import os
+import sys
+
+CONF = "/etc/projectai/telegram.conf"
+SESSION = "/etc/projectai/telegram"  # Telethon adds ".session"
+
+
+def read_conf():
+    conf = {}
+    try:
+        with open(CONF, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    key, value = line.split("=", 1)
+                    conf[key.strip()] = value.strip()
+    except FileNotFoundError:
+        pass
+    return conf
+
+
+def write_conf(conf):
+    old = os.umask(0o077)
+    try:
+        with open(CONF, "w", encoding="utf-8") as f:
+            f.write("# Written by projectai-telegram --setup: the Telegram account that sends the notices.\n")
+            for key in ("TG_API_ID", "TG_API_HASH", "TG_TO"):
+                f.write(f"{key}={conf[key]}\n")
+    finally:
+        os.umask(old)
+    os.chmod(CONF, 0o600)
+
+
+def client_for(conf):
+    from telethon import TelegramClient
+
+    return TelegramClient(SESSION, int(conf["TG_API_ID"]), conf["TG_API_HASH"],
+                          device_model="ProjectAI VPS", system_version="Alpine", app_version="projectai-notify")
+
+
+async def send(text):
+    conf = read_conf()
+    if not all(conf.get(k) for k in ("TG_API_ID", "TG_API_HASH", "TG_TO")):
+        return 2
+    client = client_for(conf)
+    try:
+        await client.connect()
+        if not await client.is_user_authorized():
+            print("projectai-telegram: la sesión no está iniciada (doas projectai-telegram --setup)", file=sys.stderr)
+            return 1
+        await client.send_message(conf["TG_TO"], text, link_preview=False)
+        return 0
+    except Exception as err:  # -- any failure: the caller logs it, the mail still goes
+        print(f"projectai-telegram: {err}", file=sys.stderr)
+        return 1
+    finally:
+        await client.disconnect()
+
+
+async def check():
+    conf = read_conf()
+    if not all(conf.get(k) for k in ("TG_API_ID", "TG_API_HASH", "TG_TO")):
+        return 1
+    client = client_for(conf)
+    try:
+        await client.connect()
+        return 0 if await client.is_user_authorized() else 1
+    except Exception:
+        return 1
+    finally:
+        await client.disconnect()
+
+
+async def setup():
+    conf = read_conf()
+    print("Avisos por Telegram: el VPS inicia sesión con tu cuenta de Telegram para avisos y te escribe a ti.\n")
+    print("Las claves de API se crean en https://my.telegram.org → API development tools (con esa cuenta).")
+    api_id = input(f"  api_id{' [' + conf['TG_API_ID'] + ']' if conf.get('TG_API_ID') else ''}: ").strip() or conf.get("TG_API_ID", "")
+    if not api_id.isdigit():
+        print("  El api_id es un número."); return 1
+    api_hash = getpass.getpass(f"  api_hash (no se ve al escribir){' [el de antes]' if conf.get('TG_API_HASH') else ''}: ").strip() \
+        or conf.get("TG_API_HASH", "")
+    if len(api_hash) < 20:
+        print("  El api_hash es una cadena larga (32 letras y números)."); return 1
+    to = input(f"  ¿A quién le escribe? Tu @usuario personal{' [' + conf['TG_TO'] + ']' if conf.get('TG_TO') else ''}: ").strip() \
+        or conf.get("TG_TO", "")
+    if not to:
+        print("  Hace falta a quién escribir."); return 1
+    if not to.startswith("@") and not to.startswith("+"):
+        to = "@" + to
+    conf.update(TG_API_ID=api_id, TG_API_HASH=api_hash, TG_TO=to)
+    write_conf(conf)
+
+    print("\nAhora el inicio de sesión de la cuenta que envía (la del número para avisos).")
+    print("El código llega a la app de Telegram de esa cuenta (o por SMS). No se lo des a nadie.\n")
+    client = client_for(conf)
+    await client.start(
+        phone=lambda: input("  Número de esa cuenta, con prefijo (+34…): ").strip(),
+        code_callback=lambda: input("  Código que te ha llegado: ").strip(),
+        password=lambda: getpass.getpass("  Contraseña de verificación en dos pasos (si la tiene): "),
+    )
+    me = await client.get_me()
+    os.chmod(SESSION + ".session", 0o600)
+    try:
+        target = await client.get_entity(to)
+    except Exception as err:
+        print(f"\n  No encuentro a {to}: {err}")
+        print("  Comprueba el @usuario (o, con un número, que esté en los contactos de la cuenta que envía).")
+        await client.disconnect()
+        return 1
+    await client.send_message(target, "✅ Avisos del VPS activados: a partir de ahora te escribo aquí cuando algo falle, "
+                                      "se arregle, se actualice o se reinicie.")
+    await client.disconnect()
+    name = me.username and "@" + me.username or me.phone
+    print(f"\n  ✓ Sesión iniciada como {name}; mensaje de prueba enviado a {to}.")
+    return 0
+
+
+def main():
+    if "--setup" in sys.argv:
+        if os.geteuid() != 0:
+            print("Ejecútalo como root: doas projectai-telegram --setup"); return 1
+        return asyncio.run(setup())
+    if "--check" in sys.argv:
+        return asyncio.run(check())
+    text = sys.stdin.read().strip()
+    if not text:
+        return 0
+    # -- Telegram's limit is 4096 characters per message.
+    return asyncio.run(send(text[:4000]))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

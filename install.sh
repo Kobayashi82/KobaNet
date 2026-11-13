@@ -99,7 +99,7 @@ trap '[ -z "$wg_tmp" ] || rm -f "$wg_tmp"' EXIT
 # -- 1. Your user and its password (the password is for doas: SSH won't take it).
 if ! echo "${ADMIN_USER:-}" | grep -Eq "$USER_RE" || [ "$ADMIN_USER" = root ]; then
     interactive "Falta ADMIN_USER en $CONF"
-    say "1/9 · Tu usuario en el VPS"
+    say "1/10 · Tu usuario en el VPS"
     caller=${DOAS_USER:-${SUDO_USER:-}}
     [ "$caller" != root ] || caller=
     ask "Nombre (el único que podrá entrar por SSH)" "$caller" "$USER_RE" "Solo minúsculas, números, - y _ (y no root)"
@@ -111,7 +111,7 @@ user_pw=$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $2 }' /etc/shadow)
 case "$user_pw" in
     '' | '!'* | '*'*)
         interactive "$ADMIN_USER no tiene contraseña"
-        [ -n "$asked" ] || say "1/9 · Tu usuario en el VPS"
+        [ -n "$asked" ] || say "1/10 · Tu usuario en el VPS"
         echo "  La contraseña de $ADMIN_USER sirve para doas (por SSH se entra solo con la llave)."
         ask_secret "Contraseña de $ADMIN_USER"
         user_pass=$answer
@@ -125,7 +125,7 @@ home=${home:-/home/$ADMIN_USER}
 keys="$home/.ssh/authorized_keys"
 if [ ! -s "$keys" ]; then
     interactive "$ADMIN_USER no tiene llave SSH"
-    say "2/9 · Tu llave SSH (solo se podrá entrar con ella)"
+    say "2/10 · Tu llave SSH (solo se podrá entrar con ella)"
     if [ -s /root/.ssh/authorized_keys ]; then
         choose "¿Qué llave usará $ADMIN_USER?" "Pegar una llave pública (la .pub de tu ordenador)" \
             "La de root (la que pusiste al crear el VPS)" "Generar una nueva aquí (te digo dónde queda la privada)"
@@ -149,7 +149,7 @@ fi
 # -- 3. The domain.
 if ! echo "${DOMAIN:-}" | grep -Eq "$DOMAIN_RE" || [ "$DOMAIN" = mydomain.net ]; then
     interactive "Falta DOMAIN en $CONF"
-    say "3/9 · Tu dominio"
+    say "3/10 · Tu dominio"
     ask "Dominio (sin www ni https)" "" "$DOMAIN_RE" "No parece un dominio (ej. kobayashi82.net)"
     DOMAIN=$answer
     set_conf DOMAIN "$DOMAIN"
@@ -163,7 +163,7 @@ if [ ! -f /etc/wireguard/wg0.conf ]; then
         wg_src=$WG_IMPORT
     else
         interactive "Falta la configuración de WireGuard"
-        say "4/9 · WireGuard"
+        say "4/10 · WireGuard"
         choose "¿Traes el wg0.conf de antes? (conserva claves y peers: el PC y la Raspberry no cambian nada)" \
             "Pegar su contenido" "Está en un fichero de este VPS" "No: claves nuevas (los peers se añaden luego con wg-peer.sh)"
         case $choice in
@@ -195,7 +195,7 @@ fi
 # -- 5. Your user on the web (Authelia): its name (yours on the VPS is only the suggestion) and its password.
 if [ ! -s /var/lib/authelia/users.yml ]; then
     interactive "Falta el usuario de Authelia"
-    say "5/9 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
+    say "5/10 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
     KEEP_CASE=1
     ask "Usuario de la web (mayúsculas o minúsculas da igual al entrar)" "$ADMIN_USER" '^[A-Za-z0-9._-]{1,64}$' "Solo letras, números, punto, guion y guion bajo"
     KEEP_CASE=
@@ -212,7 +212,7 @@ fi
 # -- 6. Your own mail (maddy): whether you want it, your mailbox, and the relay it sends through.
 # -- The relay's key is never kept in projectai.conf (the services read that file): only in /etc/maddy/relay.conf.
 relay_conf_key() { [ -r /etc/maddy/relay.conf ] && awk '$1 == "auth" && $2 == "plain" { print $4 }' /etc/maddy/relay.conf; }
-mail_say() { [ -n "$mail_asked" ] || say "6/9 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
+mail_say() { [ -n "$mail_asked" ] || say "6/10 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
 mail_asked=
 mail_addr=
 mail_pass=
@@ -287,7 +287,7 @@ fi
 gitea_admin=
 if [ "${GITEA:-}" != yes ] && [ "${GITEA:-}" != no ]; then
     interactive "Falta GITEA en $CONF (yes o no)"
-    say "7/9 · Gitea (copia de tus repos en https://gitea.$DOMAIN)"
+    say "7/10 · Gitea (copia de tus repos en https://gitea.$DOMAIN)"
     choose "¿Montar Gitea aquí? (unos 120 MB más tus repos; lo normal es que sea espejo del Gitea de casa)" "Sí" "No"
     if [ "$choice" = 1 ]; then GITEA=yes; else GITEA=no; fi
     set_conf GITEA "$GITEA"
@@ -307,7 +307,7 @@ fi
 # -- 8. Vaultwarden: your passwords, with the Bitwarden apps and browser extension, at https://vault.<domain>.
 if [ "${VAULTWARDEN:-}" != yes ] && [ "${VAULTWARDEN:-}" != no ]; then
     interactive "Falta VAULTWARDEN en $CONF (yes o no)"
-    say "8/9 · Vaultwarden (tus contraseñas con las apps de Bitwarden, en https://vault.$DOMAIN)"
+    say "8/10 · Vaultwarden (tus contraseñas con las apps de Bitwarden, en https://vault.$DOMAIN)"
     choose "¿Montar Vaultwarden aquí? (unos 40 MB de RAM; tu cuenta la creas luego desde su página)" "Sí" "No"
     if [ "$choice" = 1 ]; then VAULTWARDEN=yes; else VAULTWARDEN=no; fi
     set_conf VAULTWARDEN "$VAULTWARDEN"
@@ -317,14 +317,26 @@ fi
 # -- 9. FileBrowser: your files from the browser, at https://drive.<domain>, behind Authelia, on a disk of their own.
 if [ "${FILEBROWSER:-}" != yes ] && [ "${FILEBROWSER:-}" != no ]; then
     interactive "Falta FILEBROWSER en $CONF (yes o no)"
-    say "9/9 · FileBrowser (tus archivos desde el navegador, en https://drive.$DOMAIN, con Authelia)"
+    say "9/10 · FileBrowser (tus archivos desde el navegador, en https://drive.$DOMAIN, con Authelia)"
     choose "¿Montar FileBrowser aquí? (sus archivos van en un disco propio de ${FILEBROWSER_MB:-1024} MB: nunca llena el VPS)" "Sí" "No"
     if [ "$choice" = 1 ]; then FILEBROWSER=yes; else FILEBROWSER=no; fi
     set_conf FILEBROWSER "$FILEBROWSER"
     asked=1
 fi
 
+# -- 10. Notices by Telegram too, from a Telegram account of yours (its own number) to you. Its keys and its login are
+# -- asked near the end, once the packages are installed (the login code arrives at that moment).
+if [ "${TELEGRAM:-}" != yes ] && [ "${TELEGRAM:-}" != no ]; then
+    interactive "Falta TELEGRAM en $CONF (yes o no)"
+    say "10/10 · Avisos por Telegram (además del correo)"
+    choose "¿Avisos también por Telegram? (necesitas una cuenta de Telegram para el VPS y sus claves de my.telegram.org)" "Sí" "No"
+    if [ "$choice" = 1 ]; then TELEGRAM=yes; else TELEGRAM=no; fi
+    set_conf TELEGRAM "$TELEGRAM"
+    asked=1
+fi
+
 [ -z "$asked" ] || say "Ya está todo: instalo sin preguntar nada más"
+[ -z "$asked" ] || [ "$TELEGRAM" = no ] || echo "  (salvo el inicio de sesión de Telegram, casi al final: su código llega en ese momento)"
 
 # ── packages ─────────────────────────────────────────────────────────
 
@@ -1045,6 +1057,23 @@ if [ "$MAIL" = yes ]; then
     fi
 else
     warn "Sin correo propio (MAIL=no): los avisos solo van a /var/log/messages (grep projectai /var/log/messages)"
+fi
+# -- Telegram: Telethon from Alpine, and the account's keys and login (once: the session is kept and reused).
+if [ "$TELEGRAM" = yes ]; then
+    apk add -q py3-telethon
+    install -m 755 config/notify/projectai-telegram /usr/local/sbin/projectai-telegram
+    if /usr/local/sbin/projectai-telegram --check; then
+        ok "Avisos también por Telegram ($(sed -n 's/^TG_TO=//p' /etc/projectai/telegram.conf))"
+    elif [ -t 0 ]; then
+        say "Avisos por Telegram: inicio de sesión"
+        if /usr/local/sbin/projectai-telegram --setup; then
+            ok "Avisos también por Telegram"
+        else
+            warn "Telegram no ha quedado listo: vuelve a probar con doas projectai-telegram --setup (el correo sigue funcionando)"
+        fi
+    else
+        warn "Falta iniciar la sesión de Telegram: doas projectai-telegram --setup (en una terminal)"
+    fi
 fi
 
 # ── checks ───────────────────────────────────────────────────────────

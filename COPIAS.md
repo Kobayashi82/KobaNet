@@ -26,7 +26,7 @@ Todo lo que `install.sh` no puede volver a crear:
 
 | Qué | Dónde |
 |---|---|
-| Configuración de ProjectAI y sus tokens, Caddyfile | `/etc/projectai` |
+| Configuración de ProjectAI y sus tokens, Caddyfile, claves de los avisos (correo y la sesión de Telegram) | `/etc/projectai` |
 | Claves y peers de WireGuard | `/etc/wireguard` |
 | Claves de SSH del servidor (así el PC no avisa de «huella cambiada») y tu llave | `/etc/ssh`, `~/.ssh` |
 | fail2ban | `/etc/fail2ban/jail.d` |

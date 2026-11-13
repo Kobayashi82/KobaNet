@@ -81,6 +81,7 @@ Todas van al principio. Después instala solo, sin preguntar nada más.
 | 7 | **Gitea** | **1** sí o **2** no. Si sí: tu usuario de administrador, **el mismo que en el Gitea de casa** (así los espejos quedan en las mismas rutas). La contraseña la genera él. |
 | 8 | **Vaultwarden** | **1** sí o **2** no. No pregunta nada más: tu cuenta la creas después desde su panel ([VAULTWARDEN.md](VAULTWARDEN.md)). |
 | 9 | **FileBrowser** | **1** sí o **2** no. Tus archivos en `https://drive.tudominio.net`, con Authelia, en un disco propio de 1 GB y sin copia ([FILEBROWSER.md](FILEBROWSER.md)). |
+| 10 | **Telegram** | **1** sí o **2** no: los avisos también por Telegram. Casi al final te pide las claves de my.telegram.org, a quién escribir y el inicio de sesión de esa cuenta ([AVISOS.md](AVISOS.md)). |
 
 Lo que hace después, solo, en este orden:
 
