@@ -13,7 +13,8 @@ import { config } from './config.ts'
 import { ActionError, Actions, type Notice } from './actions.ts'
 import * as kd from './kdesktop.ts'
 import { Monitor } from './monitor.ts'
-import { loadServices, saveServices, validate, ValidationError, type Service } from './services.ts'
+import { cleanupIcons, favicon, fromDataUrl, IconError, iconFromUrl, readIcon, saveIcon } from './icons.ts'
+import { cleanCategory, loadServices, saveServices, validate, ValidationError, type Service } from './services.ts'
 
 let services: Service[] = await loadServices()
 await kd.loadPairing()
@@ -45,7 +46,7 @@ function send(res: http.ServerResponse, status: number, body: unknown) {
     res.end(json)
 }
 
-async function readJson(req: http.IncomingMessage): Promise<unknown> {
+async function readJson(req: http.IncomingMessage, max = 16 * 1024): Promise<unknown> {
     if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) {
         throw new HttpError(415, 'Se espera JSON')
     }
@@ -53,7 +54,7 @@ async function readJson(req: http.IncomingMessage): Promise<unknown> {
     let size = 0
     for await (const chunk of req) {
         size += (chunk as Buffer).length
-        if (size > 16 * 1024) throw new HttpError(413, 'Demasiado grande')
+        if (size > max) throw new HttpError(413, 'Demasiado grande')
         chunks.push(chunk as Buffer)
     }
     try {
@@ -147,6 +148,19 @@ async function commit(next: Service[]) {
     services = next
     monitor.setServices(services)
     broadcast()
+    void cleanupIcons(services).catch(() => undefined)
+}
+
+/** An image to the page. An SVG can't run anything even if opened on its own (sandbox). */
+function sendImage(req: http.IncomingMessage, res: http.ServerResponse, img: { data: Buffer; type: string }, cache: string) {
+    res.writeHead(200, {
+        'Content-Type': img.type,
+        'Content-Length': img.data.length,
+        'Cache-Control': cache,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    })
+    res.end(req.method === 'HEAD' ? undefined : img.data)
 }
 
 // ── server-sent events ───────────────────────────────────────────────
@@ -242,6 +256,21 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
         if (!me) throw new HttpError(401, 'Sin sesión')
 
         if (method === 'GET' && path === '/api/state') return send(res, 200, { me, ...snapshot() })
+
+        // -- The tiles' icons: custom ones (named by their content: they never change) and each service's favicon.
+        const iconFile = path.match(/^\/api\/(icons\/[0-9a-f]{16}\.[a-z]+)$/)
+        if (iconFile && (method === 'GET' || method === 'HEAD')) {
+            const img = await readIcon(iconFile[1])
+            if (!img) throw new HttpError(404, 'No existe')
+            return sendImage(req, res, img, 'private, max-age=31536000, immutable')
+        }
+        const fav = path.match(/^\/api\/favicon\/([a-f0-9]{8})$/)
+        if (fav && (method === 'GET' || method === 'HEAD')) {
+            const s = services.find((x) => x.id === fav[1])
+            const img = s ? await favicon(s, monitor.state.up[s.id] ?? false) : null
+            if (!img) throw new HttpError(404, 'Sin icono')
+            return sendImage(req, res, img, 'private, max-age=600')
+        }
         if (method === 'GET' && path === '/api/events') return events(req, res)
 
         if (method !== 'GET') sameOrigin(req)
@@ -258,6 +287,21 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
 
         if (method === 'GET' && path === '/api/wake-link') {
             return send(res, 200, { enabled: !!config.wakeToken, path: '/wake', header: config.wakeHeader, token: config.wakeToken })
+        }
+
+        // -- A custom icon: an image from the page (data URL) or downloaded from an address.
+        if (method === 'POST' && path === '/api/icons') {
+            const body = (await readJson(req, 2 * 1024 * 1024)) as { data?: unknown; url?: unknown }
+            try {
+                const icon = typeof body.data === 'string' ? await saveIcon(fromDataUrl(body.data))
+                    : typeof body.url === 'string' ? await iconFromUrl(body.url.trim())
+                    : null
+                if (!icon) throw new HttpError(422, 'Falta la imagen o su dirección')
+                return send(res, 200, { icon })
+            } catch (err) {
+                if (err instanceof IconError) throw new HttpError(422, err.message, 'icon')
+                throw err
+            }
         }
 
         if (method === 'POST' && path === '/api/services') {
@@ -351,14 +395,25 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
             return send(res, 200, { caddy: text })
         }
 
+        // -- The layout of the page: the order of the tiles and each one's category (dragging, renaming or moving a
+        // -- category). «items»: [{ id, category }] in the new order; the old «ids» (order only) still works.
         if (method === 'POST' && path === '/api/services/order') {
-            const body = (await readJson(req)) as { ids?: unknown }
-            const ids = Array.isArray(body.ids) ? body.ids : []
+            const body = (await readJson(req, 64 * 1024)) as { ids?: unknown; items?: unknown }
+            const items: { id: string; category?: string }[] = Array.isArray(body.items)
+                ? body.items.map((i) => ({ id: String((i as { id?: unknown })?.id), category: cleanCategory((i as { category?: unknown })?.category) }))
+                : Array.isArray(body.ids) ? body.ids.map((id) => ({ id: String(id) })) : []
             const byId = new Map(services.map((s) => [s.id, s]))
-            const ordered = ids.map((id) => byId.get(String(id))).filter((s): s is Service => !!s)
-            const rest = services.filter((s) => !ordered.includes(s))
-            await saveServices([...ordered, ...rest])
-            services = [...ordered, ...rest]
+            const ordered: Service[] = []
+            for (const item of items) {
+                const s = byId.get(item.id)
+                if (!s || ordered.includes(s)) continue
+                ordered.push(item.category === undefined ? s : { ...s, category: item.category })
+            }
+            const rest = services.filter((s) => !ordered.some((o) => o.id === s.id))
+            const next = [...ordered, ...rest]
+            await saveServices(next)
+            services = next
+            monitor.setServices(services)
             broadcast()
             return send(res, 200, { ok: true })
         }

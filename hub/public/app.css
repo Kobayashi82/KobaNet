@@ -101,14 +101,10 @@ section { margin-top: 22px; }
 }
 
 .services { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
-/* -- A tile can be narrower than its longest text (that text ends in «…»): otherwise a long subdomain pushes the
-   -- last tile of the row out of the screen. */
 .services > *, .services .tile { min-width: 0; }
 /* -- Every tile of a row as tall as the tallest one (a name in two lines). */
 .tile-wrap > .tile { height: 100%; }
 .services .tile { text-decoration: none; color: inherit; min-height: 118px; padding-top: 18px; cursor: pointer; }
-.services .tile.off { --tint: 140, 140, 140; }
-.services .tile.off .tile-icon { filter: grayscale(.85); opacity: .55; }
 
 .mono {
   width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
@@ -118,21 +114,49 @@ section { margin-top: 22px; }
 }
 .tile-icon img.app { width: 46px; height: 46px; border-radius: 13px; }
 
-.tile-dot {
-  position: absolute; top: 10px; right: 10px; width: 9px; height: 9px; border-radius: 50%;
-  background: var(--text-3); box-shadow: 0 0 0 3px var(--tile);
+/* -- Not available (the service, or the PC it lives on): red border. Busy (opening, waking the PC): gold. */
+.services .tile.down {
+  border-color: color-mix(in srgb, var(--danger) 70%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent), var(--shadow);
 }
-.tile.up .tile-dot { background: var(--success); }
-.tile.waking .tile-dot { background: var(--accent); animation: pulse 1s infinite; }
-.tile-where {
-  font-size: 10.5px; font-weight: 600; line-height: 1.25; color: var(--text-3); margin-top: -5px; width: 100%; padding: 0 6px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.services .tile.waking { border-color: color-mix(in srgb, var(--accent) 80%, transparent); }
+.tile-busy { font-size: 10.5px; font-weight: 650; line-height: 1.25; color: var(--accent-text); margin-top: -5px; }
+
+/* -- The icon: the initials underneath and the image on top once it has loaded (a custom one, or the service's
+   -- favicon saved on the VPS). Small favicons sit on a soft plate; app-style icons fill the square. */
+.tile-icon img.fav {
+  position: absolute; inset: 1px; width: 46px; height: 46px; padding: 8px; border-radius: 13px; object-fit: contain;
+  background: color-mix(in srgb, var(--text) 9%, var(--tile)); opacity: 0; transition: opacity .25s;
 }
-/* -- Too long for one line: two, broken after the subdomain's dot (fitWhere in app.js). Same size as one line. */
-.tile-where.two {
-  white-space: normal; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+.tile-icon.has-img img.fav { opacity: 1; }
+.tile-icon.has-img .mono { visibility: hidden; }
+.tile-icon.full img.fav { padding: 0; background: none; object-fit: cover; }
+.tile-icon img.fav.inv { filter: invert(1); }
+
+/* ── categories ────────────────────────────────────────────── */
+
+.cats { display: grid; gap: 20px; }
+.cat-head { display: flex; align-items: center; gap: 8px; min-height: 30px; margin: 0 4px 10px; }
+.cat-name { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: var(--text-2); }
+.cat-name.muted { font-size: 13px; font-weight: 600; color: var(--text-3); }
+.editing .cat-name[contenteditable] {
+  cursor: text; padding: 2px 8px; margin-left: -8px; border-radius: 8px; outline: 1px dashed var(--line-strong);
+  user-select: text; -webkit-user-select: text;
 }
+.cat-name[contenteditable]:focus { outline: 2px solid var(--accent); background: var(--glass-strong); }
+.cat-move { display: flex; gap: 2px; margin-left: auto; }
+.cat-move .icon-btn.small { width: 30px; height: 30px; }
+.cat-move .icon-btn:disabled { opacity: .3; }
+.cat-move svg { width: 17px; height: 17px; }
+
+/* -- Dragging (edit mode): the tile follows the pointer; its place is a faded copy. */
+.editing #services { user-select: none; -webkit-user-select: none; }
+.editing #services .tile-wrap .tile { cursor: grab; }
+.tile-wrap.dragging { opacity: .25; }
+.drag-ghost { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; }
+.drag-ghost .tile { animation: none !important; box-shadow: var(--shadow-lift); }
+.is-dragging, .is-dragging * { cursor: grabbing !important; }
+
 
 .tile-badge {
   position: absolute; top: 7px; left: 7px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
@@ -168,7 +192,6 @@ section { margin-top: 22px; }
 .ctx-item.danger { color: var(--danger); }
 .ctx-item.danger svg { color: var(--danger); }
 .ctx-item:disabled { opacity: .45; cursor: default; }
-.tile.waking .tile-where { color: var(--accent-text); }
 
 /* ── editor ────────────────────────────────────────────────── */
 
@@ -220,8 +243,23 @@ section { margin-top: 22px; }
 .form-error { color: var(--danger); font-size: 14px; font-weight: 600; min-height: 1em; margin: 0 4px 10px; }
 .note { padding: 12px 14px; border-radius: 16px; background: var(--accent-soft); color: var(--text-2); font-size: 13.5px; line-height: 1.45; margin-bottom: 14px; }
 .note b { color: var(--text); }
-.sheet-move { display: flex; gap: 8px; margin: 2px 0 12px; }
-.sheet-move .btn { flex: 1; }
+/* -- The icon of a service in its editor: preview, and automatic / upload / from an address. */
+.icon-pick { display: flex; align-items: center; gap: 14px; transition: opacity .2s; }
+.icon-pick.busy { opacity: .55; pointer-events: none; }
+.icon-preview { flex: none; }
+.icon-modes { flex: 1; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 99px;
+  font-size: 13px; font-weight: 650; color: var(--text-2); border: 1px solid transparent;
+  background: color-mix(in srgb, var(--text) 7%, transparent); transition: background .2s, color .2s, border-color .2s;
+}
+.chip svg { width: 15px; height: 15px; }
+.chip.on { background: var(--accent-soft); color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.icon-modes .hint { margin: 8px 2px 0; }
+.icon-modes .hint .link { color: var(--accent-text); font: inherit; font-weight: 650; text-decoration: underline; }
+.icon-url { display: flex; gap: 8px; margin-top: 10px; }
+.icon-url input { flex: 1; min-width: 0; }
 .btn.ghost-danger { color: var(--danger); background: transparent; border-color: color-mix(in srgb, var(--danger) 35%, transparent); width: 100%; margin-top: 10px; }
 
 /* ── wake link sheet ───────────────────────────────────────── */

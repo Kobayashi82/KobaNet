@@ -15,6 +15,10 @@ const ICONS = {
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   play: '<path d="M7 5l12 7-12 7z"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  up: '<path d="M6 15l6-6 6 6"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+  wand: '<path d="M4 20L16 8"/><path d="M15 4v3M18.5 5.5l-2 2M20 9h-3"/>',
   open: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 }
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`
@@ -184,95 +188,319 @@ function renderRpi() {
 }
 
 const busyOf = (s) => state.busy?.[s.id] ?? null
-const tileClass = (s) => ['tile', s.up ? 'up' : 'off', busyOf(s) || (s.target === 'pc' && state.pc.waking) ? 'waking' : ''].join(' ')
-const tileTint = (s) => (s.up ? tint(s.name) : '140,140,140')
+// -- Down (not available, for whatever reason: the service, or the PC it lives on): red border.
+const tileClass = (s) => ['tile', s.up ? 'up' : 'down', busyOf(s) || (s.target === 'pc' && state.pc.waking) ? 'waking' : ''].join(' ')
 const hasProgram = (s) => !!(s.openCmd || s.closeCmd)
 
-/** What the line under the name says: where it lives, or what its program is doing. */
-function tileWhere(s) {
+/** Under the name only while its program is busy (opening, closing, waiting for the PC). */
+function busyText(s) {
   const busy = busyOf(s)
-  if (!busy) return serviceWhere(s)
+  if (!busy) return ''
   if (busy.action === 'opening') return 'Abriendo…'
   if (busy.action === 'closing') return 'Cerrando…'
   return state.pc.online ? 'Esperando a K-Desktop…' : 'Encendiendo el PC…'
 }
+const tileWhere = (s) => busyText(s) || serviceWhere(s)
+
+// ── icons ───────────────────────────────────────────────────────────
+
+/** What the automatic icon depends on: when it changes, the page asks for it again. */
+const favKey = (s) => (s.kind === 'link' ? s.url : `${s.target}|${s.host}|${s.port}|${s.tls}`)
 
 /**
- * The line under the name, whole and always the same size: in one line if it fits, otherwise in two, broken after the
- * subdomain's dot (voice-assistance. / kobayashi82.net).
+ * The initials underneath and, on top, the image: the custom one, or the service's favicon (saved on the VPS, so it's
+ * there while the service is down). If there's no image, the initials stay.
  */
-function fitWhere(el) {
-  const text = el.dataset.text ?? el.textContent
-  el.dataset.text = text
-  el.classList.remove('two')
-  el.textContent = text
-  if (el.scrollWidth <= el.clientWidth) return
-  const dot = text.indexOf('.')
-  if (dot > 0) el.innerHTML = `${esc(text.slice(0, dot + 1))}<wbr>${esc(text.slice(dot + 1))}`
-  el.classList.add('two')
+function iconHTML(s) {
+  const mono = `<span class="mono" style="--tint:${tint(s.name || '?')}">${esc(monogram(s.name || '?'))}</span>`
+  if (s.icon) return `${mono}<img class="fav custom" src="api/${esc(s.icon)}" alt="">`
+  if (s.kind === 'kdesktop') return '<img class="app" src="icons/kdesktop.png" alt="">'
+  if (!s.id) return mono
+  return `${mono}<img class="fav" src="api/favicon/${s.id}?v=${encodeURIComponent(favKey(s))}" alt="">`
 }
 
-const fitAllWhere = () => document.querySelectorAll('.services .tile-where').forEach(fitWhere)
-let fitQueued = false
-addEventListener('resize', () => {
-  if (fitQueued) return
-  fitQueued = true
-  requestAnimationFrame(() => {
-    fitQueued = false
-    fitAllWhere()
-  })
-})
+// -- Dark, colourless favicons (black logos) would vanish on the dark tiles: inverted. Custom icons that fill their
+// -- whole square (app-style, with their own background) are shown edge to edge. Measured once per image.
+const favLook = new Map()
+function measure(img, size) {
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  const ctx = c.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(img, 0, 0, size, size)
+  return ctx.getImageData(0, 0, size, size).data
+}
+function lookOf(img) {
+  try {
+    if (img.classList.contains('custom')) {
+      const d = measure(img, 24)
+      let opaque = 0
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 200) opaque++
+      return opaque / (24 * 24) > 0.85 ? 'full' : ''
+    }
+    const d = measure(img, 16)
+    let lum = 0, sat = 0, n = 0
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue
+      const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255
+      lum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+      sat += Math.max(r, g, b) - Math.min(r, g, b)
+      n++
+    }
+    return n && lum / n < 0.3 && sat / n < 0.2 ? 'inv' : ''
+  } catch {
+    return ''
+  }
+}
+function favShow(img) {
+  if (!favLook.has(img.src)) favLook.set(img.src, lookOf(img))
+  const look = favLook.get(img.src)
+  img.classList.toggle('inv', look === 'inv')
+  img.parentElement?.classList.toggle('full', look === 'full')
+  img.parentElement?.classList.add('has-img')
+}
+/** Images already seen show at once (no flicker when the tiles are drawn again). */
+function armFavicons(root = document) {
+  for (const img of root.querySelectorAll('img.fav')) if (img.complete && img.naturalWidth) favShow(img)
+}
+document.addEventListener('load', (e) => e.target.classList?.contains('fav') && favShow(e.target), true)
+document.addEventListener('error', (e) => e.target.classList?.contains('fav') && e.target.remove(), true)
+
+// ── categories ──────────────────────────────────────────────────────
+
+const norm = (v) => String(v ?? '').trim().replace(/\s+/g, ' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+/** In order of first appearance; «juegos» and «Juegos» are one (the first way it was written). */
+function categories(list = state.services) {
+  const m = new Map()
+  for (const s of list) {
+    const c = String(s.category ?? '').trim().replace(/\s+/g, ' ')
+    if (c && !m.has(norm(c))) m.set(norm(c), c)
+  }
+  return [...m.values()]
+}
+function catOf(s, cats = categories()) {
+  const c = String(s.category ?? '').trim()
+  return c ? cats.find((x) => norm(x) === norm(c)) ?? c : ''
+}
 
 // -- What the tiles are made of (not their state): when it doesn't change, only their state is updated,
 // -- so the tiles don't play their entrance again every few seconds.
 let tilesKey = ''
 
+function tileHTML(s, n) {
+  const art = iconHTML(s)
+  const busy = busyText(s)
+  return `
+      <div class="tile-wrap" style="--n:${n}" data-id="${s.id}">
+        <a class="${tileClass(s)}" style="--tint:${tint(s.name)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}" title="${esc(serviceWhere(s))}" draggable="false">
+          ${editing ? `<span class="tile-badge">${icon('edit')}</span>` : ''}
+          <span class="tile-icon">${art}</span>
+          <span class="tile-label">${esc(s.name)}</span>
+          <span class="tile-busy"${busy ? '' : ' hidden'}>${esc(busy)}</span>
+        </a>
+      </div>`
+}
+
 function renderServices() {
-  const grid = $('#services')
+  const root = $('#services')
   const list = state.services
-  const key = JSON.stringify([editing, !!kdesktop(), list.map((s) => [s.id, s.name, s.kind, s.mode, s.slug, s.url, hasProgram(s)])])
+  const cats = categories(list)
+  const key = JSON.stringify([editing, !!kdesktop(), list.map((s) => [s.id, s.name, s.kind, s.mode, s.slug, s.url, s.icon, catOf(s, cats), favKey(s), hasProgram(s)])])
   if (key === tilesKey) {
     for (const s of list) {
-      const tile = grid.querySelector(`a[data-id="${s.id}"]`)
+      const tile = root.querySelector(`a.tile[data-id="${s.id}"]`)
       if (!tile) continue
       tile.className = tileClass(s)
-      tile.style.setProperty('--tint', tileTint(s))
-      const where = tile.querySelector('.tile-where')
-      const text = tileWhere(s)
-      if (where.dataset.text !== text) {
-        where.dataset.text = text
-        fitWhere(where)
-      }
+      const busy = busyText(s)
+      const line = tile.querySelector('.tile-busy')
+      if (line.textContent !== busy) line.textContent = busy
+      line.hidden = !busy
     }
     return
   }
   tilesKey = key
-  const tiles = list.map((s, n) => {
-    const art = s.kind === 'kdesktop'
-      ? '<img class="app" src="icons/kdesktop.png" alt="">'
-      : `<span class="mono" style="--tint:${tint(s.name)}">${esc(monogram(s.name))}</span>`
-    return `
-      <div class="tile-wrap" style="--n:${n}">
-        <a class="${tileClass(s)}" style="--n:${n};--tint:${tileTint(s)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}">
-          ${editing ? `<span class="tile-badge">${icon('edit')}</span>` : ''}
-          <span class="tile-dot"></span>
-          <span class="tile-icon">${art}</span>
-          <span class="tile-label">${esc(s.name)}</span>
-          <span class="tile-where">${esc(tileWhere(s))}</span>
-        </a>
-      </div>`
-  })
-  if (editing) {
-    tiles.push(`<button class="tile add" type="button" data-add style="--n:${list.length}"><span class="tile-icon">${icon('plus')}</span><span class="tile-label">Añadir servicio</span></button>`)
-    if (!kdesktop()) {
-      tiles.push(`<button class="tile add" type="button" data-add-kd style="--n:${list.length + 1}"><span class="tile-icon"><img class="app" src="icons/kdesktop.png" alt=""></span><span class="tile-label">Añadir K-Desktop</span></button>`)
+  let n = 0
+  const sections = []
+  for (const cat of ['', ...cats]) {
+    const items = list.filter((s) => catOf(s, cats) === cat)
+    if (!items.length && !(editing && cat === '')) continue
+    const ci = cats.indexOf(cat)
+    let head = ''
+    if (cat) {
+      const move = editing && cats.length > 1 ? `<span class="cat-move">
+          <button class="icon-btn small" type="button" data-cat-move="-1" aria-label="Subir categoría" title="Subir categoría"${ci === 0 ? ' disabled' : ''}>${icon('up')}</button>
+          <button class="icon-btn small" type="button" data-cat-move="1" aria-label="Bajar categoría" title="Bajar categoría"${ci === cats.length - 1 ? ' disabled' : ''}>${icon('down')}</button>
+        </span>` : ''
+      head = `<div class="cat-head"><h3 class="cat-name"${editing ? ' contenteditable="plaintext-only" spellcheck="false" title="Clic para renombrar"' : ''}>${esc(cat)}</h3>${move}</div>`
+    } else if (editing && cats.length) {
+      head = '<div class="cat-head"><h3 class="cat-name muted">Sin categoría</h3></div>'
     }
+    const tiles = items.map((s) => tileHTML(s, n++))
+    if (editing) {
+      tiles.push(`<button class="tile add" type="button" data-add data-cat="${esc(cat)}" style="--n:${n++}"><span class="tile-icon">${icon('plus')}</span><span class="tile-label">Añadir servicio</span></button>`)
+      if (cat === '' && !kdesktop()) {
+        tiles.push(`<button class="tile add" type="button" data-add-kd style="--n:${n++}"><span class="tile-icon"><img class="app" src="icons/kdesktop.png" alt=""></span><span class="tile-label">Añadir K-Desktop</span></button>`)
+      }
+    }
+    sections.push(`<section class="cat" data-cat="${esc(cat)}">${head}<div class="grid services">${tiles.join('')}</div></section>`)
   }
-  grid.innerHTML = tiles.join('')
-  fitAllWhere()
+  root.innerHTML = sections.join('')
+  armFavicons(root)
   $('#empty').hidden = list.length > 0 || editing
   if (!list.length && !editing) $('#empty').textContent = 'Todavía no hay servicios. Pulsa el lápiz para añadir uno.'
 }
+
+// ── layout: order, categories, dragging ─────────────────────────────
+
+/** Saves the order and categories of the tiles as they are in `next` (shown at once, then confirmed by the server). */
+async function saveLayout(next, okText = '') {
+  const prev = state.services
+  state = { ...state, services: next }
+  render()
+  try {
+    await api('api/services/order', { method: 'POST', body: { items: next.map((s) => ({ id: s.id, category: s.category ?? '' })) } })
+    if (okText) toast('ok', okText)
+  } catch (err) {
+    state = { ...state, services: prev }
+    render()
+    toast('error', 'No se pudo guardar', err.message)
+  }
+}
+
+/** A category up or down: the tiles are reordered in blocks (no category first, then each category in the new order). */
+function moveCategory(cat, dir) {
+  const cats = categories()
+  const i = cats.indexOf(cat), j = i + dir
+  if (i < 0 || j < 0 || j >= cats.length) return
+  ;[cats[i], cats[j]] = [cats[j], cats[i]]
+  const list = state.services
+  saveLayout([...list.filter((s) => !catOf(s)), ...cats.flatMap((c) => list.filter((s) => catOf(s) === c))])
+}
+
+function renameCategory(old, name) {
+  name = String(name).trim().replace(/\s+/g, ' ').slice(0, 40)
+  if (!name || name === old) return render()
+  // -- The same name as another one (but for upper case): they merge.
+  name = categories().find((c) => c !== old && norm(c) === norm(name)) ?? name
+  saveLayout(state.services.map((s) => (catOf(s) === old ? { ...s, category: name } : s)), 'Categoría renombrada')
+}
+
+/** The order and category each tile has on the screen right now. */
+function placedOnScreen() {
+  return [...document.querySelectorAll('#services .tile-wrap[data-id]')].map((w) => ({ id: w.dataset.id, category: w.closest('.cat')?.dataset.cat ?? '' }))
+}
+
+let drag = null
+let dragEndedAt = 0
+
+function dragStart(x, y) {
+  const { wrap } = drag
+  const r = wrap.getBoundingClientRect()
+  const ghost = wrap.cloneNode(true)
+  ghost.className = 'tile-wrap drag-ghost'
+  ghost.style.width = `${r.width}px`
+  ghost.style.height = `${r.height}px`
+  document.body.append(ghost)
+  drag = { ...drag, started: true, ghost, dx: x - r.left, dy: y - r.top }
+  wrap.classList.add('dragging')
+  document.body.classList.add('is-dragging')
+  navigator.vibrate?.(10)
+  dragMove(x, y)
+}
+
+function dragMove(x, y) {
+  const { ghost, wrap } = drag
+  ghost.style.transform = `translate(${x - drag.dx}px, ${y - drag.dy}px) scale(1.06)`
+  const under = document.elementFromPoint(x, y)
+  const section = under?.closest('#services .cat')
+  if (!section) return
+  const grid = section.querySelector('.grid')
+  const target = under.closest('.tile-wrap[data-id]')
+  if (target && target !== wrap) {
+    const r = target.getBoundingClientRect()
+    const after = x > r.left + r.width / 2
+    const ref = after ? target.nextElementSibling : target
+    if (ref !== wrap && wrap.nextElementSibling !== ref) grid.insertBefore(wrap, ref)
+  } else if (!target && wrap.parentElement !== grid) {
+    // -- Over an empty spot of another category: at its end (before its «Añadir»).
+    grid.insertBefore(wrap, grid.querySelector('.tile.add'))
+  }
+  // -- Near the top or the bottom of the window: it scrolls.
+  const edge = 70
+  if (y < edge) scrollBy(0, -12)
+  else if (y > innerHeight - edge) scrollBy(0, 12)
+}
+
+function dragEnd(cancelled = false) {
+  const d = drag
+  drag = null
+  if (!d) return
+  clearTimeout(d.timer)
+  if (!d.started) return
+  dragEndedAt = Date.now()
+  d.ghost.remove()
+  d.wrap.classList.remove('dragging')
+  document.body.classList.remove('is-dragging')
+  if (cancelled) return render()
+  const placed = placedOnScreen()
+  const sig = (arr) => arr.map((p) => `${p.id}|${p.category}`).join()
+  if (sig(placed) === sig(state.services.map((s) => ({ id: s.id, category: catOf(s) })))) return
+  const byId = new Map(state.services.map((s) => [s.id, s]))
+  saveLayout(placed.map((p) => ({ ...byId.get(p.id), category: p.category })).filter((s) => s.id))
+}
+
+// -- Mouse: dragging starts after a few pixels. Finger: hold a moment, then drag (a quick swipe still scrolls).
+document.addEventListener('pointerdown', (e) => {
+  if (!editing || e.pointerType === 'touch' || e.button !== 0) return
+  const wrap = e.target.closest('#services .tile-wrap[data-id]')
+  if (!wrap) return
+  drag = { wrap, x0: e.clientX, y0: e.clientY, started: false }
+})
+document.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerType === 'touch') return
+  if (!drag.started) {
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) dragStart(e.clientX, e.clientY)
+  } else {
+    dragMove(e.clientX, e.clientY)
+  }
+})
+document.addEventListener('pointerup', (e) => e.pointerType !== 'touch' && dragEnd())
+document.addEventListener('touchstart', (e) => {
+  if (!editing || e.touches.length !== 1) return
+  const wrap = e.target.closest('#services .tile-wrap[data-id]')
+  if (!wrap) return
+  const t = e.touches[0]
+  drag = { wrap, x0: t.clientX, y0: t.clientY, started: false, timer: setTimeout(() => drag && dragStart(drag.x0, drag.y0), 300) }
+}, { passive: true })
+document.addEventListener('touchmove', (e) => {
+  if (!drag) return
+  const t = e.touches[0]
+  if (!drag.started) {
+    // -- It moved before the hold: it's a scroll, not a drag.
+    if (Math.hypot(t.clientX - drag.x0, t.clientY - drag.y0) > 10) { clearTimeout(drag.timer); drag = null }
+    return
+  }
+  e.preventDefault()
+  dragMove(t.clientX, t.clientY)
+}, { passive: false })
+document.addEventListener('touchend', () => dragEnd())
+document.addEventListener('touchcancel', () => dragEnd(true))
+addEventListener('keydown', (e) => e.key === 'Escape' && drag?.started && dragEnd(true))
+
+// -- Categories in edit mode: renamed by clicking their name, moved with their arrows.
+document.addEventListener('keydown', (e) => {
+  const el = e.target.closest?.('#services .cat-name[contenteditable]')
+  if (!el) return
+  if (e.key === 'Enter') { e.preventDefault(); el.blur() }
+  if (e.key === 'Escape') { el.textContent = el.closest('.cat').dataset.cat; el.blur() }
+})
+document.addEventListener('focusout', (e) => {
+  const el = e.target.closest?.('#services .cat-name[contenteditable]')
+  if (el && editing) renameCategory(el.closest('.cat').dataset.cat, el.textContent)
+})
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#services [data-cat-move]')
+  if (b) moveCategory(b.closest('.cat').dataset.cat, Number(b.dataset.catMove))
+})
 
 function render() {
   if (!state) return
@@ -501,11 +729,12 @@ document.addEventListener('keydown', (e) => {
 
 document.addEventListener('click', (e) => {
   // -- The click that ends a long press doesn't open the link.
-  if (justPressed() && e.target.closest('.services a.tile')) return void e.preventDefault()
+  // -- The click that ends a long press or a drag doesn't open the link.
+  if ((justPressed() || Date.now() - dragEndedAt < 400) && e.target.closest('.services a.tile')) return void e.preventDefault()
   const t = e.target.closest('[data-wake], [data-add], [data-add-kd], .services a.tile')
   if (!t) return
   if (t.matches('[data-wake]')) return void wake()
-  if (t.matches('[data-add]')) return void editService(null)
+  if (t.matches('[data-add]')) return void editService(null, { ...NEW_DEFAULTS, category: t.dataset.cat ?? '' })
   if (t.matches('[data-add-kd]')) return void editService(null, KDESKTOP_DEFAULTS)
   const s = state.services.find((x) => x.id === t.dataset.id)
   if (!s) return
@@ -533,11 +762,11 @@ document.addEventListener('click', (e) => {
 const KDESKTOP_DEFAULTS = {
   name: 'K-Desktop', kind: 'kdesktop', target: 'pc', host: '', port: 2502, tls: false,
   mode: 'path', slug: 'kdesktop', strip: false, auth: false, open: [],
-  startPath: '', openWs: false, stream: false, compress: false, manual: false, caddy: '', caddy: '',
+  startPath: '', openWs: false, stream: false, compress: false, manual: false, caddy: '', icon: '', category: '',
 }
 const NEW_DEFAULTS = {
   name: '', kind: 'web', url: '', target: 'pc', host: '', port: '', tls: false,
-  mode: 'subdomain', slug: '', strip: false, auth: true, open: [], openCmd: '', closeCmd: '',
+  mode: 'subdomain', slug: '', strip: false, auth: true, open: [], openCmd: '', closeCmd: '', icon: '', category: '',
   startPath: '', openWs: false, stream: false, compress: false, manual: false,
 }
 
@@ -583,7 +812,8 @@ function editService(existing, defaults = NEW_DEFAULTS) {
   const s = { ...defaults, ...(existing ?? {}) }
   const host = location.hostname
   const isKd = s.kind === 'kdesktop'
-  const index = existing ? state.services.findIndex((x) => x.id === existing.id) : -1
+  // -- '' = automatic (the service's favicon, or the initials); 'icons/…' = a custom one already saved on the VPS.
+  let dlgIcon = s.icon ?? ''
 
   const { el, close } = openSheet(`
     <h2>${existing ? `Editar ${esc(s.name)}` : isKd ? 'Añadir K-Desktop' : 'Añadir servicio'}</h2>
@@ -591,6 +821,30 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       <b class="kd-url"></b>. Su emparejamiento ya protege el acceso: con Authelia delante, la app de Android no podría entrar.</div>` : ''}
     <form novalidate autocomplete="off">
       <label class="field" data-field="name"><span>Nombre</span><input name="name" maxlength="40" value="${esc(s.name)}" placeholder="Navidrome" required></label>
+
+      <div class="field" data-field="icon"><span>Icono</span>
+        <div class="icon-pick">
+          <span class="tile-icon icon-preview" data-icon-preview></span>
+          <div class="icon-modes">
+            <div class="chips">
+              <button type="button" class="chip" data-icon-mode="auto">${icon('wand')}Automático</button>
+              <button type="button" class="chip" data-icon-mode="upload">${icon('upload')}Subir imagen</button>
+              <button type="button" class="chip" data-icon-mode="url">${icon('link')}Desde URL</button>
+            </div>
+            <small class="hint" data-icon-hint></small>
+          </div>
+        </div>
+        <div class="icon-url" data-icon-url hidden>
+          <input name="iconUrl" placeholder="https://…/logo.png" spellcheck="false" autocapitalize="off" inputmode="url">
+          <button class="btn small" type="button" data-icon-url-use>Usar</button>
+        </div>
+        <input type="file" accept="image/*" data-icon-file hidden>
+      </div>
+
+      <label class="field" data-field="category"><span>Categoría</span>
+        <input name="category" maxlength="40" value="${esc(s.category ?? '')}" placeholder="Opcional: elige una o escribe una nueva" list="catList" autocomplete="off">
+        <datalist id="catList">${categories().map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+      </label>
 
       ${isKd ? '' : `<div class="field" data-field="kind"><span>Qué es</span>${seg('kind', [['web', 'Servicio'], ['link', 'Enlace']], s.kind === 'link' ? 'link' : 'web')}
         <small class="hint" data-hint="link">Solo una baldosa que abre esa web. No toca Caddy: para lo que ya tiene su propio bloque (Gitea, Vaultwarden…) o webs de fuera.</small></div>`}
@@ -652,7 +906,6 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       </div>
 
       <p class="form-error" role="alert"></p>
-      ${existing && state.services.length > 1 ? `<div class="sheet-move"><button class="btn small" type="button" data-move="-1" ${index === 0 ? 'disabled' : ''}>← Antes</button><button class="btn small" type="button" data-move="1" ${index === state.services.length - 1 ? 'disabled' : ''}>Después →</button></div>` : ''}
       <div class="sheet-buttons">
         <button class="btn" type="button" data-cancel>Cancelar</button>
         <button class="btn primary" type="submit">${existing ? 'Guardar' : 'Añadir'}</button>
@@ -717,6 +970,105 @@ function editService(existing, defaults = NEW_DEFAULTS) {
   setTimeout(() => (existing ? null : F.name.focus()), 350)
   if (!isKd) fillCommands(el, s)
 
+  // ── its icon ──
+  const iconPreview = () => {
+    const box = $('[data-icon-preview]', el)
+    const draft = { ...s, id: existing?.id, name: F.name.value.trim() || s.name || '?', icon: dlgIcon, kind: values.kind, url: F.url.value }
+    box.className = 'tile-icon icon-preview'
+    box.style.setProperty('--tint', tint(draft.name))
+    box.innerHTML = iconHTML(draft)
+    armFavicons(box)
+    const urlOpen = !$('[data-icon-url]', el).hidden
+    const mode = urlOpen ? 'url' : dlgIcon ? 'upload' : 'auto'
+    el.querySelectorAll('[data-icon-mode]').forEach((c) => c.classList.toggle('on', c.dataset.iconMode === mode))
+    $('[data-icon-hint]', el).innerHTML = dlgIcon
+      ? 'Icono propio, guardado en el VPS. <button type="button" class="link" data-icon-mode="auto">Quitar y usar el automático</button>'
+      : isKd && values.kind !== 'link' ? 'El de K-Desktop.'
+      : existing ? 'El de la web del servicio, guardado en el VPS (sigue ahí aunque el servicio esté caído). Si no tiene, las iniciales.'
+      : 'El de la web del servicio: se busca al guardar. Si no tiene, las iniciales.'
+  }
+  const useIcon = async (payload) => {
+    const pick = $('.icon-pick', el)
+    pick.classList.add('busy')
+    try {
+      dlgIcon = (await api('api/icons', { method: 'POST', body: payload })).icon
+      $('[data-icon-url]', el).hidden = true
+      $('.form-error', el).textContent = ''
+    } catch (err) {
+      fail(err)
+    } finally {
+      pick.classList.remove('busy')
+      iconPreview()
+    }
+  }
+  /** A bitmap → 128×128 PNG (small, and the same size as every icon); an SVG as it is. */
+  const imageToDataUrl = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo'))
+    reader.onload = () => {
+      if (file.type === 'image/svg+xml') return resolve(reader.result)
+      const img = new Image()
+      img.onerror = () => reject(new Error('Formato de imagen no soportado'))
+      img.onload = () => {
+        const n = 128, c = document.createElement('canvas')
+        c.width = c.height = n
+        const k = Math.min(n / img.width, n / img.height)
+        c.getContext('2d').drawImage(img, (n - img.width * k) / 2, (n - img.height * k) / 2, img.width * k, img.height * k)
+        resolve(c.toDataURL('image/png'))
+      }
+      img.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  })
+  const useFile = async (file) => {
+    if (!file?.type.startsWith('image/')) return fail(new Error('Eso no es una imagen'))
+    try {
+      await useIcon({ data: await imageToDataUrl(file) })
+    } catch (err) {
+      fail(err)
+    }
+  }
+  el.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-icon-mode]')
+    if (!chip) return
+    const mode = chip.dataset.iconMode
+    if (mode === 'auto') {
+      dlgIcon = ''
+      $('[data-icon-url]', el).hidden = true
+    } else if (mode === 'upload') {
+      $('[data-icon-url]', el).hidden = true
+      $('[data-icon-file]', el).click()
+    } else {
+      $('[data-icon-url]', el).hidden = false
+      setTimeout(() => F.iconUrl.focus(), 50)
+    }
+    iconPreview()
+  })
+  $('[data-icon-file]', el).addEventListener('change', (e) => {
+    const f = e.target.files[0]
+    e.target.value = ''
+    if (f) useFile(f)
+  })
+  const fromUrl = () => {
+    const u = F.iconUrl.value.trim()
+    if (u) useIcon({ url: /^https?:\/\//i.test(u) ? u : `https://${u}` })
+  }
+  $('[data-icon-url-use]', el).addEventListener('click', fromUrl)
+  F.iconUrl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); fromUrl() }
+  })
+  // -- An image pasted (Ctrl+V) while the editor is open: that's the icon.
+  el.addEventListener('paste', (e) => {
+    const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith('image/'))
+    if (item) { e.preventDefault(); useFile(item.getAsFile()) }
+  })
+  let previewTimer = 0
+  const schedulePreview = () => { clearTimeout(previewTimer); previewTimer = setTimeout(iconPreview, 300) }
+  F.name.addEventListener('input', schedulePreview)
+  F.url.addEventListener('input', schedulePreview)
+  el.querySelectorAll('[data-seg="kind"] button').forEach((b) => b.addEventListener('click', iconPreview))
+  iconPreview()
+
   $('[data-cancel]', el).onclick = close
 
   // -- What the form says, for saving and for the starting point of a hand-written block.
@@ -740,6 +1092,9 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     compress: F.compress.checked,
     manual: F.manual.checked,
     caddy: F.caddy.value,
+    icon: dlgIcon,
+    // -- «juegos» when «Juegos» already exists: the existing one.
+    category: categories().find((c) => norm(c) === norm(F.category.value)) ?? F.category.value,
     openCmd: F.openCmd?.value ?? '',
     closeCmd: F.closeCmd?.value ?? '',
   })
@@ -799,19 +1154,6 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     }
   })
 
-  el.querySelectorAll('[data-move]').forEach((b) => b.addEventListener('click', async () => {
-    const ids = state.services.map((x) => x.id)
-    const i = ids.indexOf(existing.id)
-    const j = i + Number(b.dataset.move)
-    if (j < 0 || j >= ids.length) return
-    ;[ids[i], ids[j]] = [ids[j], ids[i]]
-    close()
-    try {
-      await api('api/services/order', { method: 'POST', body: { ids } })
-    } catch (err) {
-      toast('error', 'No se pudo mover', err.message)
-    }
-  }))
 }
 
 // ── edit mode tools ─────────────────────────────────────────────────

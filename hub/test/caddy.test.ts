@@ -162,3 +162,17 @@ test('subdomains of the base Caddyfile are reserved (a second block would break 
         assert.throws(() => svc({ slug }), (e: unknown) => e instanceof ValidationError && e.field === 'slug', slug)
     }
 })
+
+test('icon and category: only a saved icon name, categories cleaned, never in the Caddyfile', async () => {
+    const s = svc({ icon: 'icons/0123456789abcdef.png', category: '  Juegos   y  más  ' })
+    assert.equal(s.icon, 'icons/0123456789abcdef.png')
+    assert.equal(s.category, 'Juegos y más')
+    assert.ok(!render(base, [s]).includes('Juegos'))
+    for (const icon of ['../etc/passwd', 'icons/x.png', 'http://a/b.png', 'icons/0123456789abcdef.exe']) {
+        assert.throws(() => svc({ icon }), (e: unknown) => e instanceof ValidationError && e.field === 'icon', icon)
+    }
+    const { sniff } = await import('../src/icons.ts')
+    assert.equal(sniff(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])), 'png')
+    assert.equal(sniff(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')), 'svg')
+    assert.equal(sniff(Buffer.from('<html><script>alert(1)</script></html>')), null)
+})

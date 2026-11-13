@@ -14,10 +14,22 @@ export type Mode = 'path' | 'subdomain'
 /** «link»: only a tile that opens a web somewhere else (Gitea, Vaultwarden… with their own Caddy block). */
 export type Kind = 'web' | 'kdesktop' | 'link'
 
+/** A custom icon of the tile, saved by the hub (icons.ts). '' = automatic (the service's favicon, or the initials). */
+export const ICON_RE = /^icons\/[0-9a-f]{16}\.(png|jpg|gif|webp|svg|ico)$/
+
+/** «juegos  » → «juegos»: categories are free text, at most 40 characters, single spaces. */
+export function cleanCategory(v: unknown): string {
+    return (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/\s+/g, ' ').slice(0, 40)
+}
+
 export interface Service {
     id: string
     name: string
     kind: Kind
+    /** '' or a custom icon (ICON_RE). Never reaches Caddy. */
+    icon: string
+    /** Group of the tile on the page ('' = none, shown first). Never reaches Caddy. */
+    category: string
     /** Only with kind «link»: the address it opens (http or https). Never reaches Caddy. */
     url: string
     target: Target
@@ -118,6 +130,9 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
     if (name.length > 40) throw new ValidationError('name', 'Máximo 40 caracteres')
 
     const kind: Kind = raw.kind === 'kdesktop' ? 'kdesktop' : raw.kind === 'link' ? 'link' : 'web'
+    const icon = text(raw.icon)
+    if (icon && !ICON_RE.test(icon)) throw new ValidationError('icon', 'Icono no válido')
+    const category = cleanCategory(raw.category)
 
     // -- A link: a name and an address, nothing for Caddy.
     if (kind === 'link') {
@@ -133,7 +148,7 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         }
         return {
             id: id && /^[a-f0-9]{8}$/.test(id) ? id : randomBytes(4).toString('hex'),
-            name, kind, url: parsed.href,
+            name, kind, icon, category, url: parsed.href,
             target: 'host', host: '', port: 0, tls: false, mode: 'subdomain', slug: '', strip: false, auth: false,
             open: [], startPath: '', openWs: false, stream: false, compress: false, manual: false, caddy: '',
             openCmd: '', closeCmd: '',
@@ -194,6 +209,8 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         id: id && /^[a-f0-9]{8}$/.test(id) ? id : randomBytes(4).toString('hex'),
         name,
         kind,
+        icon,
+        category,
         url: '',
         target,
         host,
