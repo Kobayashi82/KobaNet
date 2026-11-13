@@ -1075,22 +1075,24 @@ function editService(existing, defaults = NEW_DEFAULTS) {
         <div class="affix">
           <em data-pre>${esc(host)}/</em><input name="slug" value="${esc(s.slug)}" placeholder="navidrome" spellcheck="false" autocapitalize="off"><em data-post>.${esc(host)}</em>
         </div>
-        <small class="hint" data-hint="subdomain">Funciona con cualquier app. Necesita un registro DNS <code>*.${esc(host)}</code> apuntando al VPS (una sola vez).</small>
         <small class="hint" data-hint="deep" hidden></small>
-        <small class="hint" data-hint="path">Solo si la app admite una ruta base (Navidrome: <code>ND_BASEURL</code>, Jellyfin, qBittorrent, K-Desktop…). Si no, sus páginas no cargarán bien: usa subdominio.</small>
+        <small class="hint" data-hint="path">Solo si la app admite una ruta base; si no, usa subdominio.</small>
       </div>
 
       ${switchRow('strip', 'Quitar la ruta al pasarla a la app', 'Para apps sin opción de ruta base. Puede que no funcione si la app usa enlaces absolutos.', s.strip)}
-      ${switchRow('tls', 'El servicio usa HTTPS', 'Con su propio certificado (Sunshine, por ejemplo). No se comprueba.', s.tls)}
-      ${switchRow('auth', 'Pedir Authelia', 'Inicio de sesión antes de entrar.', s.auth)}
 
-      <label class="field" data-field="open" ${s.auth ? '' : 'hidden'}><span>Rutas sin Authelia (opcional)</span>
-        <input name="open" value="${esc(s.open.join(', '))}" placeholder="/rest/*" spellcheck="false" autocapitalize="off">
-        <small class="hint">Separadas por comas, dentro del servicio. Ej. <code>/rest/*</code> para las apps de móvil de Navidrome.</small>
-      </label>
+      <details class="adv" data-group="access">
+        <summary><span>Conexión y acceso</span><em data-access-sum></em></summary>
+        ${switchRow('tls', 'El servicio usa HTTPS', 'Con su propio certificado (Sunshine, por ejemplo). No se comprueba.', s.tls)}
+        ${switchRow('auth', 'Pedir Authelia', 'Inicio de sesión antes de entrar.', s.auth)}
+        <label class="field" data-field="open" ${s.auth ? '' : 'hidden'}><span>Rutas sin Authelia (opcional)</span>
+          <input name="open" value="${esc(s.open.join(', '))}" placeholder="/rest/*" spellcheck="false" autocapitalize="off">
+          <small class="hint">Separadas por comas, dentro del servicio. Ej. <code>/rest/*</code> para las apps de móvil de Navidrome.</small>
+        </label>
+      </details>
 
       <details class="adv" ${s.startPath || s.openWs || s.stream || s.compress || s.manual ? 'open' : ''}>
-        <summary>Opciones avanzadas</summary>
+        <summary><span>Opciones avanzadas</span></summary>
         <label class="field" data-field="startPath"><span>Ruta de inicio (opcional)</span>
           <input name="startPath" value="${esc(s.startPath ?? '')}" placeholder="/ui/" spellcheck="false" autocapitalize="off">
           <small class="hint">Si la app no empieza en «/»: su raíz te lleva ahí (llama-swap <code>/ui/</code>, mcpo <code>/docs/</code>, kokoro <code>/web/</code>).</small>
@@ -1107,12 +1109,12 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       </details>
 
       ${isKd ? '' : `
-      <div class="prog">
-        <span class="prog-title">Programa en el PC (comandos de K-Desktop)</span>
+      <details class="adv" data-group="prog" ${s.openCmd || s.closeCmd ? 'open' : ''}>
+        <summary><span>Programa en el PC</span></summary>
         <p class="hint" data-prog-note></p>
         <label class="field" data-field="openCmd"><span>Comando para abrir</span><select name="openCmd"><option value="">— Ninguno —</option></select></label>
         <label class="field" data-field="closeCmd"><span>Comando para cerrar</span><select name="closeCmd"><option value="">— Ninguno —</option></select></label>
-      </div>`}
+      </details>`}
       </div>
 
       <p class="form-error" role="alert"></p>
@@ -1142,15 +1144,15 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     // -- A subdomain with several parts (gitea.pc): the DNS wildcard covers only one level, so it needs its own record.
     const sub = F.slug.value.trim().toLowerCase()
     const deep = sub.includes('.')
-    $('[data-hint="subdomain"]', el).hidden = path || deep
     const deepHint = $('[data-hint="deep"]', el)
     deepHint.hidden = path || !deep
     if (deep) {
       const parent = sub.slice(sub.indexOf('.') + 1)
-      deepHint.innerHTML = `El comodín <code>*.${esc(host)}</code> solo cubre un nivel: añade en el DNS un registro para
-        <code>${esc(sub)}</code> (o <code>*.${esc(parent)}</code>, que vale para todos los de <code>${esc(parent)}</code>)
-        apuntando al VPS. Hasta entonces no tendrá certificado.`
+      deepHint.innerHTML = `Necesita su propio registro DNS: <code>${esc(sub)}</code> o <code>*.${esc(parent)}</code>.`
     }
+    // -- The access group, folded, says in its title what's on.
+    const accessSum = $('[data-access-sum]', el)
+    if (accessSum) accessSum.textContent = F.manual.checked ? 'Caddy a mano' : [F.auth.checked ? 'Authelia' : 'Sin Authelia', F.tls.checked ? 'HTTPS' : ''].filter(Boolean).join(' · ')
     $('[data-row="strip"]', el).hidden = !path
     // -- Written by hand: the options that build the block don't apply (the port still tells whether it's up).
     const manual = F.manual.checked
@@ -1161,6 +1163,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     $('[data-row="strip"]', el).hidden = manual || !path
     $('[data-field="startPath"]', el).hidden = manual
     $('[data-field="caddy"]', el).hidden = !manual
+    $('[data-group="access"]', el).hidden = manual
     const where = path ? `handle /${F.slug.value.trim() || 'ruta'}/* { … }` : `${F.slug.value.trim() || 'subdominio'}.${location.hostname} { … }`
     $('[data-caddy-hint]', el).innerHTML = `Va tal cual dentro de <code>${esc(where)}</code>. <code>import authelia</code> pide la sesión${path ? '' : '; <code>import security_headers</code>, las cabeceras de seguridad'}. Si Caddy no lo acepta, no se guarda y verás por qué.`
     const kdUrl = $('.kd-url', el)
@@ -1177,6 +1180,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     })
   })
   F.auth.addEventListener('change', sync)
+  F.tls.addEventListener('change', sync)
   F.slug.addEventListener('input', sync)
   // -- A new service: its route follows its name until it's edited by hand.
   if (!existing && !isKd) {
@@ -1339,6 +1343,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     $('.form-error', el).textContent = err.message
     const field = err.field && $(`[data-field="${err.field}"]`, el)
     if (field) {
+      field.closest('details')?.setAttribute('open', '') // -- inside a folded group: unfold it
       field.classList.add('error')
       field.querySelector('input')?.focus()
     }
