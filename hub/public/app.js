@@ -83,7 +83,8 @@ function toast(kind, title, text = '') {
 function openSheet(html, { keepOpen = false } = {}) {
   const back = document.createElement('div')
   back.className = 'sheet-back'
-  back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`
+  // -- An X in the top right corner closes it too (as Cancelar / Cerrar).
+  back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><button class="sheet-x" type="button" aria-label="Cerrar" title="Cerrar">${icon('x')}</button>${html}</div>`
   const close = () => {
     back.classList.add('out')
     back.addEventListener('animationend', () => back.remove(), { once: true })
@@ -97,6 +98,7 @@ function openSheet(html, { keepOpen = false } = {}) {
     downOutside = false
   })
   document.addEventListener('keydown', onKey)
+  $('.sheet-x', back).addEventListener('click', close)
   document.body.append(back)
   return { el: $('.sheet', back), close }
 }
@@ -1115,10 +1117,10 @@ function editService(existing, defaults = NEW_DEFAULTS) {
 
       <p class="form-error" role="alert"></p>
       <div class="sheet-buttons">
+        ${existing ? '<button class="btn-text danger" type="button" data-delete>Quitar servicio</button><span class="grow"></span>' : ''}
         <button class="btn" type="button" data-cancel>Cancelar</button>
         <button class="btn primary" type="submit">${existing ? 'Guardar' : 'Añadir'}</button>
       </div>
-      ${existing ? '<button class="btn ghost-danger" type="button" data-delete>Quitar servicio</button>' : ''}
     </form>`, { keepOpen: true })
 
   const form = $('form', el)

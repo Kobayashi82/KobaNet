@@ -461,3 +461,158 @@ body::after {
 /* -- Holding a tile opens its menu: not the phone's own link menu or a text selection. */
 .services a.tile { -webkit-touch-callout: none; -webkit-user-drag: none; touch-action: manipulation; }
 
+
+/* ── Sheets and the editor with KobaWeb's look (its «Editar enlace» dialog): a centred panel over a blurred page,
+   44 px fields, segments with the amber underline, the icon in a card, small switches in cards, compact buttons. ── */
+
+.sheet-back {
+  --kw-panel: #1e1e1e; --kw-field: #181818; --kw-bad: #ff6b6b;
+  align-items: center; padding: 16px;
+  background: rgba(8, 8, 8, .62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.sheet {
+  position: relative; width: min(460px, 100%); max-height: calc(100dvh - 32px); padding: 26px;
+  border: 1px solid var(--kw-line-2); border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .03), transparent 120px), var(--kw-panel); color: var(--kw-text);
+  box-shadow: 0 50px 120px -30px #000, 0 0 0 1px rgba(0, 0, 0, .4);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  animation: kw-pop .35s var(--ease);
+}
+.sheet-back.out .sheet { animation: kw-pop-out .2s ease-in forwards; }
+@keyframes kw-pop { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+@keyframes kw-pop-out { to { opacity: 0; transform: translateY(8px) scale(.97); } }
+.sheet h2 { margin: 0 0 22px; padding-right: 40px; font-size: 22px; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; }
+.sheet > p { margin: -10px 0 18px; color: var(--kw-muted); font-size: 14px; }
+
+/* -- The X: top right, stays in view while the panel scrolls. */
+.sheet-x {
+  position: sticky; top: 0; float: right; z-index: 3; display: grid; place-items: center;
+  width: 34px; height: 34px; margin: -8px -10px 0 0; padding: 0; border: 1px solid transparent; border-radius: 10px;
+  background: var(--kw-panel); color: var(--kw-faint); transition: color .2s, background .2s, border-color .2s;
+}
+.sheet-x:hover { color: var(--kw-text); background: var(--kw-card); border-color: var(--kw-line); }
+.sheet-x svg { width: 16px; height: 16px; stroke-width: 2; }
+
+/* -- The icon first, as in KobaWeb, in its card (without the «Icono» label). */
+.sheet form { display: flex; flex-direction: column; margin-top: 0; }
+.sheet .field[data-field="icon"] { order: -1; margin-bottom: 18px; }
+.sheet .field[data-field="icon"] > span { display: none; }
+.sheet .icon-pick { gap: 16px; padding: 14px; border: 1px solid var(--kw-line); border-radius: 16px; background: var(--kw-card); }
+.sheet .chip {
+  height: 30px; padding: 0 12px; border: 1px solid var(--kw-line-2); border-radius: 9px; background: transparent;
+  color: var(--kw-muted); font-size: 12.5px; font-weight: 500; transition: .2s;
+}
+.sheet .chip svg { display: none; }
+.sheet .chip:hover { color: var(--kw-text); background: rgba(255, 255, 255, .05); }
+.sheet .chip.on { background: var(--kw-accent-soft); border-color: var(--kw-accent-line); color: var(--kw-accent); }
+.sheet .icon-modes .hint { margin: 9px 0 0; }
+.sheet .icon-modes .hint .link { color: var(--kw-text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--kw-line-2); text-underline-offset: 3px; }
+.sheet .icon-modes .hint .link:hover { text-decoration-color: var(--kw-accent); }
+
+/* -- Fields. */
+.sheet .field { margin-bottom: 16px; }
+.sheet .field > span { margin: 0 0 7px; font-size: 12.5px; font-weight: 500; color: var(--kw-muted); }
+.sheet .field input:not([type="checkbox"]), .sheet .field select, .sheet .icon-url input, .sheet .affix {
+  height: 44px; padding: 0 14px; border: 1px solid var(--kw-line-2); border-radius: 11px;
+  background: var(--kw-field); color: var(--kw-text); font-size: 15px; outline: 0; box-shadow: none;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.sheet .field input:not([type="checkbox"]):hover, .sheet .field select:hover, .sheet .icon-url input:hover, .sheet .affix:hover { border-color: rgba(255, 255, 255, .2); }
+.sheet .field input:not([type="checkbox"]):focus, .sheet .field select:focus, .sheet .icon-url input:focus, .sheet .affix:focus-within {
+  border-color: var(--kw-accent-line); box-shadow: 0 0 0 4px var(--kw-accent-soft);
+}
+.sheet .field input::placeholder, .sheet .icon-url input::placeholder { color: var(--kw-faint); }
+.sheet .field.error input, .sheet .field.error .affix, .sheet .field.error textarea { border-color: var(--kw-bad); box-shadow: 0 0 0 4px rgba(255, 107, 107, .12); }
+.sheet .affix { padding: 0; }
+.sheet .affix em { padding: 0 2px 0 14px; color: var(--kw-faint); font-size: 15px; }
+.sheet .affix input + em { padding: 0 14px 0 2px; }
+.sheet .field .affix input { height: 42px; padding: 0 14px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.sheet .field .affix em:not([hidden]) + input { padding-left: 1px; }
+.sheet .field textarea { border-radius: 11px; border-color: var(--kw-line-2); background: var(--kw-field); }
+.sheet .field textarea:focus { border-color: var(--kw-accent-line); box-shadow: 0 0 0 4px var(--kw-accent-soft); }
+.sheet .field .hint, .sheet .prog .hint { margin: 7px 0 0; font-size: 12px; font-weight: 400; color: var(--kw-faint); }
+.sheet .hint code { color: var(--kw-muted); }
+.sheet .field-row { gap: 10px; }
+/* -- Selects (the K-Desktop commands): normal weight and a chevron like the category list's. */
+.sheet .field select {
+  -webkit-appearance: none; appearance: none; padding-right: 42px; font-weight: 400; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23767676' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px;
+}
+.sheet .field select:disabled { opacity: .55; cursor: default; }
+.sheet .field select option { background: var(--kw-card-2); color: var(--kw-text); }
+
+/* -- Category list. */
+.sheet .field .combo input { padding-right: 42px; }
+.sheet .combo-toggle { right: 5px; width: 34px; height: 34px; border-radius: 9px; color: var(--kw-faint); }
+.sheet .combo-toggle:hover { color: var(--kw-text); background: rgba(255, 255, 255, .06); }
+.sheet .combo-toggle svg { width: 16px; height: 16px; }
+.sheet .combo-list { padding: 5px; border-radius: 12px; border-color: var(--kw-line-2); background: var(--kw-card-2); box-shadow: 0 24px 60px -20px #000; }
+.sheet .combo-list li { padding: 9px 11px; border-radius: 8px; font-size: 14px; font-weight: 400; }
+.sheet .combo-list li:hover, .sheet .combo-list li.active { background: var(--kw-ctl); }
+.sheet .combo-list li.on { color: var(--kw-accent); }
+
+/* -- Segments: the chosen one raised, with the amber line under it. */
+.sheet .seg { gap: 3px; padding: 4px; border: 1px solid var(--kw-line); border-radius: 13px; background: var(--kw-field); }
+.sheet .seg button { padding: 8px; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--kw-muted); }
+.sheet .seg button:hover { color: var(--kw-text); }
+.sheet .seg button.active {
+  background: var(--kw-ctl); color: var(--kw-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 -2px 0 -1px var(--kw-accent);
+}
+
+/* -- Switches: each one in its card, small and amber when on. */
+.sheet .switch-row {
+  gap: 12px; margin-bottom: 8px; padding: 12px 14px; border: 1px solid var(--kw-line); border-radius: 12px;
+  background: var(--kw-card); cursor: pointer; transition: border-color .2s;
+}
+.sheet .switch-row:hover { border-color: var(--kw-line-2); }
+.sheet .switch-row b { font-size: 13.5px; font-weight: 500; color: var(--kw-text); }
+.sheet .switch-row small { margin-top: 3px; font-size: 12px; color: var(--kw-faint); }
+.sheet input.switch {
+  width: 40px; height: 22px; border-radius: 99px; background: var(--kw-field); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28);
+  transition: background .25s, box-shadow .25s;
+}
+.sheet input.switch::before {
+  top: 5px; left: 5px; width: 12px; height: 12px; background: var(--kw-muted); box-shadow: none;
+  transition: transform .3s var(--spring), background .25s;
+}
+.sheet input.switch:checked { background: var(--kw-accent); box-shadow: none; }
+.sheet input.switch:checked::before { transform: translateX(18px); background: var(--kw-accent-ink); }
+.sheet input.switch:focus-visible { outline: 0; box-shadow: 0 0 0 4px var(--kw-accent-soft), inset 0 0 0 1px var(--kw-accent-line); }
+
+/* -- Groups (advanced options, the PC program) and the K-Desktop note. */
+.sheet .adv, .sheet .prog { margin: 0 0 16px; border: 1px solid var(--kw-line); border-radius: 12px; background: var(--kw-card); }
+.sheet .adv summary { padding: 12px 14px; font-size: 13.5px; font-weight: 500; color: var(--kw-text); }
+.sheet .adv summary::after { color: var(--kw-faint); }
+.sheet .adv > :not(summary) { margin-left: 14px; margin-right: 14px; }
+.sheet .adv .switch-row { background: var(--kw-panel); }
+.sheet .adv[open] { padding-bottom: 6px; }
+.sheet .prog { padding: 14px 14px 0; }
+.sheet .prog-title { margin: 0 0 4px; font-size: 13.5px; font-weight: 500; color: var(--kw-text); }
+.sheet .prog .hint { margin: 0 0 12px; }
+.sheet .note { margin-bottom: 18px; padding: 12px 14px; border: 1px solid var(--kw-accent-line); border-radius: 12px; background: var(--kw-accent-soft); color: var(--kw-muted); font-size: 13px; }
+.sheet .note b { color: var(--kw-text); }
+.sheet .form-error { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--kw-bad); }
+.sheet .form-error:empty { display: none; }
+
+/* -- Buttons: compact, at the right; «Quitar servicio» as red text on the left (KobaWeb's «Eliminar»). */
+.sheet-buttons { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 26px; }
+.sheet .btn {
+  height: 40px; min-height: 0; padding: 0 18px; border: 1px solid var(--kw-line-2); border-radius: 11px;
+  background: var(--kw-card-2); color: var(--kw-text); font-size: 13.5px; font-weight: 600;
+  transition: background .2s, border-color .2s, transform .15s var(--ease), box-shadow .2s;
+}
+.sheet-buttons .btn { flex: none; min-height: 0; }
+.sheet .btn:hover { background: var(--kw-ctl); border-color: rgba(255, 255, 255, .2); }
+.sheet .btn.primary {
+  background: linear-gradient(180deg, #ffd35c, var(--kw-accent)); border-color: transparent; color: var(--kw-accent-ink);
+  box-shadow: 0 8px 22px -10px rgba(255, 200, 61, .7), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+.sheet .btn.primary:hover { background: linear-gradient(180deg, #ffdb78, #ffce4f); }
+.sheet .btn.danger { background: linear-gradient(180deg, #ff8080, var(--kw-bad)); border-color: transparent; color: #2a0606; box-shadow: 0 8px 22px -10px rgba(255, 107, 107, .7), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.sheet .btn.small { height: 44px; }
+.sheet .grow { flex: 1; }
+.btn-text { padding: 0; border: 0; background: none; font-size: 13.5px; font-weight: 500; color: var(--kw-muted); cursor: pointer; transition: color .2s; }
+.btn-text.danger { color: var(--kw-bad); }
+.btn-text.danger:hover { color: #ff8f8f; }
