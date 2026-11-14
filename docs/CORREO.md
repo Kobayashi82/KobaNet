@@ -65,7 +65,8 @@ Es la pregunta 6 de `install.sh` (si ya tenías KobaNet, al volver a ejecutarlo 
 | Pregunta | Qué responder |
 |---|---|
 | ¿Montar tu correo aquí? | Sí |
-| Tu dirección | Lo de antes de `@tudominio.net`, en minúsculas |
+| Tu buzón | El usuario con el que entras, en minúsculas. Mejor uno que no des a nadie (ver abajo) |
+| Tus direcciones públicas | Las que das a la gente, separadas por espacios (`tú otro`). Llegan a tu buzón |
 | Contraseña del correo | Una larga: no hay protección contra intentos repetidos en el correo |
 | ¿Por dónde se envía? | **1** Brevo · **2** otro relay · **3** ninguno (solo recibir) |
 | Usuario y clave SMTP | Los del paso 3 |
@@ -73,6 +74,10 @@ Es la pregunta 6 de `install.sh` (si ya tenías KobaNet, al volver a ejecutarlo 
 
 Al final te enseña los registros DNS que falten. Si el de `mail` aún no apunta al VPS, el correo arranca solo en
 cuanto lo haga.
+
+**Por qué un buzón que no das a nadie:** maddy no deja banear a quien prueba contraseñas en el IMAP (993) ni en el
+envío (587). Si el usuario con el que se entra es secreto y tus direcciones públicas son alias suyos, a quien conozca
+tu dirección le falta también el usuario. Recibes en todas, y puedes enviar como cualquiera de ellas.
 
 ## 6. Configurar el correo en tus dispositivos
 
@@ -84,14 +89,19 @@ cuanto lo haga.
 | Servidor | `mail.tudominio.net` | `mail.tudominio.net` |
 | Puerto | `993` | `587` (Thunderbird propone el 25: cámbialo) |
 | Seguridad | SSL/TLS | STARTTLS |
-| Usuario | La dirección entera | La dirección entera |
+| Usuario | Tu buzón, entero (`buzón@tudominio.net`) | El mismo |
+
+Para enviar con una dirección pública, añádela como identidad en el cliente (en Thunderbird, *Administrar
+identidades*) y úsala en el «De».
 
 Mejor clientes que se conecten directamente: Thunderbird, FairEmail, el Mail del iPhone o el Outlook clásico. El
 Outlook nuevo y la app de Outlook del móvil pasan tu correo por los servidores de Microsoft (y guardan allí tu
 contraseña).
 
-**El webmail** (`https://mail.tudominio.net`): entras con tu dirección y su contraseña. Ves lo mismo que en
-Thunderbird. Tras 5 contraseñas mal en 10 minutos banea tu IP una hora, también la de casa (ver «Si algo falla»).
+**El webmail** (`https://mail.tudominio.net`): entras con tu buzón y su contraseña. Ves lo mismo que en
+Thunderbird. En *Ajustes → Cuentas → Identidades*, añade una por cada dirección pública y **arrastra la principal
+al primer puesto**: es la que usa al escribir (al responder elige la del correo). La identidad del buzón no se puede
+quitar; déjala abajo para no enviar con ella sin querer. Tras 5 contraseñas mal en 10 minutos banea tu IP una hora, también la de casa (ver «Si algo falla»).
 
 `tú+loquesea@tudominio.net` llega al mismo buzón.
 
@@ -114,7 +124,7 @@ doas -u maddy maddy imap-acct create otro@tudominio.net    # …y sus carpetas
 doas -u maddy maddy creds password tú@tudominio.net        # cambiar una contraseña
 doas -u maddy maddy imap-acct remove viejo@tudominio.net   # borrar un buzón (con su correo)…
 doas -u maddy maddy creds remove viejo@tudominio.net       # …y su usuario
-doas vi /etc/maddy/aliases && doas rc-service maddy reload # alias, una línea así: «contacto@tudominio.net: tú@tudominio.net»
+doas vi /etc/maddy/aliases && doas rc-service maddy reload # alias, una línea así: «contacto@tudominio.net: buzón@tudominio.net»
 doas grep maddy /var/log/messages | tail                   # su registro
 ```
 

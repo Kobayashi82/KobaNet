@@ -215,6 +215,7 @@ relay_conf_key() { [ -r /etc/maddy/relay.conf ] && awk '$1 == "auth" && $2 == "p
 mail_say() { [ -n "$mail_asked" ] || say "6/10 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
 mail_asked=
 mail_addr=
+mail_aliases=
 mail_pass=
 relay_key=
 if [ "${MAIL:-}" != yes ] && [ "${MAIL:-}" != no ]; then
@@ -228,9 +229,14 @@ if [ "$MAIL" = yes ]; then
     if [ ! -s /var/lib/maddy/credentials.db ]; then
         interactive "Falta tu buzón de correo"
         mail_say
-        ask "Tu dirección (lo que va antes de @$DOMAIN)" "$ADMIN_USER" '^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$' \
-            "Solo minúsculas, números, punto, guion y guion bajo"
+        # -- The mailbox's name is what you log in with; your public addresses can be aliases of it, so whoever knows
+        # -- them still doesn't know the login (maddy can't ban repeated failures on IMAP and 587).
+        ask "Tu buzón: el usuario con el que entras (lo de antes de @$DOMAIN; mejor uno que no des a nadie)" "$ADMIN_USER" \
+            '^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$' "Solo minúsculas, números, punto, guion y guion bajo"
         mail_addr=$answer@$DOMAIN
+        ask "Tus direcciones públicas, que llegan a ese buzón (separadas por espacios; Enter: ninguna)" "" \
+            '^([a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?( +|$))*$' "Solo minúsculas, números, punto, guion y guion bajo"
+        mail_aliases=$answer
         if [ -n "$user_pass" ]; then
             choose "¿Qué contraseña para el correo?" "La misma que la de $ADMIN_USER en el VPS" "Otra"
         else
@@ -705,6 +711,12 @@ EOF
         maddy_run imap-acct create "$mail_addr" >/dev/null 2>&1 || die "No se pudo crear el buzón de $mail_addr"
         mail_pass=
         ok "Buzón $mail_addr creado"
+        # -- Its public addresses: one line each in /etc/maddy/aliases (the ones already there are kept). It can also
+        # -- send as them (authorize_sender in maddy.conf goes through the aliases).
+        for alias in $mail_aliases; do
+            grep -q "^$alias@$DOMAIN:" /etc/maddy/aliases || echo "$alias@$DOMAIN: $mail_addr" >> /etc/maddy/aliases
+            ok "$alias@$DOMAIN llega a $mail_addr"
+        done
     fi
 
     # -- The certificate: Caddy gets mail.<domain> (it needs the DNS record), maddy-certs copies it every day.
@@ -1050,9 +1062,11 @@ if [ "$MAIL" = yes ]; then
         notify_new=1
     fi
     notify_pass=
-    # -- Who gets them: NOTIFY_TO, or else your mailbox (the first one that isn't a sending account).
+    # -- Who gets them: NOTIFY_TO, or else your first public address (aliases), or else your mailbox (the first one
+    # -- that isn't a sending account).
     if [ -z "${NOTIFY_TO:-}" ]; then
-        NOTIFY_TO=$(maddy_run creds list 2>/dev/null | grep -vE "^(vps|vault)@" | head -n1 || true)
+        NOTIFY_TO=$(awk -F': *' 'NF == 2 && $1 ~ /@/ { print $1; exit }' /etc/maddy/aliases 2>/dev/null || true)
+        [ -n "$NOTIFY_TO" ] || NOTIFY_TO=$(maddy_run creds list 2>/dev/null | grep -vE "^(vps|vault)@" | head -n1 || true)
         [ -z "$NOTIFY_TO" ] || set_conf NOTIFY_TO "$NOTIFY_TO"
     fi
     if [ -n "${NOTIFY_TO:-}" ]; then
