@@ -473,6 +473,12 @@ rc-update add sshd default >/dev/null 2>&1 || true
 rc-service sshd restart >/dev/null
 ok "SSH: solo $ADMIN_USER, solo con llave, sin root (esta sesión sigue abierta)"
 
+# -- The welcome on every login: the one the image brings (Clouding's, or Alpine's) is emptied; a text of yours stays.
+if [ -s /etc/motd ] && grep -qE 'Cloud Server|Welcome to Alpine' /etc/motd; then
+    : > /etc/motd
+    ok "Sin el mensaje de bienvenida de la imagen al entrar por SSH"
+fi
+
 rc-update add syslog boot >/dev/null 2>&1 || true
 rc-service syslog start >/dev/null 2>&1 || true
 touch /var/log/messages

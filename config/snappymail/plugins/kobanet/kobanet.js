@@ -25,3 +25,36 @@
 		}
 	}, 200)
 })()
+
+// KobaNet: arriba a la derecha, la cuenta principal sale con el nombre de su identidad («Koba») y no con el email.
+// SnappyMail solo deja poner nombre a las cuentas adicionales; la principal siempre muestra su dirección.
+// Si la identidad no tiene nombre, se queda el email. Al cambiar de cuenta o editar la identidad, se vuelve a mirar.
+// Cada pantalla (correo, ajustes) tiene su propio menú de cuenta: se arreglan todos, también los que aparecen después.
+// El «;» del principio hace falta: sin él, este bloque se pegaría al anterior como si fuera una llamada.
+;(() => {
+	let busy = false, asked = 0
+	const fix = () => {
+		const main = window.rl?.app?.Remote && rl.settings.get('mainEmail')
+		if (!main) return
+		// Solo los que muestran el email de la principal (una adicional ya trae su nombre)
+		// (el botón de arriba y, en su desplegable, la lista de cuentas)
+		const places = [...document.querySelectorAll('.accountPlace, a.email-title')]
+			.filter(p => p.title === main && p.textContent.trim() === main)
+		// Sin nombre en la identidad, como mucho una consulta cada 10 s (no una por cada cambio de la página)
+		if (!places.length || busy || Date.now() - asked < 10000) return
+		busy = true
+		asked = Date.now()
+		rl.app.Remote.request('AccountsAndIdentities', (error, data) => {
+			busy = false
+			const own = !error && (data?.Result?.Identities || []).find(i => i.email === main && i.name?.trim())
+			if (!own) return
+			asked = 0
+			places.filter(p => p.title === main).forEach(p => { p.textContent = own.name.trim() })
+		})
+	}
+
+	let queued = false
+	new MutationObserver(() => {
+		if (!queued) { queued = true; setTimeout(() => { queued = false; fix() }, 100) }
+	}).observe(document.documentElement, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['title'] })
+})()

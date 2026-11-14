@@ -1,6 +1,6 @@
 # Tu correo en el VPS
 
-Para tener `tú@tudominio.net` en tu propio VPS, con webmail. Ejemplo real: `kobayashi82@kobayashi82.net`.
+Para tener `tú@tudominio.net` en tu propio VPS, con webmail. Ejemplo real: `koba@kobayashi82.net`.
 
 ```
 Recibir:  remitente ──► mail.tudominio.net (tu VPS) ──► tu buzón ──► Thunderbird, móvil o webmail
@@ -112,9 +112,15 @@ Thunderbird. Tras 5 contraseñas mal en 10 minutos banea tu IP una hora, tambié
 doas -u maddy maddy creds create otro@tudominio.net        # otro buzón: usuario y contraseña…
 doas -u maddy maddy imap-acct create otro@tudominio.net    # …y sus carpetas
 doas -u maddy maddy creds password tú@tudominio.net        # cambiar una contraseña
+doas -u maddy maddy imap-acct remove viejo@tudominio.net   # borrar un buzón (con su correo)…
+doas -u maddy maddy creds remove viejo@tudominio.net       # …y su usuario
 doas vi /etc/maddy/aliases && doas rc-service maddy reload # alias, una línea así: «contacto@tudominio.net: tú@tudominio.net»
 doas grep maddy /var/log/messages | tail                   # su registro
 ```
+
+**Cambiar de dirección** (no se puede renombrar un buzón): crea el nuevo, pon un alias de la vieja a la nueva y
+cambia la dirección donde la uses (Brevo, Vaultwarden, Gitea, `NOTIFY_TO` en `/etc/projectai/projectai.conf`).
+Después borra el buzón viejo; el alias se queda para que no se pierda lo que llegue.
 
 **Cambiar la clave de Brevo:** genera otra en Brevo, borra `/etc/maddy/relay.conf` y vuelve a ejecutar
 `doas ./install.sh`: como falta, te la pide.
