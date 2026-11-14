@@ -12,6 +12,9 @@ El VPS te avisa por correo (y, si quieres, por Telegram) cuando algo falla, y se
 - **Cada vez que el VPS arranca** te llega «VPS reiniciado» con el estado de los servicios. Si el reinicio no lo
   pediste tú ni la actualización, dice «sin pedirlo» (por ejemplo, mantenimiento de Clouding).
 - **Si la copia de la noche falla**, también te avisa.
+- **Si se acaba la memoria**, `earlyoom` mata el proceso que más gasta antes de que el VPS se quede colgado (cuando
+  quedan menos del 10 % de memoria y del 10 % de swap). La comprobación de 15 minutos lo vuelve a arrancar y te
+  avisa. Qué ha matado: `grep earlyoom /var/log/messages`.
 
 Los correos salen de `vps@tudominio.net` y llegan a tu buzón (o a `NOTIFY_TO` de `/etc/projectai/projectai.conf`).
 
@@ -64,3 +67,4 @@ personal. Para montarlo (pregunta 10 del instalador, o cuando quieras con `doas 
 | No llega por Telegram | El mismo registro dice por qué. Si es «la sesión no está iniciada»: `doas projectai-telegram --setup`. |
 | «could not send» en el registro | Borra `/etc/projectai/notify.conf` y vuelve a ejecutar `install.sh` (crea la cuenta de envío otra vez). |
 | Tras un reinicio no llega «VPS reiniciado» | Si `ssh VPS` funciona, mira `rc-status`. Si no, entra por la consola de Clouding. |
+| El VPS responde al ping pero no a SSH ni a la web | Se ha quedado sin memoria. Reinícialo desde el panel de Clouding y luego mira `grep earlyoom /var/log/messages`. |

@@ -366,7 +366,8 @@ apk upgrade --no-progress > "$apk_log" 2>&1 || { tail -n 20 "$apk_log"; rm -f "$
 upgraded=$(grep -c 'Upgrading' "$apk_log" || true)
 rm -f "$apk_log"
 if [ "$upgraded" -gt 0 ]; then ok "Actualizados $upgraded paquetes del sistema"; else ok "El sistema ya estaba al día"; fi
-apk add -q openssh doas fail2ban iptables wireguard-tools caddy nodejs curl openssl tzdata libqrencode-tools ca-certificates sqlite
+apk add -q openssh doas fail2ban iptables wireguard-tools caddy nodejs curl openssl tzdata libqrencode-tools ca-certificates sqlite \
+    earlyoom earlyoom-openrc
 node -e 'process.exit(+process.versions.node.split(".")[0] >= 22 ? 0 : 1)' ||
     die "El hub necesita Node 22 o más (hay $(node --version)): usa una versión de Alpine más nueva"
 ok "Instalados (Node $(node --version), $(caddy version | cut -d' ' -f1))"
@@ -511,8 +512,21 @@ install -d -m 755 /var/log/projectai /opt/projectai
 say "WireGuard"
 install -d -m 755 /etc/sysctl.d
 printf 'net.ipv4.ip_forward = 1\n# -- The swap only when the memory really runs out.\nvm.swappiness = 10\n' > /etc/sysctl.d/90-projectai.conf
+# -- /etc/sysctl.conf is applied after sysctl.d and some images (Clouding's) set vm.swappiness=0 there: with 0, when
+# -- memory runs out the kernel rereads programs from disk endlessly instead of swapping, and the VPS hangs.
+[ -f /etc/sysctl.conf ] && sed -i 's/^[[:space:]]*vm\.swappiness/# (projectai: in sysctl.d) &/' /etc/sysctl.conf
 sysctl -q -p /etc/sysctl.d/90-projectai.conf
 rc-update add sysctl boot >/dev/null 2>&1 || true
+
+# -- earlyoom: when memory and swap both run low, it kills the biggest process instead of letting the VPS hang (the
+# -- kernel's OOM killer acts too late). projectai-check starts that service again and emails it.
+cat > /etc/conf.d/earlyoom <<'EOF'
+# ProjectAI (install.sh). Acts when available memory AND free swap are both below 10 %.
+set_priority=yes
+avoid_cmds="^(init|sshd|sshd-session|crond|syslogd|earlyoom)$"
+EOF
+rc-update add earlyoom default >/dev/null 2>&1 || true
+rc-service -q earlyoom restart >/dev/null 2>&1 || rc-service -q earlyoom start
 
 install -D -m 755 config/wireguard/nat.sh /usr/local/sbin/projectai-nat
 install -d -m 700 /etc/wireguard /etc/wireguard/peers

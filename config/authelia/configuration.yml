@@ -10,6 +10,11 @@ server:
     authz:
       forward-auth:
         implementation: 'ForwardAuth'
+        # -- Only Authelia's own session cookie. By default it also reads the Authorization header, so a service with
+        # -- its own Basic auth (Sunshine) got its password checked by Authelia: rejected when it differs and, either
+        # -- way, an argon2 hash (64 MB) on every request, which hung the VPS (2026-11-14).
+        authn_strategies:
+          - name: 'CookieSession'
 
 log:
   level: 'info'
