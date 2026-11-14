@@ -58,3 +58,29 @@ html.rl-left-panel-disabled #rl-left .e-checkbox,
 html.rl-left-panel-disabled #rl-left .b-folders-user {
 	display: none !important;
 }
+
+/* Los correos HTML, sobre fondo blanco (como Gmail o Thunderbird en oscuro): se escriben pensando en blanco y muchos
+   fijan su texto en negro (Outlook), que en un tema oscuro no se lee. Los de texto plano siguen con el tema.
+   «Intercambiar colores» (🎨 en el menú del mensaje, o Shift+B) lo vuelve a oscuro en ese mensaje. */
+.b-text-part.html:not(.swapColors) {
+	background-color: #fff;
+	color: #222;
+	border-radius: 6px;
+}
+.b-text-part.html:not(.swapColors) a {
+	color: #0b57d0;
+}
+.b-text-part.html:not(.swapColors) a:visited {
+	color: #609;
+}
+
+/* Al escribir en HTML, lo mismo: el editor en blanco, como lo verá quien lo reciba (y lo citado de Outlook se lee).
+   El modo de texto plano sigue con el tema. Más fuerte que «#rl-app div[contenteditable]», con la que algunos temas (NextcloudV25+) le ponen color y fondo. */
+#rl-app div.squire-wysiwyg.squire-wysiwyg {
+	background-color: #fff;
+	color: #222;
+	caret-color: #222;
+}
+#rl-app div.squire-wysiwyg.squire-wysiwyg a {
+	color: #0b57d0;
+}
