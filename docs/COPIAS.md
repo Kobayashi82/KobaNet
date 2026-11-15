@@ -33,14 +33,15 @@ y las claves SSH del servidor (así el PC no avisa de que «ha cambiado la huell
 
 ## El PC
 
-La tarea programada **KobaNet\Copia del VPS** ejecuta `scripts/vps-backup-pull.ps1` con la ventana oculta. Entra en
+La tarea programada **KobaNet\Copia del VPS** ejecuta `scripts/vps-backup-pull.ps1` sin ventana (`conhost --headless`; con `-WindowStyle Hidden` la consola
+se ve un instante). Entra en
 el VPS con el `Host VPS` de `C:\Users\<tú>\.ssh\config`, con una llave sin frase para que no pregunte nada.
 
 Para crearla otra vez (PowerShell normal, sin administrador):
 
 ```powershell
 $script = 'D:\Programas\Utilidades\Backup\Mis Programas\KobaNet\scripts\vps-backup-pull.ps1'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
+$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$script`""
 $daily = New-ScheduledTaskTrigger -Daily -At '12:00'
 $logon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"; $logon.Delay = 'PT5M'
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
