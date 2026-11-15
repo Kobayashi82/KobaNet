@@ -43,11 +43,6 @@ Para cada repo del Gitea de casa crea su copia (privada) en el VPS, le pone el e
 que ya tienen espejo los deja como están, así que se puede volver a ejecutar cuando quieras. Con `--replace` los
 rehace todos (por ejemplo, si cambias el token).
 
-Los repos `.profile` (el README que Gitea enseña como portada del usuario o de la organización) **no** llevan espejo
-y el script se los salta: Gitea convierte los enlaces `/owner/repo` en rutas dentro del propio `.profile`, así que
-cada Gitea tiene su versión con enlaces completos (`http://localhost:3000/...` en casa,
-`https://gitea.tudominio.net/...` en el VPS). Si cambias un perfil, cámbialo en los dos.
-
 **A mano**, para un repo: en el Gitea de casa, el repo → *Configuración → Repositorio → Espejos → Añadir espejo*, con
 la dirección `https://gitea.tudominio.net/Kobayashi82/<repo>.git`, tu usuario, el token como contraseña,
 «Sincronizar al hacer commit» marcado e intervalo `8h`.

@@ -68,8 +68,6 @@ for (const org of new Set(repos.map((r) => r.owner.login).filter((o) => o !== vp
 for (const repo of repos) {
   const name = repo.full_name;
   if (repo.mirror) { console.log(`${name}: es un espejo de otro sitio, lo salto`); continue; }
-  // .profile repos (profile README) keep different links in each Gitea, so they aren't mirrored.
-  if (repo.name === '.profile') { console.log(`${name}: perfil, cada Gitea tiene el suyo, lo salto`); continue; }
   const target = `${VPS}/${name}.git`;
   const mine = ((await home('GET', `/repos/${name}/push_mirrors`)).body || []).filter((m) => m.remote_address === target);
   if (mine.length && !replace) { console.log(`${name}: ya tiene espejo`); continue; }
