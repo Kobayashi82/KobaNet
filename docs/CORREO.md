@@ -120,7 +120,8 @@ quitar; déjala abajo para no enviar con ella sin querer. Tras 5 contraseñas ma
 
 ```sh
 doas -u maddy maddy creds create otro@tudominio.net        # otro buzón: usuario y contraseña…
-doas -u maddy maddy imap-acct create otro@tudominio.net    # …y sus carpetas
+doas -u maddy maddy imap-acct create otro@tudominio.net    # …sus carpetas…
+doas -u maddy maddy imap-acct appendlimit -v 33554432 otro@tudominio.net  # …y límite de 32 MB (sin él, eM Client no mueve ni borra)
 doas -u maddy maddy creds password tú@tudominio.net        # cambiar una contraseña
 doas -u maddy maddy imap-acct remove viejo@tudominio.net   # borrar un buzón (con su correo)…
 doas -u maddy maddy creds remove viejo@tudominio.net       # …y su usuario
@@ -140,6 +141,7 @@ Después borra el buzón viejo; el alias se queda para que no se pierda lo que l
 | Síntoma | Qué hacer |
 |---|---|
 | Thunderbird no encuentra el servidor | El saliente debe ser 587 con STARTTLS, no el 25. |
+| eM Client: «No está permitido subir a esta carpeta» al borrar o mover | El buzón no tiene límite de subida: `doas -u maddy maddy imap-acct appendlimit -v 33554432 tú@tudominio.net` y reinicia eM Client. |
 | No llega nada al buzón | Revisa el MX (paso 4), el puerto 25 en Clouding y que maddy esté en marcha (`doas rc-service maddy status`). |
 | maddy no arranca | Suele ser el certificado: comprueba que `mail.tudominio.net` apunta al VPS y ejecuta `doas /etc/periodic/daily/maddy-certs`. |
 | Enviado pero no llega | Mira en Brevo (*Registros*) si rebotó o está retenido, y la carpeta de spam. |

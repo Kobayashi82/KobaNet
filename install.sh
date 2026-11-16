@@ -723,6 +723,8 @@ EOF
         printf '%s\n' "$mail_pass" | maddy_run creds create "$mail_addr" >/dev/null 2>&1 ||
             die "No se pudo crear el usuario de correo $mail_addr"
         maddy_run imap-acct create "$mail_addr" >/dev/null 2>&1 || die "No se pudo crear el buzón de $mail_addr"
+        maddy_run imap-acct appendlimit -v 33554432 "$mail_addr" >/dev/null 2>&1 ||
+            warn "No se pudo poner el límite de subida de $mail_addr (eM Client no podrá mover ni borrar)"
         mail_pass=
         ok "Buzón $mail_addr creado"
         # -- Its public addresses: one line each in /etc/maddy/aliases (the ones already there are kept). It can also
@@ -732,6 +734,15 @@ EOF
             ok "$alias@$DOMAIN llega a $mail_addr"
         done
     fi
+
+    # -- Every mailbox with an upload limit (32 MB). Without one maddy announces a bare APPENDLIMIT and eM Client reads
+    # -- it as 0: it can't move, delete or save to Sent («No está permitido subir a esta carpeta»). Also fixes old ones.
+    for acct in $(maddy_run imap-acct list 2>/dev/null); do
+        case $(maddy_run imap-acct appendlimit "$acct" 2>/dev/null) in
+            'No limit'*) maddy_run imap-acct appendlimit -v 33554432 "$acct" >/dev/null 2>&1 &&
+                ok "Límite de subida de 32 MB en $acct (para eM Client)" ;;
+        esac
+    done
 
     # -- The certificate: Caddy gets mail.<domain> (it needs the DNS record), maddy-certs copies it every day.
     install -m 755 config/maddy/maddy-certs /etc/periodic/daily/maddy-certs
@@ -1180,6 +1191,7 @@ if [ "$MAIL" = yes ]; then
   Correo:           IMAP mail.$DOMAIN:993 (SSL/TLS) · SMTP mail.$DOMAIN:587 (STARTTLS) · usuario: la dirección entera
                     webmail: $([ "$WEBMAIL" = yes ] && echo "https://mail.$DOMAIN (ver docs/CORREO.md)" || echo 'no (WEBMAIL=no)')
                     otro buzón: doas -u maddy maddy creds create x@$DOMAIN && doas -u maddy maddy imap-acct create x@$DOMAIN
+                                && doas -u maddy maddy imap-acct appendlimit -v 33554432 x@$DOMAIN
     DNS del correo: A    mail    → ${ip4:-<IP del VPS>}
                     MX   @       → mail.$DOMAIN (prioridad 10)
                     TXT  @       → $spf
