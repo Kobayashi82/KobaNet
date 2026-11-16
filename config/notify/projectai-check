@@ -19,6 +19,7 @@ add() { problems="$problems$1
 # -- The services: the base ones and the optional ones that are set up.
 services="projectai-wg projectai-authelia projectai-caddy projectai-hub sshd fail2ban crond earlyoom"
 [ "${MAIL:-}" = yes ] && services="$services maddy"
+[ "${MAIL:-}" = yes ] && [ "${TELEGRAM:-}" = yes ] && services="$services projectai-mailwatch"
 [ "${WEBMAIL:-}" = yes ] && services="$services php-fpm84"
 [ "${GITEA:-}" = yes ] && services="$services gitea"
 [ "${VAULTWARDEN:-}" = yes ] && services="$services vaultwarden"

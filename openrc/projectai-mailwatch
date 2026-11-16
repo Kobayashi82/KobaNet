@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+# KobaNet: a Telegram message for every new email (and a warning when one lands in spam). Needs MAIL=yes and
+# TELEGRAM=yes; runs /usr/local/sbin/projectai-mailwatch (AVISOS.md).
+
+description="Avisos por Telegram de los correos nuevos"
+supervisor=supervise-daemon
+command=/usr/bin/python3
+command_args="/usr/local/sbin/projectai-mailwatch"
+output_log=/var/log/projectai/mailwatch.log
+error_log=/var/log/projectai/mailwatch.log
+respawn_delay=10
+respawn_max=0
+
+[ -r /etc/projectai/projectai.conf ] && { set -a; . /etc/projectai/projectai.conf; set +a; }
+
+depend() {
+	need net
+	after maddy
+}
+
+start_pre() {
+	checkpath -d -m 0755 /var/log/projectai
+	checkpath -d -m 0700 /var/lib/projectai-mailwatch
+}

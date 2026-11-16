@@ -1127,6 +1127,17 @@ if [ "$TELEGRAM" = yes ]; then
     else
         warn "Falta iniciar la sesión de Telegram: doas projectai-telegram --setup (en una terminal)"
     fi
+    # -- With your own mail too: a Telegram message for every new email (who it's for, and whether it's spam).
+    if [ "$MAIL" = yes ]; then
+        install -m 755 config/notify/projectai-mailwatch /usr/local/sbin/projectai-mailwatch
+        install -m 755 openrc/projectai-mailwatch /etc/init.d/projectai-mailwatch
+        rc-update add projectai-mailwatch default >/dev/null 2>&1 || true
+        if rc-service projectai-mailwatch restart >/dev/null 2>&1 || rc-service projectai-mailwatch start >/dev/null 2>&1; then
+            ok "Aviso por Telegram de cada correo nuevo (y de lo que cae en spam)"
+        else
+            warn "No arranca projectai-mailwatch (mira /var/log/projectai/mailwatch.log)"
+        fi
+    fi
 fi
 
 # ── checks ───────────────────────────────────────────────────────────
