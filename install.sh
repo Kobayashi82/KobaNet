@@ -836,7 +836,11 @@ fi
 gitea_pass=
 if [ "$GITEA" = yes ]; then
     say "Gitea"
-    apk add -q gitea gitea-openrc
+    # -- From edge, like Vaultwarden: the stable branch is far behind (1.24 against 28.x) and the Gitea at home is new.
+    # -- Once a database has been migrated by a newer Gitea, an older one can't open it: never back to stable.
+    add_repo "@edge-community $(echo "$main" | sed -E 's#/[^/]+/main/?$##')/edge/community"
+    apk update -q
+    apk add -q gitea@edge-community gitea-openrc
     # -- Alpine's gitea user has www-data as its group (shared with Caddy): its files are only for the user.
     for d in /var/lib/gitea /var/lib/gitea/git /var/lib/gitea/data /var/lib/gitea/db /var/lib/gitea/custom /var/log/gitea; do
         install -d -o gitea -g www-data -m 750 "$d"
