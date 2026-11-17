@@ -5,6 +5,7 @@
 #   doas projectai-telegram --setup     asks for the API keys, who gets the messages, and logs that account in
 #   doas projectai-telegram --check     exit 0 if it's set up and logged in
 #   echo "text" | projectai-telegram    sends it (exit 1 if it couldn't)
+#   ... | projectai-telegram --html     sends Telegram HTML (<b>, <code>, <a>): the caller escapes the rest
 #
 # Its settings (API keys, recipient) are in /etc/projectai/telegram.conf and the logged-in session in
 # /etc/projectai/telegram.session, both 600 root: the session gives full access to that account (docs/AVISOS.md).
@@ -50,7 +51,7 @@ def client_for(conf):
                           device_model="KobaNet VPS", system_version="Alpine", app_version="projectai-notify")
 
 
-async def send(text):
+async def send(text, parse_mode=()):
     conf = read_conf()
     if not all(conf.get(k) for k in ("TG_API_ID", "TG_API_HASH", "TG_TO")):
         return 2
@@ -60,7 +61,7 @@ async def send(text):
         if not await client.is_user_authorized():
             print("projectai-telegram: la sesión no está iniciada (doas projectai-telegram --setup)", file=sys.stderr)
             return 1
-        await client.send_message(conf["TG_TO"], text, link_preview=False)
+        await client.send_message(conf["TG_TO"], text, link_preview=False, parse_mode=parse_mode)
         return 0
     except Exception as err:  # -- any failure: the caller logs it, the mail still goes
         print(f"projectai-telegram: {err}", file=sys.stderr)
@@ -138,8 +139,10 @@ def main():
     text = sys.stdin.read().strip()
     if not text:
         return 0
-    # -- Telegram's limit is 4096 characters per message.
-    return asyncio.run(send(text[:4000]))
+    # -- Telegram's limit is 4096 characters per message. --html: the text is Telegram HTML (<b>, <code>, <a>), already
+    # -- escaped by the caller (projectai-mailwatch); otherwise Telethon's default (its Markdown), as always.
+    html = "--html" in sys.argv
+    return asyncio.run(send(text[:4000], "html" if html else ()))
 
 
 if __name__ == "__main__":

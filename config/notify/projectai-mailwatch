@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-# KobaNet: a Telegram message for every new email, saying who it's for (koba@, victor@...) and whether it went to
-# spam. Watches maddy's mailboxes (INBOX and Junk of every account) by reading its database, read-only, every few
-# seconds. Installed as /usr/local/sbin/projectai-mailwatch and run by the projectai-mailwatch service (AVISOS.md).
+# KobaNet: a Telegram message for every new email, saying who it's for (koba@, victor@...), whether it went to spam,
+# and what matters in it: the verification code, the confirm/sign-in link and the first useful lines. No AI: plain
+# rules, so it's instant, always the same and never makes anything up. Watches maddy's mailboxes (INBOX and Junk of
+# every account) by reading its database, read-only, every few seconds. Installed as /usr/local/sbin/projectai-mailwatch
+# and run by the projectai-mailwatch service (AVISOS.md).
 #
-#   projectai-mailwatch            runs forever (what the service does)
-#   projectai-mailwatch --test     prints what it would send for the latest messages, sends nothing
+#   projectai-mailwatch              runs forever (what the service does)
+#   projectai-mailwatch --test [N]   prints what it would send for the last N messages of each mailbox (5), sends nothing
 #
 # The first time it only notes where each mailbox is: no flood of old mail. Mail from vps@<DOMAIN> is skipped, since
-# those notices already come by Telegram on their own.
+# those notices already come by Telegram on their own. So is mail that only moved (dragged back from the trash, say):
+# moving gives it a new number and date in maddy, but the Received line maddy wrote when it arrived stays the same.
 import email
 import email.header
 import email.policy
 import email.utils
+import html
+import html.parser
 import json
 import os
 import re
@@ -20,12 +25,14 @@ import subprocess
 import sys
 import syslog
 import time
+import urllib.parse
 
 DB = "file:/var/lib/maddy/imapsql.db?mode=ro"
 MESSAGES = "/var/lib/maddy/messages"
 STATE = "/var/lib/projectai-mailwatch/state.json"
 TELEGRAM = "/usr/local/sbin/projectai-telegram"
 EVERY = 15  # seconds between looks
+FRESH = 3600  # mail that arrived (first Received) longer ago than this only moved: no notice
 DOMAIN = os.environ.get("DOMAIN", "")
 WEBMAIL = os.environ.get("WEBMAIL", "") == "yes"
 
@@ -59,14 +66,14 @@ def write_state(state):
     os.replace(tmp, STATE)
 
 
-def header_message(row):
-    """The message's headers: from its file in maddy's store, or else from the cached copy in the database."""
+def load_message(row):
+    """The whole message from its file in maddy's store; if that can't be read, just the headers cached in the
+    database (then there's no body: no code, link or summary, only who/from/subject)."""
     key, compress, cached = row
     if key and not compress:
         try:
             with open(os.path.join(MESSAGES, key), "rb") as f:
-                head = f.read(65536).split(b"\r\n\r\n", 1)[0].split(b"\n\n", 1)[0]
-            return email.message_from_bytes(head + b"\r\n\r\n", policy=email.policy.default)
+                return email.message_from_bytes(f.read(4 * 1024 * 1024), policy=email.policy.default)
         except OSError:
             pass
     try:
@@ -87,6 +94,19 @@ def text(msg, name):
     except Exception:  # a broken header must not stop the watcher
         raw = msg.get_all(name, failobj=[""])[0] if hasattr(msg, "get_all") else ""
         return str(email.header.make_header(email.header.decode_header(str(raw)))).strip()
+
+
+def arrived(msg):
+    """When it reached this server: the date of the topmost Received line (the one maddy added). None if unknown."""
+    for received in msg.get_all("Received", failobj=[]):
+        when = str(received).rsplit(";", 1)
+        if len(when) == 2:
+            try:
+                return email.utils.parsedate_to_datetime(when[1].strip()).timestamp()
+            except (TypeError, ValueError, IndexError):
+                return None
+        return None
+    return None
 
 
 def recipient(msg, owner):
@@ -110,18 +130,228 @@ def label(local):
     return local[:1].upper() + local[1:]
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# What matters in the body
+# ---------------------------------------------------------------------------------------------------------------------
+
+class HtmlText(html.parser.HTMLParser):
+    """HTML mail → plain lines plus its links with their visible text (or the image's alt for picture buttons)."""
+
+    BLOCK = {"p", "div", "br", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6", "table", "td", "th", "hr", "blockquote",
+             "center", "section", "article", "header", "footer", "ul", "ol", "title"}
+    SKIP = {"style", "script", "head", "title"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts, self.links, self.skip, self.href, self.anchor = [], [], 0, None, []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag in self.SKIP:
+            self.skip += 1
+        if tag in self.BLOCK:
+            self.parts.append("\n")
+        if tag == "a":
+            self.href, self.anchor = attrs.get("href"), []
+        if tag == "img" and self.href is not None and attrs.get("alt"):
+            self.anchor.append(attrs["alt"])
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP and self.skip:
+            self.skip -= 1
+        if tag in self.BLOCK:
+            self.parts.append("\n")
+        if tag == "a" and self.href is not None:
+            self.links.append((self.href, " ".join(" ".join(self.anchor).split())))
+            self.href = None
+
+    def handle_data(self, data):
+        if self.skip:
+            return
+        self.parts.append(data)
+        if self.href is not None:
+            self.anchor.append(data)
+
+
+def body_of(msg):
+    """(lines of text, [(url, link text)]): from the plain part if there is one, the links preferably from the HTML
+    part (they come with their button text there)."""
+    plain = rich = None
+    try:
+        for part in msg.walk():
+            if part.is_multipart() or part.get_content_disposition() == "attachment":
+                continue
+            kind = part.get_content_type()
+            if kind == "text/plain" and plain is None:
+                plain = part.get_content()
+            elif kind == "text/html" and rich is None:
+                rich = part.get_content()
+    except Exception:  # odd charsets or broken MIME: whatever was read so far
+        pass
+    links, words = [], ""
+    if rich:
+        parser = HtmlText()
+        try:
+            parser.feed(rich)
+            parser.close()
+        except Exception:
+            pass
+        links, words = parser.links, "".join(parser.parts)
+    if plain and plain.strip():
+        words = plain
+        if not links:
+            links = [(u, "") for u in re.findall(r"https?://[^\s<>\"'\])]+", plain)]
+    lines = [" ".join(line.replace("‌", "").replace(" ", " ").split()) for line in words.splitlines()]
+    return [line for line in lines if line], links
+
+
+CODE_WORDS = re.compile(
+    r"c[oó]digo|\bcode\b|\bcodes\b|\botp\b|\bpin\b|verif|one[- ]time|single[- ]use|un solo uso|passcode|\btoken\b|"
+    r"\bclave\b|security code|login code|access code|confirmation|confirmaci[oó]n|\bpasscode\b|2fa|two[- ]factor",
+    re.I)
+# -- 4 to 8 digits (maybe split as 123 456 / 123-456), or 5 to 10 letters+digits with at least one digit (AB12CD).
+CODE = re.compile(r"(?<![\w.,/:#@-])(\d{3}[ -]\d{3}|\d{4,8}|(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9]{2,5}-?[A-Z0-9]{3,5})"
+                  r"(?![\w.,/:@%€$-]|\s?(?:€|eur|usd|\$|%|px|gb|mb|kb))", re.I)
+
+
+def looks_like_code(token, line):
+    digits = re.sub(r"\D", "", token)
+    if not digits:
+        return False
+    if re.fullmatch(r"(19|20)\d\d", token) and re.search(r"©|copyright|\b(19|20)\d\d\b.*(rights|derechos)", line, re.I):
+        return False  # a copyright year
+    if re.fullmatch(r"\d{4,5}", token) and re.search(r"\b(cp|c\.p\.|calle|street|ave|avenida|piso|zip)\b", line, re.I):
+        return False  # a postal code / address
+    if len(set(digits)) == 1 and len(digits) < 4:
+        return False
+    return True
+
+
+def find_code(subject, lines):
+    """The verification code: a code-looking token on a line next to words like 'código', 'code', 'OTP'... A line
+    that is only the code (big code in the middle of the mail) wins over one inside a sentence."""
+    best = None
+    for i, line in enumerate(lines[:80]):
+        near = " ".join(lines[max(0, i - 3):i + 2])
+        if not CODE_WORDS.search(near) and not (i < 15 and CODE_WORDS.search(subject)):
+            continue
+        for match in CODE.finditer(line):
+            token = match.group(1)
+            if not looks_like_code(token, line):
+                continue
+            alone = len(line) <= len(token) + 4
+            if not alone and not CODE_WORDS.search(line):
+                continue  # inside a sentence, the sentence itself must talk about a code (not an address nearby)
+            score = (3 if alone else 1) + (2 if CODE_WORDS.search(line) else 0) + (1 if token.isdigit() else 0)
+            if best is None or score > best[0]:
+                best = (score, token)
+    lead = re.match(r"^\s*([A-Z0-9][A-Z0-9-]{3,11})\s*(?:is your|es tu|est votre|ist dein|[-–:|])", subject)
+    # -- "123456 is your X verification code", "PKRZQI is your Gravatar code", "588825 – Your Twitch Login Code": the
+    # -- subject leading with the code is the surest sign (letters-only codes are only trusted this way).
+    if lead and CODE_WORDS.search(subject) and (re.search(r"\d", lead.group(1)) or (
+            lead.group(1).isupper() and re.search(r"\b(is your|es tu)\b", subject, re.I))):
+        return lead.group(1)
+    if best is None:  # the code in the subject itself ("123456 is your code")
+        for match in CODE.finditer(subject):
+            if CODE_WORDS.search(subject) and looks_like_code(match.group(1), subject):
+                return match.group(1)
+    return best[1] if best else None
+
+
+GOOD_LINK = re.compile(
+    r"verif|confirm|activa|validat|valida|reset|restablec|recuper|password|contrase|sign[ -]?in|log[ -]?in|"
+    r"iniciar sesi|acceder|magic|token|approve|aprobar|autoriz|authori|accept|aceptar|unete|join|invit|"
+    r"complete|completar|continu|get started|empezar|setup|set up|create account|crear cuenta|email/|/auth", re.I)
+BAD_LINK = re.compile(
+    r"unsubscribe|baja|darse de baja|desuscrib|preferenc|privacy|privacidad|terms|t[eé]rminos|condiciones|legal|"
+    r"cookies|help|ayuda|support|soporte|contact|facebook|twitter|x\.com/|instagram|linkedin|youtube|tiktok|"
+    r"discord\.gg|apps\.apple|play\.google|view in (your )?browser|ver en (el )?navegador|online version|"
+    r"versi[oó]n web|mailto:|tel:|\.(png|jpe?g|gif|svg)(\?|$)|report|denunciar|not you|no fuiste|didn.t request|"
+    r"no lo solicitaste|manage|gestionar|blog|careers|empleo", re.I)
+
+
+def find_link(links):
+    """The one link that matters (verify, confirm, reset, sign in…), judged by the button text first and the address
+    second. Social, unsubscribe, privacy, help and image links never win. None when nothing looks like an action."""
+    best = None
+    for order, (url, words) in enumerate(links[:200]):
+        url = (url or "").strip()
+        if not url.lower().startswith(("http://", "https://")):
+            continue
+        address = urllib.parse.unquote(url.split("?")[0])
+        score = 0
+        if words and GOOD_LINK.search(words):
+            score += 4
+        if GOOD_LINK.search(address):
+            score += 2
+        if (words and BAD_LINK.search(words)) or BAD_LINK.search(address.split("?")[0]):
+            score -= 6
+        if score > 0 and (best is None or score > best[0]):
+            best = (score, url, words)
+    return best[1:] if best else None
+
+
+GREETING = re.compile(r"^(hola|hello|hi|hey|dear|estimad[oa]s?|buen[oa]s?( d[ií]as| tardes| noches)?|querid[oa]|"
+                      r"saludos|bienvenid[oa]|welcome)\b.{0,40}[,!:]?$", re.I)
+NOISE = re.compile(r"^(view|ver) (this |el )?(email|correo|mensaje)|in your browser|en (tu|el) navegador|"
+                   r"^\[?image|^https?://|^\W+$|^(unsubscribe|darse de baja)|@media|{|}", re.I)
+
+
+def find_summary(subject, lines, code, link_words):
+    """The first useful lines of the text (no greeting, no 'view in browser', no repeating the subject, no lines that
+    are just the code or the button), about two sentences, at most ~240 characters."""
+    out, size = [], 0
+    subject_l = subject.lower().strip()
+    for line in lines[:60]:
+        low = line.lower()
+        if len(line) < 3 or GREETING.match(line) or NOISE.search(line) or low == subject_l:
+            continue
+        if code and line.replace(" ", "") == code.replace(" ", ""):
+            continue
+        if link_words and low == link_words.lower():
+            continue
+        if line.startswith(">") or re.match(r"^(on|el) .{5,80} (wrote|escribi[oó]):$", low):
+            break  # a quoted earlier mail starts here
+        if re.search(r"©|all rights reserved|derechos reservados", low):
+            break  # legal footer
+        if re.match(r"^(--|__|regards|saludos|best|thanks|gracias|un saludo|atentamente|cordialmente)\b", low):
+            break  # signature / sign-off
+        out.append(line)
+        size += len(line)
+        if size >= 160 or len(out) >= 4:
+            break
+    summary = " ".join(out)
+    return summary if len(summary) <= 240 else summary[:237].rsplit(" ", 1)[0] + "…"
+
+
 def notice(kind, msg, owner, folder=None, uid=None):
+    """(sender address, Telegram HTML text)."""
+    esc = html.escape
     who = label(recipient(msg, owner))
     name, addr = email.utils.parseaddr(text(msg, "From"))
     sender = f"{name} <{addr}>" if name and addr else (addr or name or "?")
     subject = text(msg, "Subject") or "(sin asunto)"
     head = f"⚠️ Spam para {who}" if kind == "spam" else f"📩 Correo para {who}"
-    body = f"{head}\nDe: {sender}\nAsunto: {subject}"
+    out = [f"<b>{esc(head)}</b>", f"De: {esc(sender)}", f"Asunto: {esc(subject)}"]
+
+    lines, links = body_of(msg)
+    code = find_code(subject, lines)
+    link = find_link(links)
+    summary = find_summary(subject, lines, code, link[1] if link else "")
+    if code:
+        out.append(f"🔑 <code>{esc(code)}</code>")
+    if link:
+        url, words = link
+        host = urllib.parse.urlsplit(url).hostname or ""
+        shown = words if words and len(words) <= 40 else "Abrir enlace"
+        out.append(f'🔗 <a href="{esc(url, quote=True)}">{esc(shown)}</a> ({esc(host)})')
+    if summary:
+        out.append(f"\n{esc(summary)}")
     # -- With the webmail, a link that opens this very message in SnappyMail: maddy's msgId is the IMAP UID, and
     # -- SnappyMail's route is #/mailbox/<folder>/m<uid> (log in first if the session has expired).
     if WEBMAIL and DOMAIN and folder and uid:
-        body += f"\nAbrir: https://mail.{DOMAIN}/#/mailbox/{folder}/m{uid}"
-    return addr.lower(), body
+        out.append(f'\n<a href="https://mail.{esc(DOMAIN)}/#/mailbox/{esc(folder)}/m{uid}">Abrir en el correo</a>')
+    return addr.lower(), "\n".join(out)
 
 
 def new_messages(db, state, boxes):
@@ -133,17 +363,17 @@ def new_messages(db, state, boxes):
             continue
         if top < last:  # messages removed: never go backwards past what was already notified
             continue
-        for msg_id, key, compress, cached in db.execute(
-            "SELECT msgId, extBodyKey, compressAlgo, cachedHeader FROM msgs WHERE mboxId = ? AND msgId > ? "
+        for msg_id, key, compress, cached, seen in db.execute(
+            "SELECT msgId, extBodyKey, compressAlgo, cachedHeader, seen FROM msgs WHERE mboxId = ? AND msgId > ? "
             "ORDER BY msgId", (mid, last)
         ):
-            yield folder, msg_id, kind, owner, header_message((key, compress, cached))
+            yield folder, msg_id, kind, owner, seen, load_message((key, compress, cached))
         state[mid] = max(top, last)
 
 
 def send(body):
     try:
-        done = subprocess.run([TELEGRAM], input=body.encode(), capture_output=True, timeout=60)
+        done = subprocess.run([TELEGRAM, "--html"], input=body.encode(), capture_output=True, timeout=60)
         if done.returncode != 0:
             log(f"could not send by Telegram: {done.stderr.decode(errors='replace')[:300]}")
     except (OSError, subprocess.TimeoutExpired) as err:
@@ -151,13 +381,14 @@ def send(body):
 
 
 def test():
+    count = int(sys.argv[sys.argv.index("--test") + 1]) if sys.argv[-1].isdigit() else 5
     db = sqlite3.connect(DB, uri=True, timeout=10)
     for mid, (kind, owner, folder) in watched(db).items():
         for uid, key, compress, cached in db.execute(
             "SELECT msgId, extBodyKey, compressAlgo, cachedHeader FROM msgs WHERE mboxId = ? ORDER BY msgId DESC "
-            "LIMIT 3", (mid,)
+            "LIMIT ?", (mid, count)
         ):
-            print(notice(kind, header_message((key, compress, cached)), owner, folder, uid)[1], end="\n\n")
+            print(notice(kind, load_message((key, compress, cached)), owner, folder, uid)[1], end="\n\n────────\n\n")
 
 
 def main():
@@ -179,8 +410,15 @@ def main():
                 db.close()
             if first:  # first run ever: just remember where each mailbox is
                 found, first = [], False
-            for folder, uid, kind, owner, msg in found:
-                sender, body = notice(kind, msg, owner, folder, uid)
+            for folder, uid, kind, owner, seen, msg in found:
+                when = arrived(msg)
+                if seen or (when and time.time() - when > FRESH):
+                    continue  # already read, or it only moved here (back from the trash, from another folder…)
+                try:
+                    sender, body = notice(kind, msg, owner, folder, uid)
+                except Exception as err:  # one odd mail must not stop the rest
+                    log(f"message {folder}/{uid}: {err}")
+                    continue
                 if skip and sender == skip:
                     continue
                 send(body)

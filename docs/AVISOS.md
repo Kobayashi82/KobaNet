@@ -51,27 +51,35 @@ personal. Para montarlo (pregunta 10 del instalador, o cuando quieras con `doas 
 ### Correos nuevos por Telegram
 
 Con correo propio (`MAIL=yes`) y Telegram, cada correo que llega te avisa al momento, sin tener ningún programa de
-correo abierto. Dice a qué dirección iba y si ha caído en spam:
+correo abierto. Dice a qué dirección iba, si ha caído en spam y lo que importa: el código de verificación (se copia
+tocándolo), el enlace de confirmar / verificar / restablecer y las primeras líneas útiles del texto:
 
 ```
 📩 Correo para Koba
-De: Ana <ana@gmail.com>
-Asunto: Cena del viernes
-Abrir: https://mail.tudominio.net/#/mailbox/INBOX/m42
+De: X <info@x.com>
+Asunto: 238184 is your X verification code
+🔑 238184
+
+Confirm your email address…
+
+Abrir en el correo
 ```
 
-Lo que cae en spam empieza por «⚠️ Spam para…». Con el webmail (`WEBMAIL=yes`), «Abrir» lleva a ese mismo correo en
-SnappyMail (si la sesión ha caducado, primero pide entrar).
+Lo que cae en spam empieza por «⚠️ Spam para…». Con el webmail (`WEBMAIL=yes`), «Abrir en el correo» lleva a ese
+mismo correo en SnappyMail (si la sesión ha caducado, primero pide entrar).
 
 Lo hace el servicio `projectai-mailwatch`: mira cada 15 segundos la bandeja de entrada y la carpeta de spam de cada
-buzón (solo lee, no toca el correo). «Para quién» sale de la dirección a la que te escribieron (`koba@`, `victor@`…);
-con copia oculta o listas de correo, es el nombre del buzón. Los avisos del propio VPS (de `vps@`) no se repiten.
+buzón (solo lee, no toca el correo). No usa IA: código, enlace y resumen salen con reglas fijas, así que es al momento
+y no se inventa nada; si un correo no trae código o enlace claro, el aviso va sin ellos. «Para quién» sale de la
+dirección a la que te escribieron (`koba@`, `victor@`…); con copia oculta o listas de correo, es el nombre del buzón.
+Los avisos del propio VPS (de `vps@`) no se repiten, ni los correos que solo cambian de carpeta (sacar uno de la
+papelera no avisa de nuevo) o que ya están leídos.
 
 ## Día a día
 
 | Para | Haz |
 |---|---|
-| Ver qué aviso daría por los últimos correos (sin enviar nada) | `doas sh -c 'set -a; . /etc/projectai/projectai.conf; projectai-mailwatch --test'` |
+| Ver qué aviso daría por los últimos correos (sin enviar nada; un número al final = cuántos) | `doas sh -c 'set -a; . /etc/projectai/projectai.conf; projectai-mailwatch --test 10'` |
 | Dejar de recibir los correos por Telegram | `doas rc-service projectai-mailwatch stop && doas rc-update del projectai-mailwatch` |
 | Mandarte un aviso de prueba | `echo prueba \| doas /usr/local/sbin/projectai-notify "Prueba"` |
 | Revisar ahora | `doas /etc/periodic/15min/projectai-check` |
