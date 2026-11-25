@@ -39,9 +39,11 @@ $env:VPS_TOKEN = "<el token del paso 2>"
 node scripts/gitea-mirrors.mjs
 ```
 
-Para cada repo del Gitea de casa crea su copia (privada) en el VPS, le pone el espejo y lanza la primera copia. Los
-que ya tienen espejo los deja como están, así que se puede volver a ejecutar cuando quieras. Con `--replace` los
-rehace todos (por ejemplo, si cambias el token).
+Para cada repo del Gitea de casa crea su copia en el VPS (pública o privada, como esté en casa), le pone el espejo y
+lanza la primera copia. Los que ya tienen espejo los deja como están, así que se puede volver a ejecutar cuando
+quieras. Con `--replace` los rehace todos (por ejemplo, si cambias el token).
+
+Si el token ya está guardado en git (Git Credential Manager) para `gitea.tudominio.net`, no hace falta `VPS_TOKEN`.
 
 **A mano**, para un repo: en el Gitea de casa, el repo → *Configuración → Repositorio → Espejos → Añadir espejo*, con
 la dirección `https://gitea.tudominio.net/Kobayashi82/<repo>.git`, tu usuario, el token como contraseña,
@@ -49,6 +51,32 @@ la dirección `https://gitea.tudominio.net/Kobayashi82/<repo>.git`, tu usuario, 
 
 Para comprobarlo: en esa misma página de *Espejos* se ve la fecha del último envío (y el error, si lo hubo), y en
 `https://gitea.tudominio.net` tienen que salir los repos.
+
+## 4. También a GitLab (opcional)
+
+El mismo script puede mandar cada repo también a GitLab.com, como tercera copia fuera de casa.
+
+1. En GitLab: *Preferences → Access tokens → Add new token* (tipo **legacy**), con los permisos **`api`** y
+   **`write_repository`** y la caducidad más lejana que deje (como mucho un año: cuando caduque, los espejos fallan y
+   hay que hacer otro y ejecutar el script con `--replace`).
+2. **Grupos:** cada organización de casa va a un grupo de GitLab. Los nombres de grupo son únicos en todo gitlab.com,
+   así que suele tocar otro nombre (por ejemplo `42-School-tuusuario`). GitLab no deja crearlos por la API: créalo en
+   la web (*New group*) con esa ruta y la misma visibilidad que en casa.
+3. Ejecútalo:
+
+```powershell
+$env:DOMAIN = "tudominio.net"
+$env:GITLAB_TOKEN = "<el token de GitLab>"
+$env:GITLAB_GROUPS = "42-School=42-School-tuusuario"
+node scripts/gitea-mirrors.mjs
+```
+
+Crea los proyectos que falten (con la misma visibilidad que en casa), les pone el espejo y, cuando llega la primera
+copia, quita la protección de ramas (un espejo tiene que aceptar `force-push`) y pone la misma rama por defecto. Los
+repos `.profile` van a los de perfil de GitLab: `tuusuario/tuusuario` para el tuyo y `<grupo>/gitlab-profile` para
+el de cada grupo. Con `--no-vps` o `--no-gitlab` se salta ese destino.
+
+Si el token está guardado en git para `gitlab.com`, no hace falta `GITLAB_TOKEN`.
 
 ## Día a día
 
