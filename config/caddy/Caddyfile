@@ -44,6 +44,14 @@ www.{$DOMAIN} {
 		reverse_proxy 127.0.0.1:4000
 	}
 
+	# K-Desktop's updates without Authelia (its updater and the phone app can't pass its login): kdesktop.json,
+	# KDesktop.exe and KDesktop.apk in /srv/kdesktop (K-Desktop's tools\release\publish-release.ps1 puts them there).
+	handle_path /kdesktop/* {
+		root * /srv/kdesktop
+		header /kdesktop.json Cache-Control "no-cache"
+		file_server
+	}
+
 	# Services under mydomain.net/<ruta>/ (added from the page):
 	# @hub:paths
 
