@@ -61,11 +61,17 @@ if (!vpsToken && !glToken) {
   process.exit(1);
 }
 
+// Too many requests (429, gitlab.com): wait what the server says (or 10 s) and try again, up to 5 times.
 async function call(url, headers, method, body) {
-  const r = await fetch(url, {
-    method, headers: { ...headers, 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let r;
+  for (let i = 0; ; i++) {
+    r = await fetch(url, {
+      method, headers: { ...headers, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (r.status !== 429 || i === 5) break;
+    await new Promise((ok) => setTimeout(ok, (Number(r.headers.get('retry-after')) || 10) * 1000));
+  }
   const text = await r.text();
   let json; try { json = JSON.parse(text); } catch { json = text; }
   return { status: r.status, body: json };
@@ -200,7 +206,9 @@ if (glFixups.length) {
       console.log(`GitLab ${full}: aún no tiene la rama ${repo.default_branch}; vuelve a ejecutar el script luego`);
       continue;
     }
-    for (const b of (await gl('GET', `/projects/${id}/protected_branches`)).body || []) {
+    const prot = await gl('GET', `/projects/${id}/protected_branches`);
+    if (!Array.isArray(prot.body)) { console.log(fail(`GitLab ${full}: ramas protegidas`, prot)); continue; }
+    for (const b of prot.body) {
       const r = await gl('DELETE', `/projects/${id}/protected_branches/${enc(b.name)}`);
       console.log(ok(r) ? `GitLab ${full}: rama ${b.name} desprotegida` : fail(`GitLab ${full}: desproteger ${b.name}`, r));
     }
