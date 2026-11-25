@@ -183,9 +183,8 @@ for (const repo of repos) {
   }
 }
 
-// Adding a mirror already starts a sync; asking for another right away can collide with it, so wait a bit first.
-if (toSync.size) await sleep(5000);
-for (const name of toSync) await home('POST', `/repos/${name}/push_mirrors-sync`);
+// Adding a mirror already starts its first sync; asking for another one too makes them collide ("reference already
+// exists", "incorrect old value"), so there is no explicit sync here.
 
 // -- GitLab: visibility as at home, no branch protection, and the same default branch (once the branches are there).
 if (glFixups.length) {
