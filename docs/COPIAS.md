@@ -53,6 +53,7 @@ Register-ScheduledTask -TaskPath '\KobaNet\' -TaskName 'Copia del VPS' -Action $
 
 | Para | Haz |
 |---|---|
+| Hacer una copia ahora y bajarla al PC, todo junto | `scripts\vps-backup-now.ps1` (PowerShell normal, sin administrador; avisa con una ventana al acabar) |
 | Hacer una copia ahora (en el VPS) | `doas /etc/periodic/daily/projectai-backup` |
 | Bajarla ahora al PC | `Start-ScheduledTask -TaskPath '\KobaNet\' -TaskName 'Copia del VPS'` |
 | Ver qué hay dentro de una copia | `tar -tzvf vps-….tar.gz` (en Windows también vale `tar`, o 7-Zip) |
@@ -89,6 +90,7 @@ Register-ScheduledTask -TaskPath '\KobaNet\' -TaskName 'Copia del VPS' -Action $
 
 | Síntoma | Qué hacer |
 |---|---|
+| Ventana «El VPS no pudo hacer la copia» (`vps-backup-now.ps1`) | Necesita `doas` sin contraseña para `projectai-backup`. Prueba `ssh VPS "doas -n /etc/periodic/daily/projectai-backup"`. |
 | Ventana «No puedo leer /var/backups/projectai» | El PC no llega al VPS, o la llave pide frase. Prueba `ssh VPS` a mano. |
 | Ventana «La copia más nueva es de hace N días» | El VPS no está haciendo copias: `grep projectai-backup /var/log/messages`. |
 | «La suma SHA-256 no coincide» | Descarga cortada: se reintenta en la siguiente. Si se repite, revisa el disco del PC. |
