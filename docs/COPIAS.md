@@ -12,7 +12,8 @@ VPS, cada noche a las 02:00                         PC, cada día a las 12:00 y 
 - Si el PC estaba apagado, al encenderlo se baja las que le falten.
 - Si algo falla, o la copia más nueva tiene más de 2 días, sale una **ventana de aviso** en el PC. El historial queda
   en `D:\Programas\Utilidades\Backup\VPS\copias.log`.
-- Ocupan menos de 1 MB (crecen con el correo).
+- Ocupan lo que sumen los **adjuntos de Vaultwarden** (unos 75 MB en noviembre de 2026) más 1–2 MB del resto;
+  crecen con los adjuntos y con el correo. Las 30 del PC ocupan unas 30 veces eso.
 
 ## Qué guarda
 
