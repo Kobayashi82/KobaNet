@@ -149,3 +149,23 @@ Después borra el buzón viejo; el alias se queda para que no se pierda lo que l
 | El SPF desapareció de Namecheap | Se añadió antes de cambiar *Mail Settings* a Custom MX. Añádelo otra vez. |
 | Webmail en blanco o error 502 | `doas rc-service php-fpm84 restart`. |
 | Webmail: «Error de autenticación» con la contraseña buena | Te ha baneado fail2ban: `doas fail2ban-client set snappymail unbanip <tu IP>`. |
+
+## Anexo: la zona DNS de kobayashi82.net
+
+Copia de *Advanced DNS* en Namecheap (27-11-2026), por si hay que rehacerla. Namecheap no exporta la zona: si
+cambia algo, actualiza esta tabla. TTL `Automatic` en todos.
+
+| Tipo | Host | Valor |
+|---|---|---|
+| MX (en *Mail Settings → Custom MX*) | `@` | `mail.kobayashi82.net.`, prioridad `10` |
+| A | `@` | `187.33.158.32` (el VPS) |
+| A | `mail` | `187.33.158.32` |
+| A | `cloud1` | `217.71.206.20` |
+| TXT | `@` | `v=spf1 include:spf.brevo.com -all` |
+| TXT | `@` | `brevo-code:2aab8c36c00afe27e9496459e8b635bd` |
+| TXT | `_dmarc` | `v=DMARC1; p=reject;` |
+| CNAME | `brevo1._domainkey` | `b1.kobayashi82-net.dkim.brevo.com.` |
+| CNAME | `brevo2._domainkey` | `b2.kobayashi82-net.dkim.brevo.com.` |
+| CNAME | `acestep`, `auth`, `comfyui`, `drive`, `files`, `gitea`, `gitea.pc`, `jellyfin`, `kdesktop`, `kobaweb`, `mission-control`, `moonlight`, `msfs`, `openwebui`, `sunshine`, `torrent`, `vault`, `www` | `kobayashi82.net.` (uno por cada host) |
+
+No hay comodín `*`: cada servicio nuevo necesita su CNAME.
