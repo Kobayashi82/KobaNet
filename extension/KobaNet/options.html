@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<title>KobaNet · Opciones</title>
+	<link rel="stylesheet" href="options.css">
+</head>
+<body>
+	<main>
+		<h1><img src="icons/icon48.png" alt=""> KobaNet</h1>
+
+		<!-- Accesos -->
+		<section>
+			<h2>Accesos</h2>
+			<p class="hint">Los botones de arriba del Inicio: abren su web en una pestaña nueva.</p>
+			<div id="links" class="links"></div>
+			<div class="actions"><button id="link-add" type="button">Añadir acceso</button></div>
+		</section>
+
+		<!-- Correo -->
+		<section>
+			<h2>Correo</h2>
+			<label class="check strong"><input id="correo-enabled" type="checkbox"> Activado</label>
+			<div class="module" data-module="correo">
+				<label class="field"><span>Servidor</span>
+					<input id="correo-server" type="url" placeholder="https://mail.tudominio.net" spellcheck="false"></label>
+				<label class="field"><span>Token</span>
+					<input id="correo-token" type="password" placeholder="En el VPS: correo-token" spellcheck="false" autocomplete="off"></label>
+				<p class="hint">En el VPS: <code>correo-token</code></p>
+				<div class="actions"><button id="correo-test" type="button">Probar conexión</button><span id="correo-test-result"></span></div>
+				<label class="field"><span>Mirar si hay correo nuevo cada</span>
+					<select id="correo-interval">
+						<option value="1">1 minuto</option>
+						<option value="2">2 minutos</option>
+						<option value="5">5 minutos</option>
+						<option value="15">15 minutos</option>
+					</select></label>
+				<label class="check"><input id="correo-notify" type="checkbox"> Notificación de Chrome al llegar un correo</label>
+				<div class="field"><span>Cuentan en el número del icono</span>
+					<div id="correo-badge-folders" class="folders"><em>Prueba la conexión para ver tus carpetas.</em></div></div>
+				<label class="field"><span>Al entrar en el correo, mostrar</span>
+					<select id="correo-startView">
+						<option value="unread">Sin leer (de todas las carpetas)</option>
+						<option value="all">Todo (lo último de todas)</option>
+						<option value="last">La última que miré</option>
+					</select></label>
+				<label class="field"><span>Orden de las carpetas (separadas por comas; las demás van detrás)</span>
+					<input id="correo-order" type="text" spellcheck="false"></label>
+				<label class="check"><input id="correo-markRead" type="checkbox"> Abrir un correo lo marca como leído (también en SnappyMail)</label>
+				<label class="check"><input id="correo-showCode" type="checkbox"> Destacar el código de verificación y el enlace importante</label>
+				<label class="check"><input id="correo-showWebmail" type="checkbox"> Botón «Abrir en SnappyMail»</label>
+				<label class="check"><input id="correo-remoteImages" type="checkbox"> Cargar las imágenes de internet de los correos (si no, botón «Mostrar imágenes»)</label>
+			</div>
+		</section>
+
+		<!-- Orange -->
+		<section>
+			<h2>Orange</h2>
+			<label class="check strong"><input id="orange-enabled" type="checkbox"> Activado</label>
+			<div class="module" data-module="orange">
+				<label class="field"><span>IP del router</span><input id="orange-router" type="text" spellcheck="false"></label>
+				<div class="row3">
+					<label class="field"><span>Aviso amarillo (% gastado)</span><input id="orange-warn" type="number" min="1" max="99"></label>
+					<label class="field"><span>Aviso rojo (% gastado)</span><input id="orange-crit" type="number" min="1" max="99"></label>
+					<label class="field"><span>Consultar cada (minutos)</span><input id="orange-interval" type="number" min="1" max="60"></label>
+				</div>
+				<label class="check"><input id="orange-dailyAlert" type="checkbox"> Avisar si un día gasto más de lo que me toca</label>
+			</div>
+		</section>
+
+		<div class="actions save"><span id="saved"></span><button id="save" type="button" class="primary">Guardar</button></div>
+	</main>
+	<script type="module" src="options.js"></script>
+</body>
+</html>

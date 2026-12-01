@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# KobaNet: a small window on the mailbox for the «KobaNet Correo» browser extension (extension/Correo).
+# KobaNet: a small window on the mailbox for the «KobaNet» browser extension (extension/KobaNet, its Correo module).
 # It reads maddy's database and message files (read-only, like projectai-mailwatch) and answers JSON on
 # 127.0.0.1:4010; Caddy publishes it at https://mail.<domain>/api/. The only things it changes, through maddy's own
 # tool: the «read» mark of a message you open, and deleting. Every request needs the token: «Authorization: Bearer

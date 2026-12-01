@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<title>KobaNet</title>
+	<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+	<!-- Inicio: accesos arriba y una tarjeta por módulo -->
+	<section id="home" class="view">
+		<header class="bar">
+			<img class="logo" src="icons/icon32.png" alt="">
+			<h1>KobaNet</h1>
+			<span class="grow"></span>
+			<div class="tools">
+				<button id="home-refresh" class="icon" data-icon="refresh" title="Actualizar"></button>
+				<button id="home-options" class="icon" data-icon="gear" title="Opciones"></button>
+			</div>
+		</header>
+		<div class="home-body">
+			<nav id="links" class="links"></nav>
+			<div id="cards" class="cards"></div>
+		</div>
+	</section>
+
+	<!-- Correo: pestañas de carpetas, lista y el correo abierto -->
+	<section id="correo" class="view" hidden>
+		<div id="correo-list" class="sub">
+			<header class="bar">
+				<button id="correo-home" class="icon" data-icon="back" title="Inicio"></button>
+				<nav id="tabs" class="tabs"></nav>
+				<div class="tools">
+					<button id="inbox" class="icon" data-icon="inbox" title="Bandeja de entrada" hidden></button>
+					<button id="junk" class="icon" data-icon="junk" title="Spam" hidden></button>
+					<button id="trash" class="icon" data-icon="trash" title="Papelera"></button>
+					<button id="refresh" class="icon" data-icon="refresh" title="Actualizar"></button>
+				</div>
+			</header>
+			<div id="trash-bar" class="trash-bar" hidden>
+				<span id="trash-count"></span>
+				<button id="empty-trash" type="button">Vaciar papelera</button>
+			</div>
+			<div id="list" class="list"></div>
+			<button id="more" class="more" hidden>Cargar más</button>
+		</div>
+		<div id="correo-message" class="sub" hidden>
+			<header class="bar">
+				<button id="back" class="icon" data-icon="back" title="Volver"></button>
+				<span id="m-folder" class="m-folder"></span>
+				<span class="grow"></span>
+				<button id="m-images" class="pill" hidden>Mostrar imágenes</button>
+				<a id="m-webmail" class="pill" target="_blank" hidden>Abrir en SnappyMail</a>
+				<button id="m-delete" class="icon danger" data-icon="trash" title="Borrar"></button>
+			</header>
+			<div class="m-head">
+				<h1 id="m-subject"></h1>
+				<div class="m-meta"><b id="m-from"></b> <span id="m-addr"></span><span class="grow"></span><span id="m-date"></span></div>
+				<div id="m-to" class="m-to"></div>
+				<div id="m-extras" class="m-extras"></div>
+			</div>
+			<div id="m-body" class="m-body"></div>
+		</div>
+	</section>
+
+	<!-- Orange: el detalle de los datos móviles -->
+	<section id="orange" class="view" hidden>
+		<header class="bar">
+			<button id="orange-home" class="icon" data-icon="back" title="Inicio"></button>
+			<h1>Orange</h1>
+			<span class="grow"></span>
+			<div class="tools"><button id="orange-refresh" class="icon" data-icon="refresh" title="Actualizar"></button></div>
+		</header>
+		<div class="orange-body">
+			<div id="o-error" class="error-box" hidden></div>
+			<p id="o-empty" class="muted">Consultando el router…</p>
+			<div id="o-main" hidden>
+				<div class="big"><b id="o-left"></b><span class="muted">quedan</span></div>
+				<div class="bar-big"><div id="o-fill"></div></div>
+				<p class="muted split"><span id="o-used"></span><span id="o-pct"></span></p>
+				<dl>
+					<dt>Hoy</dt><dd id="o-today"></dd>
+					<dt>Te tocaban hoy</dt><dd id="o-budget"></dd>
+					<dt>Al día desde ahora</dt><dd id="o-perday"></dd>
+					<dt>Reinicio</dt><dd id="o-reset"></dd>
+				</dl>
+				<p id="o-updated" class="muted small"></p>
+			</div>
+		</div>
+	</section>
+
+	<div id="status" class="status" hidden></div>
+	<script type="module" src="popup.js"></script>
+</body>
+</html>

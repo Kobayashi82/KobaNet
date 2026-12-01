@@ -793,13 +793,13 @@ EOF
     install -d -m 755 /usr/local/lib/projectai
     install -m 644 config/notify/projectai_mailtext.py /usr/local/lib/projectai/projectai_mailtext.py
 
-    # -- The mailbox, read-only, for the «KobaNet Correo» extension: https://mail.<domain>/api/ with its own token.
+    # -- The mailbox, read-only, for the «KobaNet» extension (Correo): https://mail.<domain>/api/ with its own token.
     # -- mailapi.conf keeps its token and account; the first time, the account is your mailbox (or the first one).
     if [ ! -f /etc/maddy/mailapi.conf ]; then
         api_acct=${mail_addr:-$(maddy_run imap-acct list 2>/dev/null | head -n 1)}
         tmp=$(mktemp)
         cat > "$tmp" <<EOF
-# Written by install.sh: the «KobaNet Correo» extension's access (projectai-mailapi, CORREO.md). Not in git.
+# Written by install.sh: the «KobaNet» extension (Correo)'s access (projectai-mailapi, CORREO.md). Not in git.
 # A new token: put another value here (openssl rand -hex 32), restart projectai-mailapi and paste it in the extension.
 TOKEN=$(openssl rand -hex 32)
 ACCOUNT=$api_acct

@@ -119,17 +119,17 @@ buzón@tudominio.net Contacto`, o vuelve a ejecutar `doas ./install.sh`); el arc
 reiniciar. Los avisos de Telegram también miran esas carpetas. Si la carpeta no sale en el webmail, suscríbete en
 *Ajustes → Carpetas*.
 
-**La extensión del navegador** (*KobaNet Correo*, carpeta `extension/Correo` del repositorio): tu correo de un
-vistazo, para leer (no para escribir). Pone en su icono los correos sin leer, avisa con una notificación de Chrome
+**La extensión del navegador** (*KobaNet*, carpeta `extension/KobaNet` del repositorio; su módulo *Correo*, la
+tarjeta del Inicio y la vista completa): tu correo de un vistazo, para leer (no para escribir). Pone en su icono los correos sin leer, avisa con una notificación de Chrome
 (con botón para copiar el código, si lo trae) y abre cada correo con el código y el enlace importante destacados, y
 un botón para abrirlo en el webmail. Cada correo tiene su botón de borrar (a la papelera; en la papelera, para
 siempre) y el icono de la papelera, junto al de actualizar, muestra lo que hay en ella. Habla con `https://mail.tudominio.net/api/`, que solo responde con su token.
 
 1. Chrome → `chrome://extensions` → activa **Modo de desarrollador** → **Cargar descomprimida** → elige la carpeta
-   `extension/Correo`.
+   `extension/KobaNet`.
 2. Copia el token: en el VPS, `correo-token`.
-3. En las opciones de la extensión (clic derecho en su icono → *Opciones*): pega el token, **Probar conexión** y
-   **Guardar**. Ahí también eliges cada cuánto mira, qué carpetas cuentan en el número, el orden de las carpetas, si
+3. En las opciones de la extensión (⚙ en su ventana, o clic derecho en su icono → *Opciones*), apartado *Correo*:
+   pega el token, **Probar conexión** y **Guardar**. Ahí también eliges cada cuánto mira, qué carpetas cuentan en el número, el orden de las carpetas, si
    abrir un correo lo marca como leído y si carga las imágenes de internet.
 
 Si usas otro dominio, cambia el servidor en las opciones: Chrome pide permiso para él. **Cambiar el token** (por

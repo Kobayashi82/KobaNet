@@ -67,7 +67,7 @@ www.{$DOMAIN} {
 # With WEBMAIL=yes it also serves SnappyMail there (no Authelia: its own login, with fail2ban).
 mail.{$DOMAIN} {
 	import security_headers
-	# -- /api/: the mailbox, read-only, for the «KobaNet Correo» extension (projectai-mailapi, its own token).
+	# -- /api/: the mailbox, read-only, for the «KobaNet» extension (Correo) (projectai-mailapi, its own token).
 	handle /api/* {
 		encode zstd gzip
 		reverse_proxy 127.0.0.1:4010
