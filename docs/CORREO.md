@@ -127,14 +127,14 @@ siempre) y el icono de la papelera, junto al de actualizar, muestra lo que hay e
 
 1. Chrome → `chrome://extensions` → activa **Modo de desarrollador** → **Cargar descomprimida** → elige la carpeta
    `extension/Correo`.
-2. Copia el token: `doas sed -n 's/^TOKEN=//p' /etc/maddy/mailapi.conf`.
+2. Copia el token: en el VPS, `correo-token`.
 3. En las opciones de la extensión (clic derecho en su icono → *Opciones*): pega el token, **Probar conexión** y
    **Guardar**. Ahí también eliges cada cuánto mira, qué carpetas cuentan en el número, el orden de las carpetas, si
    abrir un correo lo marca como leído y si carga las imágenes de internet.
 
 Si usas otro dominio, cambia el servidor en las opciones: Chrome pide permiso para él. **Cambiar el token** (por
-ejemplo si lo has pegado donde no debías): pon otro valor en `TOKEN=` de `/etc/maddy/mailapi.conf`
-(`openssl rand -hex 32`), `doas rc-service projectai-mailapi restart` y pega el nuevo en la extensión.
+ejemplo si lo has pegado donde no debías): `correo-token nuevo` crea otro y lo muestra; el anterior deja de servir
+en todos los navegadores, así que pega el nuevo en cada uno.
 
 ## 7. Comprobar
 
