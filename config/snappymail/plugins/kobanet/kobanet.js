@@ -26,6 +26,23 @@
 	}, 200)
 })()
 
+// KobaNet: con el panel plegado, las carpetas propias (Koba, Gmail…) se ven por su inicial (style.css la dibuja).
+// Aquí se apunta en data-initial, y el nombre entero en el tooltip. Se repasa cuando cambia la lista de carpetas.
+;(() => {
+	const mark = () => {
+		document.querySelectorAll('#rl-left .b-folders-user a').forEach(a => {
+			const name = a.textContent.trim()
+			const initial = [...name][0]?.toUpperCase() || ''
+			if (a.dataset.initial !== initial) a.dataset.initial = initial
+			if (name && a.title !== name) a.title = name
+		})
+	}
+	let queued = false
+	new MutationObserver(() => {
+		if (!queued) { queued = true; setTimeout(() => { queued = false; mark() }, 100) }
+	}).observe(document.documentElement, { childList: true, characterData: true, subtree: true })
+})()
+
 // KobaNet: arriba a la derecha, la cuenta principal sale con el nombre de su identidad («Koba») y no con el email.
 // SnappyMail solo deja poner nombre a las cuentas adicionales; la principal siempre muestra su dirección.
 // Si la identidad no tiene nombre, se queda el email. Al cambiar de cuenta o editar la identidad, se vuelve a mirar.

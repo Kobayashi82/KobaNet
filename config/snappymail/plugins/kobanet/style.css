@@ -49,14 +49,55 @@ html.rl-left-panel-disabled #rl-left .b-folders-system a[data-unread]::after {
 	right: 13px;
 }
 
-/* Lo que sin nombre no se entiende: la estrella de la bandeja, la separación, el buscador, «No leído» y las
-   carpetas propias (no tienen icono) */
+/* Lo que sin nombre no se entiende: la estrella de la bandeja, la separación, el buscador y «No leído» */
 html.rl-left-panel-disabled #rl-left .flag-icon,
 html.rl-left-panel-disabled #rl-left .b-content hr,
 html.rl-left-panel-disabled #rl-left .search-input-wrp,
-html.rl-left-panel-disabled #rl-left .e-checkbox,
-html.rl-left-panel-disabled #rl-left .b-folders-user {
+html.rl-left-panel-disabled #rl-left .e-checkbox {
 	display: none !important;
+}
+
+/* Carpetas propias (Koba, Gmail…): no tienen icono, así que su inicial en un círculo (kobanet.js la pone en
+   data-initial y el nombre entero en el tooltip). Las del sistema ya salen arriba; la flecha de subcarpetas, fuera. */
+html.rl-left-panel-disabled #rl-left .b-folders-user {
+	border-top: 1px solid rgba(128, 128, 128, .3);
+	margin-top: 6px;
+	padding-top: 6px;
+}
+html.rl-left-panel-disabled #rl-left .b-folders-user a.system,
+html.rl-left-panel-disabled #rl-left .b-folders-user a > i {
+	display: none !important;
+}
+html.rl-left-panel-disabled #rl-left .b-folders-user a {
+	font-size: 0;
+	line-height: 36px;
+	padding: 0;
+	text-align: center;
+	text-indent: 0;
+	position: relative;
+}
+html.rl-left-panel-disabled #rl-left .b-folders-user a[data-initial]::before {
+	content: attr(data-initial);
+	display: inline-block;
+	box-sizing: border-box;
+	width: 24px;
+	height: 24px;
+	line-height: 21px;
+	border: 1.5px solid currentColor;
+	border-radius: 50%;
+	font-size: 12px;
+	font-weight: 700;
+	vertical-align: middle;
+}
+html.rl-left-panel-disabled #rl-left .b-folders-user a[data-unread]:not(.system)::after {
+	content: '';
+	min-width: 0;
+	width: 8px;
+	height: 8px;
+	padding: 0;
+	margin: 0;
+	top: 5px;
+	right: 13px;
 }
 
 /* Los correos HTML, sobre fondo blanco (como Gmail o Thunderbird en oscuro): se escriben pensando en blanco y muchos
