@@ -8,11 +8,11 @@ const refreshNow = () => chrome.runtime.sendMessage({ type: 'orange:refresh' }).
 const pct = (p) => `${p.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`
 const days = (n) => `${n} ${n === 1 ? 'día' : 'días'}`
 // -- De dónde viene y, si es antiguo (la Raspberry y el PC apagados), de cuándo
-function origin(data) {
+function age(data) {
 	const ago = Math.round((Date.now() - data.fetchedAt) / 60000)
-	const old = data.stale && ago >= 1 ? ` · dato de hace ${ago < 60 ? ago + ' min' : Math.round(ago / 60) + ' h'}` : ''
-	return sourceText(data) + old
+	return data.stale && ago >= 1 ? `dato de hace ${ago < 60 ? ago + ' min' : Math.round(ago / 60) + ' h'}` : ''
 }
+const origin = (data) => [sourceText(data), age(data)].filter(Boolean).join(' · ')
 
 function colorOf(data, error, s) {
 	return error || !data ? COLORS.off : COLORS[levelOf(data.pct, s)]
@@ -33,12 +33,12 @@ export async function card(open) {
 		}
 		const color = colorOf(data, error, s)
 		body.replaceChildren(...[
-			el('div', { class: 'gb' }, el('b', { style: `color:${color}` }, fmtGB(data.left)), el('span', { class: 'muted' }, ' quedan')),
+			el('div', { class: 'gb' }, el('b', { style: `color:${color}` }, fmtGB(data.left)), el('span', { class: 'muted' }, ' ')),
 			el('div', { class: 'meter' }, el('div', { style: `width:${Math.min(100, data.pct)}%;background:${color}` })),
 			el('p', { class: 'muted split' },
 				el('span', {}, `${fmtGB(data.used)} de ${fmtGB(data.limit, 0)}`),
 				el('span', {}, `hoy ${fmtGB(data.today)} · ${days(data.daysLeft)}`)),
-			el('p', { class: 'muted small' }, origin(data)),
+			age(data) ? el('p', { class: 'muted small' }, age(data)) : null, // en el Inicio, de dónde viene no: solo si es antiguo
 			error ? el('p', { class: 'error-text small' }, `${error} (último dato)`) : null,
 		].filter(Boolean))
 	}
@@ -81,6 +81,6 @@ async function render() {
 	$('o-today').classList.toggle('over', data.today > data.dayBudget)
 	$('o-budget').textContent = fmtGB(data.dayBudget)
 	$('o-perday').textContent = fmtGB(data.perDay)
-	$('o-reset').textContent = `${days(data.daysLeft)} (${new Date(data.reset).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })})`
+	$('o-reset').textContent = days(data.daysLeft)
 	$('o-updated').textContent = `Actualizado: ${new Date(checkedAt || data.fetchedAt).toLocaleTimeString('es-ES')} · ${origin(data)}`
 }

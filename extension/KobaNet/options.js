@@ -11,9 +11,12 @@ const ORANGE_FIELDS = ['source', 'router', 'warn', 'crit', 'interval']
 const ORANGE_CHECKS = ['enabled', 'dailyAlert']
 let badgeLoaded = false // hasta probar la conexión no se tocan las carpetas guardadas del número
 
-async function allow(origin) {
+// -- Si ya lo tiene, sí; si no, lo pide (Chrome solo deja pedirlo tras pulsar algo: al abrir las opciones, solo se mira)
+async function allow(origin, ask = true) {
 	try {
-		return await chrome.permissions.request({ origins: [origin + '/*'] })
+		const origins = [origin + '/*']
+		if (await chrome.permissions.contains({ origins })) return true
+		return ask && await chrome.permissions.request({ origins })
 	} catch {
 		return false
 	}
@@ -56,7 +59,7 @@ function readVps() {
 }
 
 // -- Prueba las dos cosas que usan el VPS: el correo y el router (Orange)
-async function testVps() {
+async function testVps(ask = true) {
 	const vps = readVps()
 	const box = $('vps-test-result')
 	const line = (text, cls = '') => box.append(el('span', { class: cls }, text))
@@ -64,7 +67,7 @@ async function testVps() {
 	line('Probando…')
 	let origin
 	try { origin = new URL(vps.server).origin } catch { box.replaceChildren(); return line('El servidor no es una dirección válida.', 'bad') }
-	if (!(await allow(origin))) { box.replaceChildren(); return line('Chrome no tiene permiso para ' + vps.server, 'bad') }
+	if (!(await allow(origin, ask))) { box.replaceChildren(); return line('Chrome no tiene permiso para ' + vps.server + (ask ? '' : ' (pulsa «Probar»)'), 'bad') }
 	const s = { ...(await correo.getSettings()), ...vps, order: $('correo-order').value }
 	const [mail, router] = await Promise.allSettled([correo.api('/api/folders', s), correo.api('/api/orange', s)])
 	box.replaceChildren()
@@ -150,7 +153,7 @@ $('link-add').onclick = () => $('links').append(linkRow())
 const vps = await loadVps()
 $('vps-server').value = vps.server
 $('vps-token').value = vps.token
-$('vps-test').onclick = testVps
+$('vps-test').onclick = () => testVps()
 
 const c = await correo.getSettings()
 for (const k of CORREO_FIELDS) $('correo-' + k).value = String(c[k])
@@ -166,4 +169,4 @@ for (const name of ['correo', 'orange']) {
 	$(name + '-enabled').addEventListener('change', () => toggleModule(name))
 }
 $('save').onclick = save
-if (vps.token) testVps()
+if (vps.token) testVps(false)

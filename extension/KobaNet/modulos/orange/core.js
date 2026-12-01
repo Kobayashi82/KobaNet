@@ -109,5 +109,5 @@ export async function getReading(s) {
 
 export function sourceText(data) {
 	if (!data?.source) return ''
-	return data.source === 'router' ? 'del router' : `del VPS, vía ${data.via}`
+	return data.source === 'router' ? 'router' : `VPS, vía ${data.via}`
 }
