@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+# KobaNet: a small read-only window on the mailbox for the «KobaNet Correo» browser extension (extension/Correo).
+# It reads maddy's database and message files (read-only, like projectai-mailwatch) and answers JSON on
+# 127.0.0.1:4010; Caddy publishes it at https://mail.<domain>/api/. The only thing it changes is the «read» mark of a
+# message you open, through maddy's own tool. Every request needs the token: «Authorization: Bearer <token>».
+# Runs as user maddy (projectai-mailapi service); settings in /etc/maddy/mailapi.conf (TOKEN, ACCOUNT). CORREO.md.
+#
+#   GET /api/folders                                  folders with unread/total and the newest UID of each
+#   GET /api/messages?folder=Koba&limit=40&before=N   newest first; after=N only newer ones; unseen=1 only unread
+#   GET /api/messages?folder=*                        the same across every folder where mail lands
+#   GET /api/message?folder=Koba&uid=N&peek=1         one message: text, HTML, code, link…; marks it read unless peek
+import base64
+import email
+import email.header
+import email.policy
+import email.utils
+import hmac
+import http.server
+import json
+import os
+import re
+import socketserver
+import sqlite3
+import subprocess
+import sys
+import syslog
+import threading
+import time
+import urllib.parse
+
+sys.path.insert(0, "/usr/local/lib/projectai")
+from projectai_mailtext import body_of, find_code, find_link, find_summary  # noqa: E402
+
+CONF = "/etc/maddy/mailapi.conf"
+DB = "file:/var/lib/maddy/imapsql.db?mode=ro"
+MESSAGES = "/var/lib/maddy/messages"
+LISTEN = ("127.0.0.1", 4010)
+DOMAIN = os.environ.get("DOMAIN", "")
+WEBMAIL = os.environ.get("WEBMAIL", "") == "yes"
+# -- Folders mail doesn't land in: left out of folder=* (they're still listed and can be opened one by one).
+QUIET_USE = ("\\Sent", "\\Trash", "\\Drafts", "\\Archive")
+QUIET_NAME = ("Sent", "Trash", "Drafts", "Archive")
+INLINE_MAX = 2 * 1024 * 1024  # inline pictures (cid:) up to this size go inside the HTML as data: URLs
+
+
+def log(text):
+    syslog.syslog(syslog.LOG_INFO, text)
+
+
+def settings():
+    out = {}
+    try:
+        with open(CONF, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if "=" in line and not line.startswith("#"):
+                    key, value = line.split("=", 1)
+                    out[key.strip()] = value.strip().strip("'\"")
+    except OSError:
+        pass
+    return out
+
+
+def db():
+    return sqlite3.connect(DB, uri=True, timeout=10)
+
+
+def decoded(value):
+    try:
+        return str(email.header.make_header(email.header.decode_header(value))).strip()
+    except Exception:
+        return str(value).strip()
+
+
+def first(headers, name):
+    values = headers.get(name) or [""]
+    return decoded(values[0] if isinstance(values, list) else values)
+
+
+def person(value):
+    name, addr = email.utils.parseaddr(value)
+    return {"name": decoded(name) if name else "", "address": addr}
+
+
+def webmail_url(folder, uid):
+    if WEBMAIL and DOMAIN:
+        return f"https://mail.{DOMAIN}/#/mailbox/{urllib.parse.quote(folder)}/m{uid}"
+    return None
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# What it answers
+# ---------------------------------------------------------------------------------------------------------------------
+
+def folders(con, account):
+    rows = con.execute(
+        "SELECT b.id, b.name, b.specialuse, COUNT(m.msgId), COALESCE(SUM(m.seen = 0), 0), COALESCE(MAX(m.msgId), 0) "
+        "FROM mboxes b JOIN users u ON u.id = b.uid LEFT JOIN msgs m ON m.mboxId = b.id "
+        "WHERE u.username = ? GROUP BY b.id ORDER BY b.id", (account,))
+    out = []
+    for _, name, special, total, unread, last in rows:
+        quiet = (special or "") in QUIET_USE or name in QUIET_NAME
+        junk = special == "\\Junk" or name == "Junk"
+        out.append({"name": name, "special": (special or "").lstrip("\\").lower() or None, "junk": junk,
+                    "quiet": quiet, "total": total, "unread": unread, "last": last})
+    return out
+
+
+def summary_row(folder, uid, date, seen, size, cached):
+    try:
+        headers = json.loads(cached)
+    except ValueError:
+        headers = {}
+    return {"folder": folder, "uid": uid, "date": date, "seen": bool(seen), "size": size,
+            "from": person(first(headers, "From")), "subject": first(headers, "Subject")}
+
+
+def messages(con, account, query):
+    folder = query.get("folder", "INBOX")
+    limit = max(1, min(int(query.get("limit", 40)), 200))
+    where, args = ["u.username = ?"], [account]
+    if folder == "*":
+        where.append("b.name NOT IN (%s) AND COALESCE(b.specialuse, '') NOT IN (%s)" % (
+            ",".join("?" * len(QUIET_NAME)), ",".join("?" * len(QUIET_USE))))
+        args += list(QUIET_NAME) + list(QUIET_USE)
+        order = "m.date DESC, m.msgId DESC"
+        if "before" in query:  # across folders the cursor is the date
+            where.append("m.date < ?")
+            args.append(int(query["before"]))
+    else:
+        where.append("b.name = ?")
+        args.append(folder)
+        order = "m.msgId DESC"
+        if "before" in query:
+            where.append("m.msgId < ?")
+            args.append(int(query["before"]))
+        if "after" in query:
+            where.append("m.msgId > ?")
+            args.append(int(query["after"]))
+    if query.get("unseen") == "1":
+        where.append("m.seen = 0")
+    rows = con.execute(
+        "SELECT b.name, m.msgId, m.date, m.seen, m.bodyLen, m.cachedHeader FROM msgs m "
+        "JOIN mboxes b ON b.id = m.mboxId JOIN users u ON u.id = b.uid "
+        f"WHERE {' AND '.join(where)} ORDER BY {order} LIMIT ?", args + [limit])
+    return {"messages": [summary_row(*row) for row in rows]}
+
+
+def inline_html(msg, rich):
+    """The HTML part with its cid: pictures turned into data: URLs, so they show without asking anything else."""
+    if not rich or "cid:" not in rich:
+        return rich
+    found = {}
+    for part in msg.walk():
+        cid = (part.get("Content-ID") or "").strip().strip("<>")
+        if cid and part.get_content_maintype() == "image":
+            try:
+                data = part.get_payload(decode=True) or b""
+            except Exception:
+                continue
+            if len(data) <= INLINE_MAX:
+                found[cid] = f"data:{part.get_content_type()};base64,{base64.b64encode(data).decode()}"
+    return re.sub(r"cid:([^\"'\s)>]+)", lambda m: found.get(urllib.parse.unquote(m.group(1)), m.group(0)), rich)
+
+
+def message(con, account, query, conf):
+    folder, uid = query.get("folder", ""), int(query.get("uid", 0))
+    row = con.execute(
+        "SELECT m.extBodyKey, m.compressAlgo, m.seen, m.date FROM msgs m JOIN mboxes b ON b.id = m.mboxId "
+        "JOIN users u ON u.id = b.uid WHERE u.username = ? AND b.name = ? AND m.msgId = ?",
+        (account, folder, uid)).fetchone()
+    if not row:
+        return None
+    key, compress, seen, date = row
+    if not key or compress:
+        raise ValueError("message stored in a way this API can't read")
+    with open(os.path.join(MESSAGES, key), "rb") as f:
+        msg = email.message_from_bytes(f.read(), policy=email.policy.default)
+
+    plain = rich = None
+    attachments = []
+    for part in msg.walk():
+        if part.is_multipart():
+            continue
+        name = part.get_filename()
+        kind = part.get_content_type()
+        if part.get_content_disposition() == "attachment" or (name and kind not in ("text/plain", "text/html")):
+            if not (part.get("Content-ID") and part.get_content_maintype() == "image" and not name):
+                try:
+                    size = len(part.get_payload(decode=True) or b"")
+                except Exception:
+                    size = 0
+                attachments.append({"name": decoded(name or "adjunto"), "type": kind, "size": size})
+            continue
+        try:
+            if kind == "text/plain" and plain is None:
+                plain = part.get_content()
+            elif kind == "text/html" and rich is None:
+                rich = part.get_content()
+        except Exception:  # odd charset: that part is skipped
+            pass
+
+    subject = decoded(msg.get("Subject", "")) or ""
+    lines, links = body_of(msg)
+    code = find_code(subject, lines)
+    link = find_link(links)
+    out = {
+        "folder": folder, "uid": uid, "date": date, "seen": bool(seen),
+        "from": person(str(msg.get("From", ""))),
+        "to": [person(a) for a in (str(v) for v in msg.get_all("To", []))],
+        "cc": [person(a) for a in (str(v) for v in msg.get_all("Cc", []))],
+        "subject": subject,
+        "text": plain, "html": inline_html(msg, rich),
+        "code": code, "link": {"url": link[0], "text": link[1]} if link else None,
+        "summary": find_summary(subject, lines, code, link[1] if link else ""),
+        "attachments": attachments, "webmail": webmail_url(folder, uid),
+    }
+    if not seen and query.get("peek") != "1":
+        out["seen"] = mark_read(account, folder, uid)
+    return out
+
+
+def mark_read(account, folder, uid):
+    """Through maddy's own tool, so the flag is set the way maddy does it (SnappyMail sees it on its next refresh)."""
+    try:
+        done = subprocess.run(["maddy", "imap-msgs", "add-flags", "--uid", account, folder, str(uid), "\\Seen"],
+                              capture_output=True, text=True, timeout=30, cwd="/var/lib/maddy")
+        if done.returncode == 0:
+            return True
+        log(f"could not mark {folder}/{uid} as read: {done.stderr.strip()[-300:]}")
+    except (OSError, subprocess.TimeoutExpired) as err:
+        log(f"could not mark {folder}/{uid} as read: {err}")
+    return False
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# HTTP
+# ---------------------------------------------------------------------------------------------------------------------
+
+FAILS, FAILS_LOCK = {}, threading.Lock()
+FAIL_WINDOW, FAIL_MAX = 600, 10  # 10 wrong tokens in 10 minutes from one address: it waits until the window passes
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    server_version = "projectai-mailapi"
+    sys_version = ""
+
+    def log_message(self, fmt, *args):
+        pass  # no access log: Caddy has one
+
+    def client(self):
+        return (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+
+    def reply(self, status, body):
+        data = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def allowed(self, conf):
+        ip, now = self.client(), time.time()
+        with FAILS_LOCK:
+            recent = [t for t in FAILS.get(ip, []) if now - t < FAIL_WINDOW]
+            FAILS[ip] = recent
+            if len(recent) >= FAIL_MAX:
+                return "busy"
+        token = conf.get("TOKEN", "")
+        sent = self.headers.get("Authorization", "")
+        sent = sent[7:].strip() if sent.startswith("Bearer ") else ""
+        if token and sent and hmac.compare_digest(sent.encode(), token.encode()):
+            return "ok"
+        with FAILS_LOCK:
+            FAILS.setdefault(ip, []).append(now)
+        log(f"wrong token from {ip}")
+        return "no"
+
+    def do_GET(self):
+        url = urllib.parse.urlsplit(self.path)
+        path = url.path.rstrip("/")
+        query = dict(urllib.parse.parse_qsl(url.query))
+        conf = settings()
+        account = conf.get("ACCOUNT", "")
+        state = self.allowed(conf)
+        if state == "busy":
+            return self.reply(429, {"error": "Demasiados intentos con un token incorrecto: espera unos minutos."})
+        if state != "ok":
+            return self.reply(401, {"error": "Token incorrecto."})
+        if not account:
+            return self.reply(500, {"error": f"Falta ACCOUNT en {CONF}."})
+        try:
+            con = db()
+            try:
+                if path == "/api/folders":
+                    return self.reply(200, {"account": account, "webmail": f"https://mail.{DOMAIN}/"
+                                            if WEBMAIL and DOMAIN else None, "folders": folders(con, account)})
+                if path == "/api/messages":
+                    return self.reply(200, messages(con, account, query))
+                if path == "/api/message":
+                    found = message(con, account, query, conf)
+                    return self.reply(200, found) if found else self.reply(404, {"error": "Ese correo ya no está."})
+            finally:
+                con.close()
+        except (ValueError, sqlite3.Error, OSError) as err:
+            log(f"{path}: {err}")
+            return self.reply(500, {"error": str(err)})
+        return self.reply(404, {"error": "No existe."})
+
+
+class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def main():
+    syslog.openlog("projectai-mailapi")
+    log(f"listening on {LISTEN[0]}:{LISTEN[1]}")
+    Server(LISTEN, Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

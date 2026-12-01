@@ -68,8 +68,9 @@ Abrir en el correo
 Lo que cae en spam empieza por «⚠️ Spam para…». Con el webmail (`WEBMAIL=yes`), «Abrir en el correo» lleva a ese
 mismo correo en SnappyMail (si la sesión ha caducado, primero pide entrar).
 
-Lo hace el servicio `projectai-mailwatch`: mira cada 15 segundos la bandeja de entrada y la carpeta de spam de cada
-buzón (solo lee, no toca el correo). No usa IA: código, enlace y resumen salen con reglas fijas, así que es al momento
+Lo hace el servicio `projectai-mailwatch`: mira cada 15 segundos la bandeja de entrada, la carpeta de spam y las
+carpetas propias (Koba, Gmail…, ver «Separar en carpetas» en CORREO.md) de cada buzón (solo lee, no toca el correo).
+En una carpeta propia, el aviso lleva su nombre: «📩 Correo para Gmail». No usa IA: código, enlace y resumen salen con reglas fijas, así que es al momento
 y no se inventa nada; si un correo no trae código o enlace claro, el aviso va sin ellos. «Para quién» sale de la
 dirección a la que te escribieron (`koba@`, `victor@`…); con copia oculta o listas de correo, es el nombre del buzón.
 Los avisos del propio VPS (de `vps@`) no se repiten, ni los correos que solo cambian de carpeta (sacar uno de la

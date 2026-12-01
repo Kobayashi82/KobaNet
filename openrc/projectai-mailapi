@@ -1,0 +1,26 @@
+#!/sbin/openrc-run
+# KobaNet: the mailbox, read-only, for the «KobaNet Correo» browser extension. Needs MAIL=yes; runs
+# /usr/local/sbin/projectai-mailapi as maddy on 127.0.0.1:4010, published by Caddy at https://mail.<domain>/api/
+# (CORREO.md).
+
+description="API de solo lectura del correo para la extensión del navegador"
+supervisor=supervise-daemon
+command=/usr/bin/python3
+command_args="/usr/local/sbin/projectai-mailapi"
+command_user="maddy:maddy"
+output_log=/var/log/projectai/mailapi.log
+error_log=/var/log/projectai/mailapi.log
+respawn_delay=10
+respawn_max=0
+
+[ -r /etc/projectai/projectai.conf ] && { set -a; . /etc/projectai/projectai.conf; set +a; }
+
+depend() {
+	need net
+	after maddy
+}
+
+start_pre() {
+	checkpath -d -m 0755 /var/log/projectai
+	checkpath -f -o maddy:maddy -m 0640 /var/log/projectai/mailapi.log
+}

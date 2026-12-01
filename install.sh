@@ -788,6 +788,33 @@ EOF
         warn "Caddy aún no tiene el certificado de mail.$DOMAIN (¿existe ya el registro A de mail?)."
         warn "maddy arrancará solo cuando lo tenga (maddy-certs, cada día; o ahora: doas /etc/periodic/daily/maddy-certs)"
     fi
+
+    # -- The rules that find codes and links in a mail (shared by the Telegram notices and the API below).
+    install -d -m 755 /usr/local/lib/projectai
+    install -m 644 config/notify/projectai_mailtext.py /usr/local/lib/projectai/projectai_mailtext.py
+
+    # -- The mailbox, read-only, for the «KobaNet Correo» extension: https://mail.<domain>/api/ with its own token.
+    # -- mailapi.conf keeps its token and account; the first time, the account is your mailbox (or the first one).
+    if [ ! -f /etc/maddy/mailapi.conf ]; then
+        api_acct=${mail_addr:-$(maddy_run imap-acct list 2>/dev/null | head -n 1)}
+        tmp=$(mktemp)
+        cat > "$tmp" <<EOF
+# Written by install.sh: the «KobaNet Correo» extension's access (projectai-mailapi, CORREO.md). Not in git.
+# A new token: put another value here (openssl rand -hex 32), restart projectai-mailapi and paste it in the extension.
+TOKEN=$(openssl rand -hex 32)
+ACCOUNT=$api_acct
+EOF
+        install -o root -g maddy -m 640 "$tmp" /etc/maddy/mailapi.conf
+        rm -f "$tmp"
+    fi
+    install -m 755 config/maddy/projectai-mailapi /usr/local/sbin/projectai-mailapi
+    install -m 755 openrc/projectai-mailapi /etc/init.d/projectai-mailapi
+    rc-update add projectai-mailapi default >/dev/null 2>&1 || true
+    if rc-service projectai-mailapi restart >/dev/null 2>&1 || rc-service projectai-mailapi start >/dev/null 2>&1; then
+        ok "API del correo para la extensión (token en /etc/maddy/mailapi.conf)"
+    else
+        warn "No arranca projectai-mailapi (mira /var/log/projectai/mailapi.log)"
+    fi
 fi
 
 # ── webmail (SnappyMail) ─────────────────────────────────────────────
