@@ -53,18 +53,23 @@ function renderTabs() {
 	$('tabs').replaceChildren(
 		tab('unread', 'Sin leer', counted, 'Lo que no has leído, de todas las carpetas'),
 		tab('all', 'Todo', 0, 'Lo último de todas las carpetas'),
-		// -- Spam va en su icono; la bandeja de entrada, solo si tiene algo (casi todo va a las carpetas propias)
-		...folders.filter((f) => !f.junk && (f.name !== 'INBOX' || f.total || view === 'INBOX'))
-			.map((f) => tab(f.name, folderLabel(f.name), f.unread, f.name)),
+		// -- Bandeja y Spam van en sus iconos (casi todo llega ya a las carpetas propias)
+		...folders.filter((f) => !f.junk && f.name !== 'INBOX').map((f) => tab(f.name, folderLabel(f.name), f.unread, f.name)),
 	)
 	$('tabs').querySelector('.on')?.scrollIntoView({ inline: 'nearest' })
 	$('trash').hidden = !trashName
 	$('trash').classList.toggle('on', !!trashName && view === trashName)
-	const junk = folders.find((f) => f.junk)
-	$('junk').hidden = !junkName
-	$('junk').classList.toggle('on', !!junkName && view === junkName)
-	$('junk').classList.toggle('has', !!junk?.unread)
-	$('junk').title = junk?.unread ? `Spam (${junk.unread} sin leer)` : 'Spam'
+	// -- Bandeja y Spam: solo si tienen correos (o si estás dentro), con un punto si hay algo sin leer
+	const iconFor = (id, folder, label) => {
+		const button = $(id)
+		button.hidden = !folder || !(folder.total || view === folder.name)
+		if (!folder) return
+		button.classList.toggle('on', view === folder.name)
+		button.classList.toggle('has', !!folder.unread)
+		button.title = folder.unread ? `${label} (${folder.unread} sin leer)` : label
+	}
+	iconFor('inbox', folders.find((f) => f.name === 'INBOX'), 'Bandeja de entrada')
+	iconFor('junk', folders.find((f) => f.junk), 'Spam')
 }
 // -- Con la rueda del ratón, las pestañas que no caben se desplazan en horizontal
 document.addEventListener('DOMContentLoaded', () => {
@@ -261,6 +266,7 @@ async function start() {
 	$('more').onclick = () => loadList(false)
 	$('trash').onclick = () => selectView(view === trashName ? 'unread' : trashName)
 	$('junk').onclick = () => selectView(view === junkName ? 'unread' : junkName)
+	$('inbox').onclick = () => selectView(view === 'INBOX' ? 'unread' : 'INBOX')
 	$('m-delete').onclick = async () => {
 		if (!current) return
 		const m = rows.find((r) => r.folder === current.folder && r.uid === current.uid) || { ...current, seen: true }

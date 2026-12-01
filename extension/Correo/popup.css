@@ -50,7 +50,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Papelera, actualizar y opciones: juntos, sin hueco entre ellos */
 .tools { display: flex; align-items: center; gap: 0; flex: none; }
 .tools .icon { width: 26px; position: relative; }
-/* Spam con algo sin leer: un punto en la esquina */
+/* Bandeja o Spam con algo sin leer: un punto en la esquina */
 .tools .icon.has::after {
 	content: '';
 	position: absolute;
