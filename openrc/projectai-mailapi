@@ -23,4 +23,5 @@ depend() {
 start_pre() {
 	checkpath -d -m 0755 /var/log/projectai
 	checkpath -f -o maddy:maddy -m 0640 /var/log/projectai/mailapi.log
+	checkpath -d -o maddy:maddy -m 0755 /var/lib/projectai-orange
 }

@@ -13,11 +13,15 @@
 #   POST /api/delete?folder=Koba&uid=N                to the trash; in the trash itself, deleted for good
 #   POST /api/empty-trash                             everything in the trash, deleted for good
 #   GET /api/orange                                   the home router's mobile data (Orange module), see below
+#   GET /api/orange/history                           the router's last reading of each day (for the daily chart)
 #   GET /api/vps                                      how the VPS is doing (VPS module), see below
 #
 # Orange: the router is at home, so the VPS reaches it through the tunnel, via the Raspberry (10.0.0.3:9098) or the
 # PC (10.0.0.2:9098), whichever answers (RASPBERRY.md, scripts/pc-router-vps.ps1). ROUTER_VIA in mailapi.conf can
 # change that list. A reading is kept 30 s; with both off, the last one is given with "stale": true.
+# Every 15 minutes it reads the router by itself and keeps the last reading of each day (VPS local time, which is the
+# router's: Europe/Madrid) in /var/lib/projectai-orange/history.json, so the extension can draw each day even when no
+# browser was open. The router only gives the month's total and today's: the extension works out each day from those.
 #
 # VPS: what projectai-check saw on its last run (every 15 min: services, problems, newest backup; in
 # /var/lib/projectai-status/status.json) plus what is read now: disk, memory, uptime, load, and whether each service
@@ -59,6 +63,9 @@ INLINE_MAX = 2 * 1024 * 1024  # inline pictures (cid:) up to this size go inside
 ROUTER_VIA = "10.0.0.3:9098 10.0.0.2:9098"  # Raspberry first, then the PC
 ROUTER_HOST = "192.168.1.1"  # the router only answers when asked by its own address (Host header)
 ORANGE_FRESH = 30  # seconds a reading is reused
+ORANGE_HISTORY = "/var/lib/projectai-orange/history.json"
+ORANGE_EVERY = 15 * 60  # seconds between readings of its own
+ORANGE_DAYS = 70  # days kept (a bit more than two cycles)
 STATUS = "/var/lib/projectai-status/status.json"
 OPENRC_STARTED = "/run/openrc/started"
 
@@ -326,12 +333,50 @@ def orange(conf):
                     "startDay": int(tag(start, "StartDay")), "fetchedAt": int(time.time() * 1000),
                     "via": {"10.0.0.3": "Raspberry", "10.0.0.2": "PC"}.get(via.split(":")[0], via),
                 })
+                remember(ORANGE_LAST)
                 return dict(ORANGE_LAST, stale=False)
             except (OSError, ValueError) as err:
                 tried.append(f"{via}: {err}")
         if ORANGE_LAST:
             return dict(ORANGE_LAST, stale=True)
         raise LookupError("No llego al router (ni por la Raspberry ni por el PC): " + "; ".join(tried))
+
+
+def history():
+    try:
+        with open(ORANGE_HISTORY, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def remember(reading):
+    """The day's last reading wins (right after midnight the router may still give yesterday's «today»: the next one
+    puts it right)."""
+    day = time.strftime("%Y-%m-%d", time.localtime(reading["fetchedAt"] / 1000))
+    days = history()
+    days[day] = {"month": reading["download"] + reading["upload"], "today": reading["today"],
+                 "limit": reading["limit"], "startDay": reading["startDay"], "at": reading["fetchedAt"]}
+    for old in sorted(days)[:-ORANGE_DAYS]:
+        del days[old]
+    try:
+        os.makedirs(os.path.dirname(ORANGE_HISTORY), exist_ok=True)
+        with open(ORANGE_HISTORY + ".new", "w", encoding="utf-8") as f:
+            json.dump(days, f, separators=(",", ":"))
+        os.replace(ORANGE_HISTORY + ".new", ORANGE_HISTORY)
+    except OSError as err:
+        log(f"orange history: {err}")
+
+
+def orange_watch():
+    """Reads the router every ORANGE_EVERY seconds, so every day gets its figures with no browser open."""
+    while True:
+        try:
+            orange(settings())
+        except Exception:  # Raspberry and PC off: tried again next time
+            pass
+        time.sleep(ORANGE_EVERY)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -467,6 +512,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except (OSError, ValueError) as err:
                 log(f"{path}: {err}")
                 return self.reply(500, {"error": str(err)})
+        if path == "/api/orange/history" and not post:
+            return self.reply(200, {"days": history()})
         if path == "/api/orange" and not post:
             try:
                 return self.reply(200, orange(conf))
@@ -513,6 +560,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def main():
     syslog.openlog("projectai-mailapi")
     log(f"listening on {LISTEN[0]}:{LISTEN[1]}")
+    threading.Thread(target=orange_watch, daemon=True).start()
     Server(LISTEN, Handler).serve_forever()
 
 

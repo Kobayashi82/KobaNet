@@ -1,6 +1,6 @@
 // KobaNet · Orange, en la ventana: la tarjeta del Inicio (GB que quedan y la barra) y la vista con el detalle.
 import { ICONS, el, icon } from '../../lib.js'
-import { COLORS, GiB, dayKey, fmtGB, getSettings, levelOf, sourceText } from './core.js'
+import { COLORS, GiB, cycleDays, fmtGB, getSettings, levelOf, loadDays, sourceText } from './core.js'
 
 const $ = (id) => document.getElementById(id)
 const read = () => chrome.storage.local.get(['orange.data', 'orange.error', 'orange.checkedAt'])
@@ -83,7 +83,10 @@ async function render() {
 	$('o-perday').textContent = fmtGB(data.perDay)
 	$('o-reset').textContent = days(data.daysLeft)
 	$('o-updated').textContent = `Actualizado: ${new Date(checkedAt || data.fetchedAt).toLocaleTimeString('es-ES')} · ${origin(data)}`
-	await renderChart(data)
+	// -- El gráfico: primero con lo último guardado, luego con lo que diga el VPS
+	const { 'orange.days': cached = {} } = await chrome.storage.local.get('orange.days')
+	renderChart(data, cached, null)
+	loadDays().then(({ days, error }) => renderChart(data, days, error))
 }
 
 // ---- El gráfico: una barra por día del ciclo, roja si ese día se pasó de lo que tocaba, y una marca con lo que tocaba
@@ -105,19 +108,11 @@ function barPath(x, w, y) {
 	return `M${x},${BASE}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${BASE}Z`
 }
 
-async function renderChart(data) {
-	const { 'orange.history': history = {} } = await chrome.storage.local.get('orange.history')
-	const end = new Date(data.reset)
-	const start = new Date(end.getFullYear(), end.getMonth() - 1, end.getDate())
-	const today = dayKey(new Date(data.fetchedAt))
-	const days = []
-	for (const d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
-		const key = dayKey(d)
-		days.push({ date: new Date(d), key, entry: history[key], future: key > today })
-	}
-	const known = days.filter((d) => d.entry)
-	$('o-chart-note').textContent = known.length ? '' : 'se irá llenando: la extensión apunta lo de cada día'
-	const max = Math.max(0.05 * GiB, ...known.flatMap((d) => [d.entry.used, d.entry.budget])) * 1.08
+function renderChart(data, history, error) {
+	const days = cycleDays(history, data)
+	const known = days.filter((d) => d.used !== null)
+	$('o-chart-note').textContent = error ? 'sin conexión con el VPS: lo último que dio' : ''
+	const max = Math.max(0.05 * GiB, ...known.flatMap((d) => [d.used, d.budget])) * 1.08
 	const y = (v) => BASE - (v / max) * (BASE - TOP)
 	const slot = W / days.length
 	const bw = Math.max(2, slot - 2)
@@ -135,16 +130,14 @@ async function renderChart(data) {
 		const x = i * slot + (slot - bw) / 2
 		const hit = svg('rect', { class: 'slot', x: i * slot, y: 0, width: slot, height: BASE + 2 })
 		chart.append(hit)
-		if (d.entry) {
-			const over = d.entry.used > d.entry.budget
-			chart.append(svg('path', { d: barPath(x, bw, Math.min(BASE - 1, y(d.entry.used))), style: `fill:${over ? COLORS.crit : 'var(--accent)'}` }))
-			chart.append(svg('line', { x1: x - 1, x2: x + bw + 1, y1: y(d.entry.budget), y2: y(d.entry.budget), style: 'stroke:var(--muted);stroke-width:2;stroke-linecap:round' }))
-		} else if (!d.future) {
-			chart.append(svg('rect', { x, y: BASE - 2, width: bw, height: 2, style: 'fill:var(--line)' }))
+		if (d.used !== null) {
+			const over = d.used > d.budget
+			chart.append(svg('path', { d: barPath(x, bw, Math.min(BASE - 1, y(d.used))),
+				style: `fill:${over ? COLORS.crit : 'var(--accent)'}${d.approx ? ';opacity:.4' : ''}` }))
+			chart.append(svg('line', { x1: x - 1, x2: x + bw + 1, y1: y(d.budget), y2: y(d.budget), style: 'stroke:var(--muted);stroke-width:2;stroke-linecap:round' }))
 		}
-		const label = d.entry
-			? `${shortDate(d.date)}: ${fmtGB(d.entry.used)} · tocaban ${fmtGB(d.entry.budget)}`
-			: `${shortDate(d.date)}: ${d.future ? 'aún no ha llegado' : 'sin dato (Chrome cerrado)'}`
+		const label = d.future ? `${shortDate(d.date)}: aún no ha llegado`
+			: `${shortDate(d.date)}: ${d.approx ? '≈ ' : ''}${fmtGB(d.used)} · tocaban ${fmtGB(d.budget)}${d.approx ? ' (aproximado: ese día el VPS no llegó al router)' : ''}`
 		hit.addEventListener('mouseenter', () => {
 			hit.classList.add('on')
 			tip.textContent = label
@@ -156,7 +149,7 @@ async function renderChart(data) {
 	})
 
 	// -- Fechas: el primer día, hoy y el último
-	const iToday = days.findIndex((d) => d.key === today)
+	const iToday = days.findIndex((d) => !d.future && (days[days.indexOf(d) + 1]?.future ?? true))
 	chart.append(svg('text', { x: 0, y: H - 2 }, shortDate(days[0].date)))
 	chart.append(svg('text', { x: W, y: H - 2, 'text-anchor': 'end' }, shortDate(days[days.length - 1].date)))
 	if (iToday > 2 && iToday < days.length - 3) chart.append(svg('text', { x: (iToday + 0.5) * slot, y: H - 2, 'text-anchor': 'middle' }, 'hoy'))

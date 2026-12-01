@@ -83,6 +83,11 @@ router lo que llega a `10.0.0.3:9098`, y solo si viene del VPS (`10.0.0.1`). El 
 (como administrador: `scripts\pc-router-vps.ps1`), así que con uno de los dos encendido basta. La API del VPS
 (`/api/orange`) prueba primero la Raspberry y luego el PC; con los dos apagados da el último dato que tenga.
 
+Además, el VPS lee el router cada 15 minutos por su cuenta y guarda la última lectura de cada día
+(`/var/lib/projectai-orange/history.json`): con eso la extensión dibuja lo gastado cada día, con el navegador abierto o
+no. Los días en que la Raspberry y el PC estuvieron apagados se rellenan con el total del mes, repartido a partes
+iguales, y salen como «aproximado».
+
 Comprobar desde el VPS (el router solo contesta si se le pregunta por su propia dirección, de ahí el `Host`):
 
 ```sh

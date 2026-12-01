@@ -16,7 +16,6 @@ export const DEFAULTS = {
 }
 
 export const COLORS = { ok: '#22c55e', warn: '#eab308', crit: '#ef4444', off: '#9ca3af' }
-export const HISTORY_DAYS = 70 // días que se guardan de lo gastado cada día (algo más de dos ciclos)
 
 // -- «2026-12-01», en hora local
 export function dayKey(d) {
@@ -111,6 +110,71 @@ export async function getReading(s) {
 	}
 	const raw = await api('/api/orange', await loadVps())
 	return { ...statsFrom(raw), source: 'vps', via: raw.via, stale: !!raw.stale }
+}
+
+// ---- Lo gastado cada día del ciclo (el gráfico) -------------------------
+
+// -- La última lectura del router de cada día, que apunta el VPS cada 15 minutos (con la Raspberry o el PC encendidos).
+// Se guarda la última que llegó, por si un día el VPS no responde.
+export async function loadDays() {
+	try {
+		const { days } = await api('/api/orange/history', await loadVps())
+		await chrome.storage.local.set({ 'orange.days': days })
+		return { days, error: null }
+	} catch (err) {
+		const { 'orange.days': days = {} } = await chrome.storage.local.get('orange.days')
+		return { days, error: err.message }
+	}
+}
+
+// -- Cada día del ciclo: { date, key, used, budget, approx, future }. El router solo da el total del mes y lo de hoy,
+// así que de cada lectura sale cuánto llevaba el mes al empezar ese día (total − hoy). Entre dos días con lectura, la
+// diferencia es lo gastado en medio: exacto si son seguidos; si faltan días (Raspberry y PC apagados), lo del primero
+// es lo que marcaba su última lectura y el resto se reparte a partes iguales entre los que faltan («aproximado»). Hoy
+// sale de la lectura de ahora. Lo que tocaba cada día: lo que quedaba al empezarlo entre los días que faltaban.
+export function cycleDays(days, data) {
+	const end = new Date(data.reset)
+	const start = new Date(end.getFullYear(), end.getMonth() - 1, end.getDate())
+	const today = dayKey(new Date(data.fetchedAt))
+	const out = []
+	for (const d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
+		const key = dayKey(d)
+		out.push({ date: new Date(d), key, used: null, budget: null, approx: false, future: key > today })
+	}
+	const index = new Map(out.map((d, i) => [d.key, i]))
+	const iToday = index.get(today) ?? out.length - 1
+
+	// -- Los puntos fijos: el comienzo del ciclo (0), cada día con lectura y hoy (la lectura de ahora)
+	const at = new Map([[0, { i: 0, start: 0, today: null }]])
+	for (const [key, e] of Object.entries(days || {})) {
+		const i = index.get(key)
+		if (i === undefined || i >= iToday || e.at < start.getTime()) continue
+		at.set(i, { i, start: Math.max(0, e.month - e.today), today: e.today })
+	}
+	at.set(iToday, { i: iToday, start: Math.max(0, data.used - data.today), today: data.today })
+	const fixed = [...at.values()].sort((a, b) => a.i - b.i)
+
+	for (let n = 0; n < fixed.length - 1; n++) {
+		const a = fixed[n], b = fixed[n + 1]
+		let total = Math.max(0, b.start - a.start)
+		let from = a.i
+		if (a.today !== null) {
+			out[a.i].used = b.i === a.i + 1 ? total : Math.min(a.today, total)
+			total -= out[a.i].used
+			from = a.i + 1
+		}
+		const gap = b.i - from
+		for (let i = from; i < b.i; i++) Object.assign(out[i], { used: total / gap, approx: true })
+	}
+	out[iToday].used = data.today
+
+	let spent = 0
+	out.forEach((d, i) => {
+		if (d.future || d.used === null) return
+		d.budget = Math.max(0, data.limit - spent) / (out.length - i)
+		spent += d.used
+	})
+	return out
 }
 
 export function sourceText(data) {

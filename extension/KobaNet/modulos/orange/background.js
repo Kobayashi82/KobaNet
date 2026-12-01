@@ -1,7 +1,9 @@
 // KobaNet · Orange, en segundo plano: consulta los datos cada pocos minutos, los guarda para la ventana y avisa al
-// pasar los umbrales del mes o si hoy se gasta más de lo que toca. Lo arranca background.js. También apunta lo gastado
-// cada día (para el gráfico de la vista): el router solo da el total del mes y el de hoy, no los días anteriores.
-import { HISTORY_DAYS, dayKey as isoDay, fmtDate, fmtGB, getReading, getSettings } from './core.js'
+// pasar los umbrales del mes o si hoy se gasta más de lo que toca. Lo arranca background.js. Lo de cada día (el
+// gráfico) no lo apunta la extensión: lo apunta el VPS (/api/orange/history), con el navegador abierto o no.
+import { fmtDate, fmtGB, getReading, getSettings } from './core.js'
+
+chrome.storage.local.remove('orange.history') // lo que apuntaba la 2.3.0, ya no se usa
 
 export const ALARM = 'orange'
 
@@ -23,22 +25,11 @@ async function doRefresh() {
 	try {
 		const data = await getReading(s)
 		await chrome.storage.local.set({ 'orange.data': data, 'orange.error': null, 'orange.checkedAt': Date.now() })
-		await remember(data)
 		await checkAlerts(data, s)
 	} catch (e) {
 		const error = e?.name === 'TimeoutError' ? 'El router no responde' : (e?.message || String(e))
 		await chrome.storage.local.set({ 'orange.error': error, 'orange.checkedAt': Date.now() })
 	}
-}
-
-// -- Lo de hoy, con lo que tocaba: la última lectura del día manda (si el router aún no ha puesto el día a cero justo
-// después de medianoche, la siguiente lectura lo corrige). Un dato antiguo del VPS no cuenta.
-async function remember(data) {
-	if (data.stale) return
-	const { 'orange.history': history = {} } = await chrome.storage.local.get('orange.history')
-	history[isoDay(new Date(data.fetchedAt))] = { used: data.today, budget: data.dayBudget }
-	for (const old of Object.keys(history).sort().slice(0, -HISTORY_DAYS)) delete history[old]
-	await chrome.storage.local.set({ 'orange.history': history })
 }
 
 // ---- Avisos -------------------------------------------------------------
