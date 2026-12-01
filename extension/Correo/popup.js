@@ -139,7 +139,6 @@ function renderList() {
 }
 
 async function emptyTrash() {
-	if (!confirm('¿Vaciar la papelera? Los correos se borran para siempre.')) return
 	try {
 		const r = await api('/api/empty-trash', settings, 'POST')
 		status(r.count === 1 ? '1 correo borrado' : `${r.count} correos borrados`)
