@@ -5,6 +5,8 @@
 #
 # What it checks: the services (only those set up in projectai.conf), the free space of the disk and of FileBrowser's
 # disk, the free memory, and that the daily backup is recent. The last state is in /var/lib/projectai-check/state.
+# Every run also leaves what it saw in /var/lib/projectai-status/status.json (readable by all, no secrets): the
+# extension's API (projectai-mailapi, /api/vps) serves it, with the disk and memory read at that moment.
 set -u
 [ -r /etc/projectai/projectai.conf ] && . /etc/projectai/projectai.conf
 STATE_DIR=/var/lib/projectai-check
@@ -13,6 +15,7 @@ chmod 700 "$STATE_DIR"
 
 problems=
 fixed=
+svc_json=
 add() { problems="$problems$1
 "; }
 
@@ -25,15 +28,20 @@ services="projectai-wg projectai-authelia projectai-caddy projectai-hub sshd fai
 [ "${VAULTWARDEN:-}" = yes ] && services="$services vaultwarden"
 [ "${FILEBROWSER:-}" = yes ] && services="$services filebrowser"
 for svc in $services; do
-    rc-service -q "$svc" status 2>/dev/null && continue
+    if rc-service -q "$svc" status 2>/dev/null; then
+        svc_json="$svc_json{\"name\":\"$svc\",\"ok\":true},"
+        continue
+    fi
     # -- Stopped: started once. If it stays up, it's reported as fixed (once), not as a problem.
     rc-service -q "$svc" start >/dev/null 2>&1
     sleep 3
     if rc-service -q "$svc" status 2>/dev/null; then
         fixed="$fixed- $svc estaba parado: lo he vuelto a arrancar
 "
+        svc_json="$svc_json{\"name\":\"$svc\",\"ok\":true},"
     else
         add "El servicio $svc está parado y no arranca (doas rc-service $svc start; mira su registro)"
+        svc_json="$svc_json{\"name\":\"$svc\",\"ok\":false},"
     fi
 done
 
@@ -56,6 +64,30 @@ if [ -z "$newest" ]; then
 elif [ $(( $(date +%s) - $(stat -c %Y "$newest") )) -gt $((26 * 3600)) ]; then
     add "La última copia de seguridad es de hace más de un día ($(basename "$newest")): grep projectai-backup /var/log/messages"
 fi
+
+# -- What it saw, for the extension (written whole and then moved, so it's never read half-written).
+json_text() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+STATUS_DIR=/var/lib/projectai-status
+mkdir -p "$STATUS_DIR"
+chmod 755 "$STATUS_DIR"
+{
+    printf '{"checkedAt":%s,"services":[%s],"problems":[' "$(date +%s)" "${svc_json%,}"
+    sep=
+    printf '%s' "$problems" | while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        printf '%s%s' "$sep" "$(json_text "$line")"
+        sep=,
+    done
+    printf '],"backup":'
+    if [ -n "$newest" ]; then
+        printf '{"name":%s,"at":%s,"count":%s,"bytes":%s}' "$(json_text "$(basename "$newest")")" \
+            "$(stat -c %Y "$newest")" "$(ls -1 /var/backups/projectai/vps-*.tar.gz | wc -l)" \
+            "$(stat -c %s /var/backups/projectai/vps-*.tar.gz | awk '{ n += $1 } END { print n + 0 }')"
+    else
+        printf 'null'
+    fi
+    printf '}\n'
+} > "$STATUS_DIR/status.json.new" && chmod 644 "$STATUS_DIR/status.json.new" && mv "$STATUS_DIR/status.json.new" "$STATUS_DIR/status.json"
 
 # -- Only what changed since last time is sent.
 printf '%s' "$problems" | sort > "$STATE_DIR/now"

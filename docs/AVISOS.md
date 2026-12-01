@@ -18,6 +18,10 @@ El VPS te avisa por correo (y, si quieres, por Telegram) cuando algo falla, y se
 
 Los correos salen de `vps@tudominio.net` y llegan a tu buzón (o a `NOTIFY_TO` de `/etc/projectai/projectai.conf`).
 
+Lo que ve en cada revisión también se puede mirar cuando quieras en el módulo **VPS** de la extensión del navegador
+([CORREO](CORREO.md#6-configurar-el-correo-en-tus-dispositivos)): servicios, disco, memoria y las copias, la del VPS y
+la del PC.
+
 > **Límites:** si se cae el correo, el aviso llega por Telegram (si lo tienes) o cuando el correo vuelva. Si se cae
 > el VPS entero no puede avisar: te enteras porque el PC deja de bajar las copias ([COPIAS](COPIAS.md)).
 

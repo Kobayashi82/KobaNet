@@ -2,10 +2,12 @@
 // notificaciones). El número del icono es solo el del correo. Un módulo nuevo: importarlo y añadirlo a MODULES.
 import * as correo from './modulos/correo/background.js'
 import * as orange from './modulos/orange/background.js'
+import * as servidor from './modulos/servidor/background.js'
 
 const MODULES = {
 	correo: { schedule: correo.schedule, run: correo.check, alarm: correo.ALARM },
 	orange: { schedule: orange.schedule, run: orange.refresh, alarm: orange.ALARM },
+	servidor: { schedule: servidor.schedule, run: servidor.refresh, alarm: servidor.ALARM },
 }
 
 async function scheduleAll() {
@@ -23,11 +25,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
 	if (area !== 'local') return
 	if (changes['correo.settings'] || changes['vps.settings']) correo.schedule().then(correo.check)
 	if (changes['orange.settings'] || changes['vps.settings']) orange.schedule().then(orange.refresh)
+	if (changes['servidor.settings'] || changes['vps.settings']) servidor.schedule().then(servidor.refresh)
 })
 
-// -- La ventana pide comprobaciones: «correo:check», «orange:refresh»
+// -- La ventana pide comprobaciones: «correo:check», «orange:refresh», «servidor:refresh»
 chrome.runtime.onMessage.addListener((msg, _from, reply) => {
-	const job = { 'correo:check': correo.check, 'orange:refresh': orange.refresh }[msg?.type]
+	const job = { 'correo:check': correo.check, 'orange:refresh': orange.refresh, 'servidor:refresh': servidor.refresh }[msg?.type]
 	if (!job) return
 	job().then(() => reply(true))
 	return true

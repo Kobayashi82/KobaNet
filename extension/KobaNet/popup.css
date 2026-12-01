@@ -23,7 +23,7 @@ body {
    El correo usa siempre la altura entera: la lista y el correo abierto la necesitan. */
 .view, .sub { display: flex; flex-direction: column; max-height: 590px; }
 #correo, #correo .sub { height: 590px; }
-.home-body, .orange-body { min-height: 0; }
+.home-body, .orange-body, .servidor-body { min-height: 0; }
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; cursor: pointer; }
 .grow { flex: 1; }
@@ -244,6 +244,56 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .orange-body dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .orange-body dd.over { color: var(--danger); font-weight: 600; }
 .error-box { background: rgba(239, 68, 68, .15); border: 1px solid var(--danger); border-radius: 8px; padding: 6px 10px; margin-bottom: 12px; }
+
+/* ---- Gráfico de Orange: lo gastado cada día del ciclo ---- */
+.chart-head { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 0 6px; }
+.chart-head h3 { margin: 0; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.chart .slot { fill: transparent; }
+.chart .slot.on { fill: rgba(255, 255, 255, .05); }
+.chart .tip {
+	position: absolute;
+	top: 0;
+	transform: translateX(-50%);
+	background: #2b2f37;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	padding: 4px 8px;
+	font-size: 12px;
+	white-space: nowrap;
+	pointer-events: none;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
+}
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.legend i.tick { height: 2px; border-radius: 1px; background: var(--muted); }
+
+/* ---- VPS ---- */
+i.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.card > header .state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); }
+.issues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.issues li { display: flex; gap: 8px; align-items: baseline; }
+.issues li i.dot { transform: translateY(-1px); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.stat { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 8px; background: var(--bg); min-width: 0; }
+.stat b { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.servidor-body { padding: 14px 18px 16px; overflow-y: auto; }
+.servidor-body h3, .chart-head h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; font-weight: 600; }
+.all-ok { display: flex; align-items: center; gap: 8px; margin: 0; }
+.res-list { display: flex; flex-direction: column; gap: 10px; }
+.res .split { margin: 0 0 4px; }
+.res .meter { margin-bottom: 3px; }
+.svcs { display: flex; flex-wrap: wrap; gap: 6px; }
+.svc { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+.svc.down { border-color: var(--danger); }
+#s-copies { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 12px; }
+#s-copies dt { color: var(--muted); }
+#s-copies dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+#s-copies dd.over { color: var(--danger); font-weight: 600; }
+#s-copies dd.wide { grid-column: 1 / -1; text-align: left; }
 
 .status {
 	position: fixed;

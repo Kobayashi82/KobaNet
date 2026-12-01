@@ -129,9 +129,14 @@ siempre) y el icono de la papelera, junto al de actualizar, muestra lo que hay e
    `extension/KobaNet`.
 2. Copia el token: en el VPS, `kobanet-token`.
 3. En las opciones de la extensión (⚙ en su ventana, o clic derecho en su icono → *Opciones*), apartado
-   *Conexión con el VPS* (la usan el Correo y Orange): pega el token, **Probar conexión** y **Guardar**. En el
+   *Conexión con el VPS* (la usan el Correo, Orange y el VPS): pega el token, **Probar conexión** y **Guardar**. En el
    apartado *Correo* eliges cada cuánto mira, qué carpetas cuentan en el número, el orden de las carpetas, si abrir un
    correo lo marca como leído y si carga las imágenes de internet.
+
+La misma extensión tiene el módulo **VPS**: cómo está el VPS (lo que vio su revisión de cada 15 minutos, con el
+disco y la memoria al momento) y si las copias están al día, la del VPS y la que se baja el PC ([COPIAS](COPIAS.md)).
+No avisa con notificaciones: de eso ya se encarga el VPS ([AVISOS](AVISOS.md)). Y **Orange** guarda lo gastado cada
+día y lo dibuja en su vista; solo lo apunta mientras Chrome está abierto.
 
 Si usas otro dominio, cambia el servidor en las opciones: Chrome pide permiso para él. **Cambiar el token** (por
 ejemplo si lo has pegado donde no debías): `kobanet-token nuevo` crea otro y lo muestra; el anterior deja de servir

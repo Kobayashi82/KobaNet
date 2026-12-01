@@ -1,6 +1,7 @@
 # KobaNet: brings the VPS backups (/var/backups/projectai, made every night by projectai-backup) to this PC.
 # Downloads the ones it doesn't have yet, checks their SHA-256, keeps the last $Keep and warns (a window) when
 # something fails or the newest backup is too old. Windows PowerShell 5.1; a scheduled task runs it (docs/COPIAS.md).
+# Each run also leaves its result on the VPS (~/.kobanet/copia-pc.json), for the KobaNet extension's VPS module.
 #
 #   powershell -ExecutionPolicy Bypass -File vps-backup-pull.ps1 [-Dest <folder>] [-Server <ssh host>] [-Keep 30]
 param(
@@ -24,6 +25,23 @@ function Write-Log([string]$msg) {
 
 function Show-Warning([string]$msg) {
     $null = (New-Object -ComObject WScript.Shell).Popup($msg, 0, 'Copia del VPS', 48)
+}
+
+# -- The result, on the VPS (if it can't be left there, nothing happens: the extension will see it getting old)
+function Send-Result([bool]$ok, [string]$err) {
+    try {
+        $all = @(Get-ChildItem -Path $Dest -Filter 'vps-*.tar.gz' -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+        $stamp = if ($all.Count) { Get-Stamp $all[0].Name } else { $null }
+        $epoch = { param($d) [int64](($d.ToUniversalTime() - [datetime]'1970-01-01').TotalMilliseconds) }
+        $json = @{
+            at = & $epoch (Get-Date); ok = $ok; error = $(if ($err) { $err } else { $null }); count = $all.Count
+            newest = $(if ($all.Count) { $all[0].Name } else { $null })
+            newestAt = $(if ($stamp) { & $epoch $stamp } else { $null })
+        } | ConvertTo-Json -Compress
+        # -- Accents as \uXXXX: PowerShell 5.1 sends text to ssh in ASCII
+        $json = [regex]::Replace($json, '[^\x00-\x7F]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })
+        $json | & $ssh @opts $Server 'umask 022; mkdir -p ~/.kobanet && chmod 755 ~/.kobanet && cat > ~/.kobanet/copia-pc.json.new && mv ~/.kobanet/copia-pc.json.new ~/.kobanet/copia-pc.json' | Out-Null
+    } catch { }
 }
 
 function Get-Stamp([string]$name) {
@@ -74,9 +92,11 @@ try {
         throw ('La copia mas nueva es de hace {0:N0} dias ({1}): el VPS no esta haciendo copias' -f $age.TotalDays, $newest.Name)
     }
     Write-Log "OK, la mas nueva: $($newest.Name)"
+    Send-Result $true $null
 }
 catch {
     Write-Log "ERROR: $($_.Exception.Message)"
+    Send-Result $false $_.Exception.Message
     Show-Warning "Copia de seguridad del VPS:`n`n$($_.Exception.Message)`n`nRegistro: $log"
     exit 1
 }

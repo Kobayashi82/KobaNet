@@ -17,10 +17,10 @@
 			<div class="actions"><button id="link-add" type="button">Añadir acceso</button></div>
 		</section>
 
-		<!-- Conexión con el VPS: la usan el Correo y Orange -->
+		<!-- Conexión con el VPS: la usan el Correo, Orange y el VPS -->
 		<section>
 			<h2>Conexión con el VPS</h2>
-			<p class="hint">La usan el Correo y Orange (para ver los datos desde fuera de casa).</p>
+			<p class="hint">La usan el Correo, Orange (para ver los datos desde fuera de casa) y el estado del VPS.</p>
 			<label class="field"><span>Servidor</span>
 				<input id="vps-server" type="url" placeholder="https://mail.tudominio.net" spellcheck="false"></label>
 			<label class="field"><span>Token</span>
@@ -79,6 +79,22 @@
 					<label class="field"><span>Consultar cada (minutos)</span><input id="orange-interval" type="number" min="1" max="60"></label>
 				</div>
 				<label class="check"><input id="orange-dailyAlert" type="checkbox"> Avisar si un día gasto más de lo que me toca</label>
+			</div>
+		</section>
+
+		<!-- VPS -->
+		<section>
+			<h2>VPS</h2>
+			<label class="check strong"><input id="servidor-enabled" type="checkbox"> Activado</label>
+			<div class="module" data-module="servidor">
+				<p class="hint">Servicios, disco, memoria y copias de seguridad (la del VPS y la que se baja el PC). No avisa con
+					notificaciones: de los problemas ya avisa el VPS por correo y Telegram.</p>
+				<label class="field"><span>Preguntar al VPS cada</span>
+					<select id="servidor-interval">
+						<option value="1">1 minuto</option>
+						<option value="5">5 minutos</option>
+						<option value="15">15 minutos</option>
+					</select></label>
 			</div>
 		</section>
 

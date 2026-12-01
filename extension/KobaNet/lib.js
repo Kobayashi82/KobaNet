@@ -78,6 +78,7 @@ export const ICONS = {
 	inbox: '<path d="M22 13h-6l-2 3h-4l-2-3H2M5.5 5.1 2 13v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-7.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1zM12 6v6M9.5 9.5 12 12l2.5-2.5"/>',
 	mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
 	signal: '<path d="M4 20v-3M9 20v-7M14 20V9M19 20V4"/>',
+	server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
 }
 
 let statusTimer

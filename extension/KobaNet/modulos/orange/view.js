@@ -1,6 +1,6 @@
 // KobaNet · Orange, en la ventana: la tarjeta del Inicio (GB que quedan y la barra) y la vista con el detalle.
 import { ICONS, el, icon } from '../../lib.js'
-import { COLORS, fmtGB, getSettings, levelOf, sourceText } from './core.js'
+import { COLORS, GiB, dayKey, fmtGB, getSettings, levelOf, sourceText } from './core.js'
 
 const $ = (id) => document.getElementById(id)
 const read = () => chrome.storage.local.get(['orange.data', 'orange.error', 'orange.checkedAt'])
@@ -83,4 +83,82 @@ async function render() {
 	$('o-perday').textContent = fmtGB(data.perDay)
 	$('o-reset').textContent = days(data.daysLeft)
 	$('o-updated').textContent = `Actualizado: ${new Date(checkedAt || data.fetchedAt).toLocaleTimeString('es-ES')} · ${origin(data)}`
+	await renderChart(data)
+}
+
+// ---- El gráfico: una barra por día del ciclo, roja si ese día se pasó de lo que tocaba, y una marca con lo que tocaba
+
+const NS = 'http://www.w3.org/2000/svg'
+function svg(tag, attrs = {}, text) {
+	const node = document.createElementNS(NS, tag)
+	for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v)
+	if (text) node.textContent = text
+	return node
+}
+
+const W = 484, TOP = 14, BASE = 96, H = 114
+const shortDate = (d) => d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
+
+// -- Una barra con las esquinas de arriba redondeadas, apoyada en la base
+function barPath(x, w, y) {
+	const r = Math.min(2, w / 2, BASE - y)
+	return `M${x},${BASE}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${BASE}Z`
+}
+
+async function renderChart(data) {
+	const { 'orange.history': history = {} } = await chrome.storage.local.get('orange.history')
+	const end = new Date(data.reset)
+	const start = new Date(end.getFullYear(), end.getMonth() - 1, end.getDate())
+	const today = dayKey(new Date(data.fetchedAt))
+	const days = []
+	for (const d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
+		const key = dayKey(d)
+		days.push({ date: new Date(d), key, entry: history[key], future: key > today })
+	}
+	const known = days.filter((d) => d.entry)
+	$('o-chart-note').textContent = known.length ? '' : 'se irá llenando: la extensión apunta lo de cada día'
+	const max = Math.max(0.05 * GiB, ...known.flatMap((d) => [d.entry.used, d.entry.budget])) * 1.08
+	const y = (v) => BASE - (v / max) * (BASE - TOP)
+	const slot = W / days.length
+	const bw = Math.max(2, slot - 2)
+
+	const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img',
+		'aria-label': `Gastado cada día del ciclo: ${known.length} días con dato` })
+	const top = max / 1.08
+	chart.append(
+		svg('line', { x1: 0, x2: W, y1: y(top), y2: y(top), style: 'stroke:var(--line);stroke-dasharray:2 3' }),
+		svg('text', { x: 0, y: y(top) - 4 }, fmtGB(top, 1)),
+		svg('line', { x1: 0, x2: W, y1: BASE + 0.5, y2: BASE + 0.5, style: 'stroke:var(--line)' }))
+
+	const tip = el('div', { class: 'tip', hidden: true })
+	days.forEach((d, i) => {
+		const x = i * slot + (slot - bw) / 2
+		const hit = svg('rect', { class: 'slot', x: i * slot, y: 0, width: slot, height: BASE + 2 })
+		chart.append(hit)
+		if (d.entry) {
+			const over = d.entry.used > d.entry.budget
+			chart.append(svg('path', { d: barPath(x, bw, Math.min(BASE - 1, y(d.entry.used))), style: `fill:${over ? COLORS.crit : 'var(--accent)'}` }))
+			chart.append(svg('line', { x1: x - 1, x2: x + bw + 1, y1: y(d.entry.budget), y2: y(d.entry.budget), style: 'stroke:var(--muted);stroke-width:2;stroke-linecap:round' }))
+		} else if (!d.future) {
+			chart.append(svg('rect', { x, y: BASE - 2, width: bw, height: 2, style: 'fill:var(--line)' }))
+		}
+		const label = d.entry
+			? `${shortDate(d.date)}: ${fmtGB(d.entry.used)} · tocaban ${fmtGB(d.entry.budget)}`
+			: `${shortDate(d.date)}: ${d.future ? 'aún no ha llegado' : 'sin dato (Chrome cerrado)'}`
+		hit.addEventListener('mouseenter', () => {
+			hit.classList.add('on')
+			tip.textContent = label
+			tip.hidden = false
+			const pct = ((i + 0.5) * slot / W) * 100
+			tip.style.left = `clamp(90px, ${pct}%, calc(100% - 90px))`
+		})
+		hit.addEventListener('mouseleave', () => { hit.classList.remove('on'); tip.hidden = true })
+	})
+
+	// -- Fechas: el primer día, hoy y el último
+	const iToday = days.findIndex((d) => d.key === today)
+	chart.append(svg('text', { x: 0, y: H - 2 }, shortDate(days[0].date)))
+	chart.append(svg('text', { x: W, y: H - 2, 'text-anchor': 'end' }, shortDate(days[days.length - 1].date)))
+	if (iToday > 2 && iToday < days.length - 3) chart.append(svg('text', { x: (iToday + 0.5) * slot, y: H - 2, 'text-anchor': 'middle' }, 'hoy'))
+	$('o-chart').replaceChildren(chart, tip)
 }

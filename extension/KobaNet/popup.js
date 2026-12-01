@@ -3,9 +3,10 @@
 import { ICONS, el, icon, linkIcon, loadLinks } from './lib.js'
 import * as correo from './modulos/correo/view.js'
 import * as orange from './modulos/orange/view.js'
+import * as servidor from './modulos/servidor/view.js'
 
 const $ = (id) => document.getElementById(id)
-const MODULES = { correo, orange }
+const MODULES = { correo, orange, servidor }
 
 // -- Los iconos de los botones (data-icon="trash"…)
 for (const b of document.querySelectorAll('[data-icon]')) b.append(icon(ICONS[b.dataset.icon]))
@@ -51,6 +52,7 @@ $('home-refresh').onclick = async () => {
 	await Promise.all([
 		chrome.runtime.sendMessage({ type: 'correo:check' }).catch(() => {}),
 		chrome.runtime.sendMessage({ type: 'orange:refresh' }).catch(() => {}),
+		chrome.runtime.sendMessage({ type: 'servidor:refresh' }).catch(() => {}),
 	])
 	renderHome()
 }

@@ -1,8 +1,9 @@
-// KobaNet, opciones: accesos, la conexión con el VPS, correo y Orange, en este navegador. Si un servidor o router no
+// KobaNet, opciones: accesos, la conexión con el VPS, correo, Orange y el VPS, en este navegador. Si un servidor o router no
 // es el de serie, Chrome pide permiso para él al guardar o al probar.
 import { LINKS_KEY, VPS_DEFAULTS, VPS_KEY, el, linkIcon, loadLinks, loadVps } from './lib.js'
 import * as correo from './modulos/correo/core.js'
 import * as orange from './modulos/orange/core.js'
+import * as servidor from './modulos/servidor/core.js'
 
 const $ = (id) => document.getElementById(id)
 const CORREO_FIELDS = ['interval', 'startView', 'order']
@@ -58,7 +59,7 @@ function readVps() {
 	return { server: $('vps-server').value.trim().replace(/\/+$/, ''), token: $('vps-token').value.trim() }
 }
 
-// -- Prueba las dos cosas que usan el VPS: el correo y el router (Orange)
+// -- Prueba lo que usa el VPS: el correo, el router (Orange) y el estado del VPS
 async function testVps(ask = true) {
 	const vps = readVps()
 	const box = $('vps-test-result')
@@ -69,7 +70,7 @@ async function testVps(ask = true) {
 	try { origin = new URL(vps.server).origin } catch { box.replaceChildren(); return line('El servidor no es una dirección válida.', 'bad') }
 	if (!(await allow(origin, ask))) { box.replaceChildren(); return line('Chrome no tiene permiso para ' + vps.server + (ask ? '' : ' (pulsa «Probar»)'), 'bad') }
 	const s = { ...(await correo.getSettings()), ...vps, order: $('correo-order').value }
-	const [mail, router] = await Promise.allSettled([correo.api('/api/folders', s), correo.api('/api/orange', s)])
+	const [mail, router, state] = await Promise.allSettled([correo.api('/api/folders', s), correo.api('/api/orange', s), correo.api('/api/vps', s)])
 	box.replaceChildren()
 	if (mail.status === 'fulfilled') {
 		const shown = correo.sortFolders(mail.value.folders, s.order)
@@ -81,6 +82,8 @@ async function testVps(ask = true) {
 	}
 	if (router.status === 'fulfilled') line(`✓ Orange: el VPS llega al router (vía ${router.value.via})`, 'good')
 	else line('✗ Orange: ' + router.reason.message, 'bad')
+	if (state.status === 'fulfilled') line(`✓ VPS: ${state.value.services.length} servicios, ${state.value.problems.length ? state.value.problems.length + ' problemas' : 'sin problemas'}`, 'good')
+	else line('✗ VPS: ' + state.reason.message, 'bad')
 }
 
 // ---- Correo -------------------------------------------------------------
@@ -134,6 +137,7 @@ async function save() {
 	await chrome.storage.local.set({ [LINKS_KEY]: readLinks(), [VPS_KEY]: v })
 	await correo.setSettings(c)
 	await orange.setSettings(o)
+	await servidor.setSettings({ enabled: $('servidor-enabled').checked, interval: Number($('servidor-interval').value) })
 	say('Guardado ✓')
 }
 
@@ -164,7 +168,11 @@ const o = await orange.getSettings()
 for (const k of ORANGE_FIELDS) $('orange-' + k).value = String(o[k])
 for (const k of ORANGE_CHECKS) $('orange-' + k).checked = !!o[k]
 
-for (const name of ['correo', 'orange']) {
+const sv = await servidor.getSettings()
+$('servidor-enabled').checked = !!sv.enabled
+$('servidor-interval').value = String(sv.interval)
+
+for (const name of ['correo', 'orange', 'servidor']) {
 	toggleModule(name)
 	$(name + '-enabled').addEventListener('change', () => toggleModule(name))
 }

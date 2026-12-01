@@ -16,6 +16,12 @@ export const DEFAULTS = {
 }
 
 export const COLORS = { ok: '#22c55e', warn: '#eab308', crit: '#ef4444', off: '#9ca3af' }
+export const HISTORY_DAYS = 70 // días que se guardan de lo gastado cada día (algo más de dos ciclos)
+
+// -- «2026-12-01», en hora local
+export function dayKey(d) {
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 export const GiB = 1024 ** 3
 
 export const getSettings = () => loadSettings(KEY, DEFAULTS)

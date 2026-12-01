@@ -83,7 +83,39 @@
 					<dt>Al día desde ahora</dt><dd id="o-perday"></dd>
 					<dt>Reinicio</dt><dd id="o-reset"></dd>
 				</dl>
+				<div class="chart-head"><h3>Este ciclo, día a día</h3><span id="o-chart-note" class="muted small"></span></div>
+				<div id="o-chart" class="chart"></div>
+				<div class="legend muted small">
+					<span><i style="background:var(--accent)"></i>dentro de lo que tocaba</span>
+					<span><i style="background:#ef4444"></i>por encima</span>
+					<span><i class="tick"></i>lo que tocaba</span>
+					<span><i style="background:var(--line)"></i>sin dato</span>
+				</div>
 				<p id="o-updated" class="muted small"></p>
+			</div>
+		</div>
+	</section>
+
+	<!-- VPS: lo que está mal, disco y memoria, servicios y copias -->
+	<section id="servidor" class="view" hidden>
+		<header class="bar">
+			<button id="servidor-home" class="icon" data-icon="back" title="Inicio"></button>
+			<h1>VPS</h1>
+			<span class="grow"></span>
+			<div class="tools"><button id="servidor-refresh" class="icon" data-icon="refresh" title="Actualizar"></button></div>
+		</header>
+		<div class="servidor-body">
+			<div id="s-error" class="error-box" hidden></div>
+			<p id="s-empty" class="muted">Preguntando al VPS…</p>
+			<div id="s-main" hidden>
+				<div id="s-issues"></div>
+				<h3>Recursos</h3>
+				<div id="s-res" class="res-list"></div>
+				<h3>Servicios</h3>
+				<div id="s-services" class="svcs"></div>
+				<h3>Copias de seguridad</h3>
+				<dl id="s-copies"></dl>
+				<p id="s-updated" class="muted small"></p>
 			</div>
 		</div>
 	</section>
