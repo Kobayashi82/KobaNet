@@ -101,6 +101,27 @@ button { font: inherit; color: inherit; cursor: pointer; }
 	line-height: 15px;
 }
 
+/* En la papelera: cuántos hay y «Vaciar papelera» */
+.trash-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 6px 10px 6px 14px;
+	border-bottom: 1px solid var(--line);
+	color: var(--muted);
+	font-size: 12px;
+	flex: none;
+}
+.trash-bar button {
+	background: rgba(229, 72, 77, .15);
+	color: #ff8a8a;
+	border: 1px solid rgba(229, 72, 77, .4);
+	border-radius: 999px;
+	padding: 3px 12px;
+	font-size: 12px;
+}
+.trash-bar button:hover { background: rgba(229, 72, 77, .3); color: #fff; }
+
 /* La lista */
 .list { flex: 1; overflow-y: auto; }
 .row {

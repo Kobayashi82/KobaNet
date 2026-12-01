@@ -4,7 +4,7 @@
 
 const $ = (id) => document.getElementById(id)
 const PAGE = 40
-let settings, folders = [], view, rows = [], done = false, trashName = null, junkName = null
+let settings, folders = [], view, rows = [], done = false, trashName = null, junkName = null, trashTotal = 0
 const TRASH_ICON = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>'
 
 // -- Utilidades de la página
@@ -129,12 +129,35 @@ function renderList() {
 		}))
 	}
 	$('more').hidden = done || !rows.length
+	// -- En la papelera con algo dentro: «Vaciar papelera»
+	const inTrash = !!trashName && view === trashName && rows.length > 0
+	$('trash-bar').hidden = !inTrash
+	if (inTrash) {
+		const n = Math.max(rows.length, trashTotal)
+		$('trash-count').textContent = n === 1 ? '1 correo' : `${n} correos`
+	}
+}
+
+async function emptyTrash() {
+	if (!confirm('¿Vaciar la papelera? Los correos se borran para siempre.')) return
+	try {
+		const r = await api('/api/empty-trash', settings, 'POST')
+		status(r.count === 1 ? '1 correo borrado' : `${r.count} correos borrados`)
+	} catch (err) {
+		return status(err.message, true)
+	}
+	rows = []
+	done = true
+	trashTotal = 0
+	renderList()
 }
 
 async function loadFolders() {
 	const data = await api('/api/folders', settings)
 	folders = sortFolders(data.folders, settings.order)
-	trashName = (data.folders.find((f) => f.special === 'trash') || data.folders.find((f) => f.name === 'Trash'))?.name || null
+	const trash = data.folders.find((f) => f.special === 'trash') || data.folders.find((f) => f.name === 'Trash')
+	trashName = trash?.name || null
+	trashTotal = trash?.total || 0
 	junkName = data.folders.find((f) => f.junk)?.name || null
 	if (view !== 'unread' && view !== 'all' && view !== trashName && view !== junkName && !folders.some((f) => f.name === view)) view = 'unread'
 	renderTabs()
@@ -151,6 +174,7 @@ async function deleteMessage(m) {
 		return false
 	}
 	rows = rows.filter((r) => !(r.folder === m.folder && r.uid === m.uid))
+	trashTotal = Math.max(0, trashTotal + (forGood ? -1 : 1))
 	const f = folders.find((x) => x.name === m.folder)
 	if (f && !m.seen && f.unread) f.unread--
 	renderTabs()
@@ -266,7 +290,8 @@ async function start() {
 	$('more').onclick = () => loadList(false)
 	$('trash').onclick = () => selectView(view === trashName ? 'unread' : trashName)
 	$('junk').onclick = () => selectView(view === junkName ? 'unread' : junkName)
-	$('inbox').onclick = () => selectView(view === 'INBOX' ? 'unread' : 'INBOX')
+	$('empty-trash').onclick = emptyTrash
+	$('inbox').onclick =() => selectView(view === 'INBOX' ? 'unread' : 'INBOX')
 	$('m-delete').onclick = async () => {
 		if (!current) return
 		const m = rows.find((r) => r.folder === current.folder && r.uid === current.uid) || { ...current, seen: true }

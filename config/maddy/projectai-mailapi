@@ -11,6 +11,7 @@
 #   GET /api/messages?folder=*                        the same across every folder where mail lands
 #   GET /api/message?folder=Koba&uid=N&peek=1         one message: text, HTML, code, link…; marks it read unless peek
 #   POST /api/delete?folder=Koba&uid=N                to the trash; in the trash itself, deleted for good
+#   POST /api/empty-trash                             everything in the trash, deleted for good
 import base64
 import email
 import email.header
@@ -259,6 +260,18 @@ def delete(con, account, query):
     return {"deleted": maddy("remove", "--uid", "--yes", account, folder, str(uid)), "to": None}
 
 
+def empty_trash(con, account):
+    """Everything in the trash, gone for good (only the trash: no other folder can be emptied this way)."""
+    trash = trash_of(con, account)
+    if not trash:
+        return None
+    count = con.execute("SELECT COUNT(*) FROM msgs m JOIN mboxes b ON b.id = m.mboxId JOIN users u ON u.id = b.uid "
+                        "WHERE u.username = ? AND b.name = ?", (account, trash)).fetchone()[0]
+    if not count:
+        return {"deleted": True, "count": 0}
+    return {"deleted": maddy("remove", "--uid", "--yes", account, trash, "1:*"), "count": count}
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------------------------------------------------------
@@ -323,6 +336,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             con = db()
             try:
                 if post:
+                    if path == "/api/empty-trash":
+                        gone = empty_trash(con, account)
+                        if gone is None:
+                            return self.reply(404, {"error": "No hay papelera."})
+                        return self.reply(200 if gone["deleted"] else 500,
+                                          gone if gone["deleted"] else {"error": "No se pudo vaciar la papelera."})
                     if path != "/api/delete":
                         return self.reply(404, {"error": "No existe."})
                     gone = delete(con, account, query)
