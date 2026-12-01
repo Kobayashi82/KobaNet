@@ -1,6 +1,6 @@
 // KobaNet, opciones: accesos, correo y Orange, en este navegador. Si un servidor o router no es el de serie, Chrome
 // pide permiso para él al guardar o al probar.
-import { LINKS_KEY, el, loadLinks } from './lib.js'
+import { LINKS_KEY, el, linkIcon, loadLinks } from './lib.js'
 import * as correo from './modulos/correo/core.js'
 import * as orange from './modulos/orange/core.js'
 
@@ -21,12 +21,24 @@ async function allow(origin) {
 
 // ---- Accesos ------------------------------------------------------------
 
+// -- Una fila: su icono (el que tendrá en el Inicio, según la dirección), nombre, dirección, ↑ ↓ y quitar
 function linkRow(link = { name: '', url: '' }) {
+	const img = el('img', { class: 'l-icon', alt: '' })
+	const url = el('input', { type: 'url', class: 'l-url', placeholder: 'https://…', value: link.url, spellcheck: 'false' })
+	const paintIcon = () => {
+		img.style.visibility = ''
+		img.src = url.value.trim() ? linkIcon(url.value.trim()) : 'icons/icon16.png'
+	}
+	img.addEventListener('error', () => { img.style.visibility = 'hidden' }) // sin favicon: en el Inicio, la inicial
+	url.addEventListener('change', paintIcon)
+	paintIcon()
 	const row = el('div', { class: 'link-row' },
+		img,
 		el('input', { type: 'text', class: 'l-name', placeholder: 'Nombre', value: link.name }),
-		el('input', { type: 'url', class: 'l-url', placeholder: 'https://…', value: link.url, spellcheck: 'false' }),
-		el('button', { type: 'button', class: 'remove', title: 'Quitar', onclick: () => row.remove() }, '✕'))
-	if (link.icon) row.dataset.icon = link.icon
+		url,
+		el('button', { type: 'button', class: 'small', title: 'Subir', onclick: () => row.previousElementSibling?.before(row) }, '↑'),
+		el('button', { type: 'button', class: 'small', title: 'Bajar', onclick: () => row.nextElementSibling?.after(row) }, '↓'),
+		el('button', { type: 'button', class: 'small', title: 'Quitar', onclick: () => row.remove() }, '✕'))
 	return row
 }
 
@@ -34,7 +46,6 @@ function readLinks() {
 	return [...document.querySelectorAll('.link-row')].map((row) => ({
 		name: row.querySelector('.l-name').value.trim(),
 		url: row.querySelector('.l-url').value.trim(),
-		...(row.dataset.icon ? { icon: row.dataset.icon } : {}),
 	})).filter((l) => l.name && l.url)
 }
 

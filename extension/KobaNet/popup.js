@@ -1,6 +1,6 @@
 // KobaNet, la ventana: el Inicio (accesos y una tarjeta por módulo) y la vista de cada módulo. Un módulo nuevo:
 // importar su view.js y añadirlo a MODULES (con su <section> en popup.html).
-import { ICONS, el, icon, loadLinks } from './lib.js'
+import { ICONS, el, icon, linkIcon, loadLinks } from './lib.js'
 import * as correo from './modulos/correo/view.js'
 import * as orange from './modulos/orange/view.js'
 
@@ -30,14 +30,10 @@ async function openModule(name, open) {
 async function renderLinks() {
 	const links = await loadLinks()
 	$('links').replaceChildren(...links.map((link) => {
-		const img = el('img', { alt: '', src: link.icon || favicon(link.url) })
+		const img = el('img', { alt: '', src: linkIcon(link.url) })
 		img.addEventListener('error', () => img.replaceWith(el('span', { class: 'initial' }, (link.name || '?')[0].toUpperCase())), { once: true })
 		return el('a', { class: 'link-tile', href: link.url, target: '_blank', title: link.url }, img, el('span', {}, link.name))
 	}))
-}
-
-function favicon(url) {
-	return `chrome-extension://${chrome.runtime.id}/_favicon/?pageUrl=${encodeURIComponent(url)}&size=32`
 }
 
 async function renderHome() {

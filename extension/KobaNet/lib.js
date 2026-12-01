@@ -15,13 +15,27 @@ export async function saveSettings(key, defaults, changes) {
 // -- Accesos del Inicio (KobaNet, KobaWeb… y los que añadas en las opciones)
 export const LINKS_KEY = 'links'
 export const DEFAULT_LINKS = [
-	{ name: 'KobaNet', url: 'https://kobayashi82.net/', icon: 'icons/icon48.png' },
-	{ name: 'KobaWeb', url: 'http://localhost:8080/', icon: 'icons/kobaweb.png' },
+	{ name: 'KobaNet', url: 'https://kobayashi82.net/' },
+	{ name: 'KobaWeb', url: 'http://localhost:8080/' },
 ]
+// -- Iconos que trae la extensión, según la web (no según la fila): el resto, el favicon que Chrome tenga guardado
+const BUILTIN_ICONS = {
+	'https://kobayashi82.net': 'icons/icon48.png',
+	'http://localhost:8080': 'icons/kobaweb.png',
+}
+
+export function linkIcon(url) {
+	try {
+		const builtin = BUILTIN_ICONS[new URL(url).origin]
+		if (builtin) return builtin
+	} catch { /* dirección rara: el favicon (o la inicial) */ }
+	return `chrome-extension://${chrome.runtime.id}/_favicon/?pageUrl=${encodeURIComponent(url)}&size=32`
+}
 
 export async function loadLinks() {
 	const { links } = await chrome.storage.local.get(LINKS_KEY)
-	return Array.isArray(links) ? links : DEFAULT_LINKS
+	// -- (las guardadas antes llevaban «icon» pegado a la fila: ya no se usa)
+	return (Array.isArray(links) ? links : DEFAULT_LINKS).map(({ name, url }) => ({ name, url }))
 }
 
 // -- Para construir la página sin innerHTML (lo que viene de fuera siempre como texto)
