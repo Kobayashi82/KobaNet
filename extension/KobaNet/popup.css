@@ -255,8 +255,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .chart .slot.on { fill: rgba(255, 255, 255, .05); }
 .chart .tip {
 	position: absolute;
-	top: 0;
-	transform: translateX(-50%);
+	bottom: calc(100% + 4px);
 	background: #2b2f37;
 	border: 1px solid var(--line);
 	border-radius: 6px;
@@ -265,7 +264,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 	white-space: nowrap;
 	pointer-events: none;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
+	z-index: 1;
 }
+.chart .tip span { display: block; }
+.chart .slot { pointer-events: none; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }

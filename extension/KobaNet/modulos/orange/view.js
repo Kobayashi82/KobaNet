@@ -126,27 +126,45 @@ function renderChart(data, history, error) {
 		svg('line', { x1: 0, x2: W, y1: BASE + 0.5, y2: BASE + 0.5, style: 'stroke:var(--line)' }))
 
 	const tip = el('div', { class: 'tip', hidden: true })
-	days.forEach((d, i) => {
+	const slots = days.map((d, i) => {
 		const x = i * slot + (slot - bw) / 2
-		const hit = svg('rect', { class: 'slot', x: i * slot, y: 0, width: slot, height: BASE + 2 })
-		chart.append(hit)
+		const band = svg('rect', { class: 'slot', x: i * slot, y: 0, width: slot, height: BASE + 2 })
+		chart.append(band)
 		if (d.used !== null) {
 			const over = d.used > d.budget
 			chart.append(svg('path', { d: barPath(x, bw, Math.min(BASE - 1, y(d.used))),
 				style: `fill:${over ? COLORS.crit : 'var(--accent)'}${d.approx ? ';opacity:.4' : ''}` }))
 			chart.append(svg('line', { x1: x - 1, x2: x + bw + 1, y1: y(d.budget), y2: y(d.budget), style: 'stroke:var(--muted);stroke-width:2;stroke-linecap:round' }))
 		}
-		const label = d.future ? `${shortDate(d.date)}: aún no ha llegado`
-			: `${shortDate(d.date)}: ${d.approx ? '≈ ' : ''}${fmtGB(d.used)} · tocaban ${fmtGB(d.budget)}${d.approx ? ' (aproximado: ese día el VPS no llegó al router)' : ''}`
-		hit.addEventListener('mouseenter', () => {
-			hit.classList.add('on')
-			tip.textContent = label
-			tip.hidden = false
-			const pct = ((i + 0.5) * slot / W) * 100
-			tip.style.left = `clamp(90px, ${pct}%, calc(100% - 90px))`
-		})
-		hit.addEventListener('mouseleave', () => { hit.classList.remove('on'); tip.hidden = true })
+		return band
 	})
+
+	// -- El tooltip: un solo detector para todo el gráfico (el día sale de dónde está el ratón), así pasar por encima
+	// de una barra o de su marca no lo quita; se coloca midiendo su ancho para que no se salga por ningún lado
+	const wrap = $('o-chart')
+	let current = -1
+	const hide = () => {
+		slots[current]?.classList.remove('on')
+		current = -1
+		tip.hidden = true
+	}
+	chart.addEventListener('mousemove', (e) => {
+		const box = chart.getBoundingClientRect()
+		const i = Math.min(days.length - 1, Math.max(0, Math.floor(((e.clientX - box.left) / box.width) * days.length)))
+		if (i === current) return
+		slots[current]?.classList.remove('on')
+		slots[i].classList.add('on')
+		current = i
+		const d = days[i]
+		tip.replaceChildren(...[el('b', {}, d.date.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })),
+			d.future ? ' · aún no ha llegado' : ` · ${d.approx ? '≈ ' : ''}${fmtGB(d.used)} · tocaban ${fmtGB(d.budget)}`,
+			d.approx ? el('span', { class: 'muted small' }, 'Aproximado: ese día el VPS no llegó al router') : null].filter(Boolean))
+		tip.hidden = false
+		const center = ((i + 0.5) / days.length) * box.width
+		const width = tip.offsetWidth
+		tip.style.left = `${Math.min(wrap.clientWidth - width, Math.max(0, center - width / 2))}px`
+	})
+	chart.addEventListener('mouseleave', hide)
 
 	// -- Fechas: el primer día, hoy y el último
 	const iToday = days.findIndex((d) => !d.future && (days[days.indexOf(d) + 1]?.future ?? true))
