@@ -6,7 +6,7 @@ class KobanetPlugin extends \RainLoop\Plugins\AbstractPlugin
 {
 	const
 		NAME        = 'KobaNet',
-		VERSION     = '1.12',   // súbela al cambiar style.css o kobanet.js: SnappyMail los guarda en caché según esta versión
+		VERSION     = '1.13',   // súbela al cambiar style.css o kobanet.js: SnappyMail los guarda en caché según esta versión
 		RELEASE     = '2026-11-14',
 		REQUIRED    = '2.36.0',
 		CATEGORY    = 'General',

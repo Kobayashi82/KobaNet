@@ -78,6 +78,9 @@ html.rl-left-panel-disabled #rl-left .e-checkbox {
 	line-height: 36px;
 	padding: 0;
 	margin: 0;
+	width: auto;
+	/* el mismo borde transparente que las carpetas: si no, la R queda 1,5 px a la izquierda de las letras */
+	border-left: 3px solid transparent;
 	text-align: center;
 	cursor: pointer;
 }
