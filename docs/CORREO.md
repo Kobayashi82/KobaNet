@@ -105,6 +105,20 @@ quitar; déjala abajo para no enviar con ella sin querer. Tras 5 contraseñas ma
 
 `tú+loquesea@tudominio.net` llega al mismo buzón.
 
+**Separar en carpetas:** lo que llega a cada dirección, o lo reenviado desde otra cuenta (Outlook, Gmail…), puede
+ir a su propia carpeta en vez de a la bandeja de entrada. Se apunta en `/etc/maddy/carpetas`, una línea por regla:
+
+```
+tu.cuenta@gmail.com: Gmail        # reenviado desde esa cuenta
+contacto@tudominio.net: Contacto  # enviado a esa dirección tuya
+```
+
+Lo reenviado gana: Gmail reenvía a una dirección tuya, pero acaba en *Gmail*. Lo que no coincide con nada se queda
+en la bandeja de entrada. Una carpeta nueva hay que crearla antes (`doas -u maddy maddy imap-mboxes create
+buzón@tudominio.net Contacto`, o vuelve a ejecutar `doas ./install.sh`); el archivo se lee con cada correo, sin
+reiniciar. Los avisos de Telegram también miran esas carpetas. Si la carpeta no sale en el webmail, suscríbete en
+*Ajustes → Carpetas*.
+
 ## 7. Comprobar
 
 1. **Recibir:** escribe desde Gmail a tu dirección. Llega en segundos.

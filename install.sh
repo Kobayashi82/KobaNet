@@ -687,6 +687,23 @@ if [ "$MAIL" = yes ]; then
     sed "s/@DOMAIN@/$DOMAIN/g" config/maddy/maddy.conf > /etc/maddy/maddy.conf
     chmod 644 /etc/maddy/maddy.conf
     [ -f /etc/maddy/aliases ] || touch /etc/maddy/aliases
+    # -- Sorting into folders (koba@ → Koba, forwarded from Gmail → Gmail...): the rules are yours, so the file is only
+    # -- created empty, never overwritten. The folders it names are created further down.
+    install -m 755 config/maddy/projectai-mailfolders /usr/local/sbin/projectai-mailfolders
+    if [ ! -f /etc/maddy/carpetas ]; then
+        cat > /etc/maddy/carpetas <<'EOF'
+# Carpeta de cada correo que llega (projectai-mailfolders, CORREO.md). "dirección: Carpeta"; lo demás va a INBOX.
+# Tras cambiarlo no hace falta reiniciar nada; una carpeta nueva hay que crearla antes (o volver a ejecutar install.sh):
+#   doas -u maddy maddy imap-mboxes create buzón@dominio Carpeta
+#
+# Reenvíos desde otras cuentas (ganan aunque lleguen a otra dirección tuya):
+#   tu.cuenta@gmail.com: Gmail
+# Direcciones propias:
+#   contacto@dominio: Contacto
+EOF
+        chown root:maddy /etc/maddy/carpetas
+        chmod 644 /etc/maddy/carpetas
+    fi
 
     # -- The relay: its key is the one just typed, or the one already in relay.conf.
     [ -n "$relay_key" ] || relay_key=$(relay_conf_key || true)
@@ -742,6 +759,16 @@ EOF
             'No limit'*) maddy_run imap-acct appendlimit -v 33554432 "$acct" >/dev/null 2>&1 &&
                 ok "Límite de subida de 32 MB en $acct (para eM Client)" ;;
         esac
+    done
+
+    # -- The folders /etc/maddy/carpetas sorts into, in every mailbox (a missing one would leave the mail in INBOX).
+    folders=$(sed -e 's/#.*//' -e '/:/!d' -e 's/.*:[[:space:]]*//' -e 's/[[:space:]]*$//' /etc/maddy/carpetas | sort -u)
+    for acct in $(maddy_run imap-acct list 2>/dev/null); do
+        have=$(maddy_run imap-mboxes list "$acct" 2>/dev/null | cut -f1)
+        for folder in $folders; do
+            printf '%s\n' "$have" | grep -qx "$folder" && continue
+            maddy_run imap-mboxes create "$acct" "$folder" >/dev/null 2>&1 && ok "Carpeta $folder en $acct"
+        done
     done
 
     # -- The certificate: Caddy gets mail.<domain> (it needs the DNS record), maddy-certs copies it every day.

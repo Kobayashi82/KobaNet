@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+# KobaNet: picks the folder each incoming email goes to, so koba@, victor@ and the mail forwarded from other accounts
+# (Outlook, Hotmail, Gmail...) each land in their own folder instead of all in INBOX. maddy runs it for every message
+# it delivers (imap_filter in maddy.conf) with the address it was sent to before the aliases, and the message on stdin.
+# It prints the folder name, or nothing for INBOX. Installed as /usr/local/sbin/projectai-mailfolders (CORREO.md).
+#
+# The rules are in /etc/maddy/carpetas, one per line, "address: Folder" (like /etc/maddy/aliases):
+#   kobayashi82@outlook.com: Outlook      mail forwarded from that account (Resent-From, X-Forwarded-For...)
+#   koba@example.net: Koba                mail sent to that address of yours (+tags count as the address)
+# Forwarding wins: Gmail forwards to koba@, but those still go to Gmail. Anything that matches no rule stays in INBOX.
+# Each folder has to exist (install.sh creates them); if anything goes wrong the mail just stays in INBOX.
+#
+#   projectai-mailfolders --test <rcpt> < message.eml   prints the folder it would choose
+import email.parser
+import email.policy
+import email.utils
+import sys
+
+RULES = "/etc/maddy/carpetas"
+# -- Who forwarded it: Outlook/Hotmail write Resent-From and X-MS-Exchange-Inbox-Rules-Loop, Gmail X-Forwarded-For
+# -- ("original@gmail.com destination@domain", so only its first address counts).
+FORWARD = ("Resent-From", "X-MS-Exchange-Inbox-Rules-Loop", "X-Forwarded-For")
+
+
+def rules():
+    out = {}
+    try:
+        with open(RULES, encoding="utf-8") as f:
+            for line in f:
+                line = line.split("#", 1)[0].strip()
+                if ":" in line:
+                    addr, folder = (part.strip() for part in line.rsplit(":", 1))
+                    if addr and folder:
+                        out[addr.lower()] = folder
+    except OSError:
+        pass
+    return out
+
+
+def plain(addr):
+    """user+tag@domain -> user@domain, lowercase."""
+    addr = addr.strip().strip("<>").lower()
+    user, at, domain = addr.partition("@")
+    return user.split("+", 1)[0] + at + domain
+
+
+def forwarded_by(head):
+    found = []
+    for name in FORWARD:
+        for value in head.get_all(name, failobj=[]):
+            value = str(value)
+            if name == "X-Forwarded-For":
+                value = value.split()[0] if value.split() else ""
+            found += [plain(a) for _, a in email.utils.getaddresses([value]) if a]
+    return found
+
+
+def choose(rcpt, raw):
+    table = rules()
+    if not table:
+        return ""
+    head = email.parser.BytesHeaderParser(policy=email.policy.compat32).parsebytes(raw)
+    for addr in forwarded_by(head):
+        if addr in table:
+            return table[addr]
+    return table.get(plain(rcpt), "")
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--test"]
+    raw = sys.stdin.buffer.read()  # read it all: maddy writes the whole message
+    try:
+        folder = choose(args[0] if args else "", raw)
+    except Exception:  # never block delivery: INBOX
+        folder = ""
+    if folder:
+        print(folder)
+
+
+if __name__ == "__main__":
+    main()

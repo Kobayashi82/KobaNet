@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # KobaNet: a Telegram message for every new email, saying who it's for (koba@, victor@...), whether it went to spam,
 # and what matters in it: the verification code, the confirm/sign-in link and the first useful lines. No AI: plain
-# rules, so it's instant, always the same and never makes anything up. Watches maddy's mailboxes (INBOX and Junk of
-# every account) by reading its database, read-only, every few seconds. Installed as /usr/local/sbin/projectai-mailwatch
+# rules, so it's instant, always the same and never makes anything up. Watches maddy's mailboxes (INBOX, Junk and the
+# folders projectai-mailfolders sorts into, of every account) by reading its database, read-only, every few seconds. Installed as /usr/local/sbin/projectai-mailwatch
 # and run by the projectai-mailwatch service (AVISOS.md).
 #
 #   projectai-mailwatch              runs forever (what the service does)
@@ -41,13 +41,21 @@ def log(text):
     syslog.syslog(syslog.LOG_INFO, text)
 
 
+SKIP_USE = ("\\Sent", "\\Trash", "\\Drafts", "\\Archive")
+SKIP_NAME = ("Sent", "Trash", "Drafts", "Archive")
+
+
 def watched(db):
-    """Every account's INBOX and Junk: {mboxId: (kind, username, folder name)}."""
-    rows = db.execute(
-        "SELECT m.id, m.name, m.specialuse, u.username FROM mboxes m JOIN users u ON u.id = m.uid "
-        "WHERE m.name = 'INBOX' OR m.specialuse = '\\Junk' OR m.name = 'Junk'"
-    )
-    return {mid: ("spam" if name != "INBOX" else "inbox", user, name) for mid, name, special, user in rows}
+    """Every account's folders where new mail lands — INBOX, Junk and the ones projectai-mailfolders sorts into (Koba,
+    Gmail...) — but not Sent, Trash, Drafts or Archive: {mboxId: (kind, username, folder name)}."""
+    rows = db.execute("SELECT m.id, m.name, m.specialuse, u.username FROM mboxes m JOIN users u ON u.id = m.uid")
+    out = {}
+    for mid, name, special, user in rows:
+        if (special or "") in SKIP_USE or name in SKIP_NAME:
+            continue
+        junk = special == "\\Junk" or name == "Junk"
+        out[mid] = ("spam" if junk else "inbox", user, name)
+    return out
 
 
 def read_state():
@@ -327,7 +335,9 @@ def find_summary(subject, lines, code, link_words):
 def notice(kind, msg, owner, folder=None, uid=None):
     """(sender address, Telegram HTML text)."""
     esc = html.escape
-    who = label(recipient(msg, owner))
+    # -- In a sorted folder (Koba, Gmail...) its name says it best: Gmail forwards to koba@, for instance.
+    sorted_into = folder and folder != "INBOX" and kind != "spam"
+    who = folder if sorted_into else label(recipient(msg, owner))
     name, addr = email.utils.parseaddr(text(msg, "From"))
     sender = f"{name} <{addr}>" if name and addr else (addr or name or "?")
     subject = text(msg, "Subject") or "(sin asunto)"
@@ -399,7 +409,7 @@ def main():
     state = read_state()
     first = state is None
     state = state or {}
-    log("watching INBOX and Junk")
+    log("watching INBOX, Junk and the sorted folders")
     while True:
         try:
             db = sqlite3.connect(DB, uri=True, timeout=10)
