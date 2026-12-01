@@ -1,11 +1,13 @@
 // KobaNet · Orange: datos móviles restantes del mes según el router Flybox (antes, la extensión «Orange»).
-// getReading() es el único sitio que sabe de dónde salen los datos: hoy, el router de casa; más adelante, también el
-// VPS (que los recibirá de la Raspberry o del PC) para verlos desde fuera.
+// getReading() es el único sitio que sabe de dónde salen los datos: el router de casa o, desde fuera, el VPS (que
+// llega al router por el túnel, a través de la Raspberry o del PC). Para el VPS usa el servidor y el token del correo.
 import { loadSettings, saveSettings } from '../../lib.js'
+import { api, getSettings as correoSettings } from '../correo/core.js'
 
 export const KEY = 'orange.settings'
 export const DEFAULTS = {
 	enabled: true,
+	source: 'auto', // 'auto' (el router si responde; si no, el VPS), 'router' o 'vps'
 	router: '192.168.1.1',
 	warn: 70, // % gastado -> amarillo + aviso
 	crit: 90, // % gastado -> rojo + aviso
@@ -41,8 +43,8 @@ function tag(xml, name) {
 	return m[1]
 }
 
-async function getXml(router, path) {
-	const r = await fetch(`http://${router}${path}`, { signal: AbortSignal.timeout(5000), cache: 'no-store' })
+async function getXml(router, path, wait) {
+	const r = await fetch(`http://${router}${path}`, { signal: AbortSignal.timeout(wait), cache: 'no-store' })
 	if (!r.ok) throw new Error(`El router respondió HTTP ${r.status}`)
 	const text = await r.text()
 	const err = text.match(/<error>\s*<code>(\d+)<\/code>/)
@@ -59,18 +61,28 @@ function nextReset(now, startDay) {
 	return new Date(first.getFullYear(), first.getMonth(), Math.min(startDay, dim))
 }
 
-export async function fetchStats(router) {
+// -- Las cifras del router, en bruto (lo mismo que da el VPS en /api/orange)
+async function fromRouter(router, wait) {
 	const [month, start] = await Promise.all([
-		getXml(router, '/api/monitoring/month_statistics'),
-		getXml(router, '/api/monitoring/start_date'),
+		getXml(router, '/api/monitoring/month_statistics', wait),
+		getXml(router, '/api/monitoring/start_date', wait),
 	])
-	const now = new Date()
-	const limit = Number(tag(start, 'trafficmaxlimit'))
-	const used = Number(tag(month, 'CurrentMonthDownload')) + Number(tag(month, 'CurrentMonthUpload'))
-	const today = Number(tag(month, 'CurrentDayUsed'))
+	return {
+		download: Number(tag(month, 'CurrentMonthDownload')), upload: Number(tag(month, 'CurrentMonthUpload')),
+		today: Number(tag(month, 'CurrentDayUsed')), limit: Number(tag(start, 'trafficmaxlimit')),
+		startDay: Number(tag(start, 'StartDay')), fetchedAt: Date.now(),
+	}
+}
+
+// -- Lo que se enseña, a partir de las cifras en bruto
+export function statsFrom(raw) {
+	const now = new Date(raw.fetchedAt)
+	const limit = raw.limit
+	const used = raw.download + raw.upload
+	const today = raw.today
 	const left = Math.max(0, limit - used)
 	const pct = limit > 0 ? (used / limit) * 100 : 0
-	const reset = nextReset(now, Number(tag(start, 'StartDay')))
+	const reset = nextReset(now, raw.startDay)
 	const daysLeft = Math.max(1, Math.ceil((reset - now) / 86400000))
 	return {
 		limit, used, left, today, pct,
@@ -82,7 +94,20 @@ export async function fetchStats(router) {
 	}
 }
 
-// -- De dónde salen los datos (de momento, solo el router de casa)
+// -- De dónde salen los datos. En automático, el router (en casa responde al momento) y, si no, el VPS.
 export async function getReading(s) {
-	return { ...(await fetchStats(s.router)), source: 'router' }
+	if (s.source !== 'vps') {
+		try {
+			return { ...statsFrom(await fromRouter(s.router, s.source === 'router' ? 5000 : 3000)), source: 'router', via: 'Router', stale: false }
+		} catch (err) {
+			if (s.source === 'router') throw err
+		}
+	}
+	const raw = await api('/api/orange', await correoSettings())
+	return { ...statsFrom(raw), source: 'vps', via: raw.via, stale: !!raw.stale }
+}
+
+export function sourceText(data) {
+	if (!data?.source) return ''
+	return data.source === 'router' ? 'del router' : `del VPS, vía ${data.via}`
 }

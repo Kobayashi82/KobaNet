@@ -1,7 +1,7 @@
 {
 	"manifest_version": 3,
 	"name": "KobaNet",
-	"version": "2.0.1",
+	"version": "2.1.0",
 	"description": "KobaNet de un vistazo: accesos, tu correo del VPS y los datos móviles de Orange.",
 	"icons": {
 		"16": "icons/icon16.png",

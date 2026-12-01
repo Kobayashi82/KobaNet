@@ -92,6 +92,21 @@ if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: activ
     ok "ufw: abierto el puerto ${port:-9099} solo desde wg0"
 fi
 
+say "El router para el VPS (datos de Orange desde fuera)"
+command -v socat >/dev/null || apt-get install -y -q socat >/dev/null
+wg_ip=$(ip -4 -o addr show wg0 2>/dev/null | awk '{ split($4, a, "/"); print a[1]; exit }')
+router=$(ip -4 route show default 2>/dev/null | awk '{ print $3; exit }')
+printf 'LISTEN_IP=%s\nROUTER=%s\n' "${wg_ip:-10.0.0.3}" "${router:-192.168.1.1}" > /etc/router-vps.env
+install -m 644 router-vps.service /etc/systemd/system/router-vps.service
+systemctl daemon-reload
+systemctl enable router-vps >/dev/null 2>&1
+systemctl restart router-vps
+ok "router-vps: ${wg_ip:-10.0.0.3}:9098 → ${router:-192.168.1.1}:80, solo para el VPS"
+if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then
+    ufw allow in on wg0 to any port 9098 proto tcp >/dev/null
+    ok "ufw: abierto el 9098 solo desde wg0"
+fi
+
 say "Comprobación"
 sleep 2
 LISTEN=$(sed -n 's/^LISTEN=//p' "$ENV")

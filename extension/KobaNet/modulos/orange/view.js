@@ -1,12 +1,18 @@
 // KobaNet · Orange, en la ventana: la tarjeta del Inicio (GB que quedan y la barra) y la vista con el detalle.
 import { ICONS, el, icon } from '../../lib.js'
-import { COLORS, fmtGB, getSettings, levelOf } from './core.js'
+import { COLORS, fmtGB, getSettings, levelOf, sourceText } from './core.js'
 
 const $ = (id) => document.getElementById(id)
 const read = () => chrome.storage.local.get(['orange.data', 'orange.error', 'orange.checkedAt'])
 const refreshNow = () => chrome.runtime.sendMessage({ type: 'orange:refresh' }).catch(() => {})
 const pct = (p) => `${p.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`
 const days = (n) => `${n} ${n === 1 ? 'día' : 'días'}`
+// -- De dónde viene y, si es antiguo (la Raspberry y el PC apagados), de cuándo
+function origin(data) {
+	const ago = Math.round((Date.now() - data.fetchedAt) / 60000)
+	const old = data.stale && ago >= 1 ? ` · dato de hace ${ago < 60 ? ago + ' min' : Math.round(ago / 60) + ' h'}` : ''
+	return sourceText(data) + old
+}
 
 function colorOf(data, error, s) {
 	return error || !data ? COLORS.off : COLORS[levelOf(data.pct, s)]
@@ -32,6 +38,7 @@ export async function card(open) {
 			el('p', { class: 'muted split' },
 				el('span', {}, `${fmtGB(data.used)} de ${fmtGB(data.limit, 0)}`),
 				el('span', {}, `hoy ${fmtGB(data.today)} · ${days(data.daysLeft)}`)),
+			el('p', { class: 'muted small' }, origin(data)),
 			error ? el('p', { class: 'error-text small' }, `${error} (último dato)`) : null,
 		].filter(Boolean))
 	}
@@ -75,5 +82,5 @@ async function render() {
 	$('o-budget').textContent = fmtGB(data.dayBudget)
 	$('o-perday').textContent = fmtGB(data.perDay)
 	$('o-reset').textContent = `${days(data.daysLeft)} (${new Date(data.reset).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })})`
-	$('o-updated').textContent = `Actualizado: ${new Date(checkedAt || data.fetchedAt).toLocaleTimeString('es-ES')}`
+	$('o-updated').textContent = `Actualizado: ${new Date(checkedAt || data.fetchedAt).toLocaleTimeString('es-ES')} · ${origin(data)}`
 }

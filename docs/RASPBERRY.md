@@ -3,11 +3,19 @@
 La Raspberry es la que enciende el PC cuando no estás en casa. El VPS no puede, porque está fuera de tu red: se lo
 pide a la Raspberry por el túnel y ella manda el paquete mágico en la red de casa.
 
+También le deja al VPS llegar al router de casa, para ver los datos móviles de Orange desde fuera (ver «El router
+para el VPS»).
+
 Necesita dos cosas:
 
 1. **WireGuard** conectado al VPS como `10.0.0.3`.
 2. **k-wake**, un programa pequeño (carpeta `rpi/` del repo) que solo escucha por el túnel: enciende el PC y dice si
    está encendido en casa, aunque su túnel esté caído.
+
+Su IP en casa es fija, `192.168.1.78` (puesta en la Raspberry, no reservada en el router): en el PC, `ssh raspberry`
+apunta ahí. Para cambiarla: `sudo nmcli con mod Orange ipv4.addresses 192.168.1.X/24 && sudo nmcli con up Orange`
+(«Orange» es el nombre de la wifi; `nmcli con show` los lista). Para volver a la que dé el router:
+`sudo nmcli con mod Orange ipv4.method auto ipv4.addresses "" ipv4.gateway "" ipv4.dns ""`.
 
 ## 1. WireGuard
 
@@ -67,6 +75,21 @@ Si no se enciende, casi siempre es el PC:
 - En Windows, propiedades de la tarjeta de red: «Activar con Magic Packet».
 - En Windows, Opciones de energía: «Inicio rápido» **desactivado** (con él, muchas tarjetas no despiertan).
 
+## El router para el VPS
+
+Para ver los datos móviles de Orange desde fuera de casa (módulo Orange de la extensión KobaNet), el VPS tiene que
+llegar al router, y el router está en casa. El instalador de `rpi/` deja un servicio, `router-vps`, que pasa al
+router lo que llega a `10.0.0.3:9098`, y solo si viene del VPS (`10.0.0.1`). El PC hace lo mismo en `10.0.0.2:9098`
+(como administrador: `scripts\pc-router-vps.ps1`), así que con uno de los dos encendido basta. La API del VPS
+(`/api/orange`) prueba primero la Raspberry y luego el PC; con los dos apagados da el último dato que tenga.
+
+Comprobar desde el VPS (el router solo contesta si se le pregunta por su propia dirección, de ahí el `Host`):
+
+```sh
+curl -s -H "Host: 192.168.1.1" http://10.0.0.3:9098/api/monitoring/start_date   # por la Raspberry
+curl -s -H "Host: 192.168.1.1" http://10.0.0.2:9098/api/monitoring/start_date   # por el PC
+```
+
 ## Día a día
 
 ```sh
@@ -74,6 +97,7 @@ sudo systemctl status k-wake                                 # cómo está
 sudo journalctl -u k-wake -n 20                              # qué ha hecho (cada encendido queda anotado)
 sudo nano /etc/k-wake.env && sudo systemctl restart k-wake   # cambiar algo
 cd rpi && sudo ./install.sh                                  # actualizar, tras copiar la carpeta nueva (no vuelve a preguntar)
+sudo systemctl status router-vps                             # el router para el VPS
 ```
 
 Desde fuera de casa, al SSH de la Raspberry se entra por el puerto `2023` del VPS.

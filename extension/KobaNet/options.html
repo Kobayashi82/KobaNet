@@ -58,6 +58,13 @@
 			<h2>Orange</h2>
 			<label class="check strong"><input id="orange-enabled" type="checkbox"> Activado</label>
 			<div class="module" data-module="orange">
+				<label class="field"><span>De dónde saca los datos</span>
+					<select id="orange-source">
+						<option value="auto">Automático: el router si estoy en casa; si no, el VPS</option>
+						<option value="router">Solo el router de casa</option>
+						<option value="vps">Solo el VPS (llega al router por la Raspberry o el PC)</option>
+					</select></label>
+				<p class="hint">El VPS usa el servidor y el token del apartado Correo.</p>
 				<label class="field"><span>IP del router</span><input id="orange-router" type="text" spellcheck="false"></label>
 				<div class="row3">
 					<label class="field"><span>Aviso amarillo (% gastado)</span><input id="orange-warn" type="number" min="1" max="99"></label>

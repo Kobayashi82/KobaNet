@@ -7,7 +7,7 @@ import * as orange from './modulos/orange/core.js'
 const $ = (id) => document.getElementById(id)
 const CORREO_FIELDS = ['server', 'token', 'interval', 'startView', 'order']
 const CORREO_CHECKS = ['enabled', 'notify', 'markRead', 'showCode', 'showWebmail', 'remoteImages']
-const ORANGE_FIELDS = ['router', 'warn', 'crit', 'interval']
+const ORANGE_FIELDS = ['source', 'router', 'warn', 'crit', 'interval']
 const ORANGE_CHECKS = ['enabled', 'dailyAlert']
 let badgeLoaded = false // hasta probar la conexión no se tocan las carpetas guardadas del número
 

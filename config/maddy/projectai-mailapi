@@ -12,6 +12,11 @@
 #   GET /api/message?folder=Koba&uid=N&peek=1         one message: text, HTML, code, link…; marks it read unless peek
 #   POST /api/delete?folder=Koba&uid=N                to the trash; in the trash itself, deleted for good
 #   POST /api/empty-trash                             everything in the trash, deleted for good
+#   GET /api/orange                                   the home router's mobile data (Orange module), see below
+#
+# Orange: the router is at home, so the VPS reaches it through the tunnel, via the Raspberry (10.0.0.3:9098) or the
+# PC (10.0.0.2:9098), whichever answers (RASPBERRY.md, scripts/pc-router-vps.ps1). ROUTER_VIA in mailapi.conf can
+# change that list. A reading is kept 30 s; with both off, the last one is given with "stale": true.
 import base64
 import email
 import email.header
@@ -30,6 +35,7 @@ import syslog
 import threading
 import time
 import urllib.parse
+import urllib.request
 
 sys.path.insert(0, "/usr/local/lib/projectai")
 from projectai_mailtext import body_of, find_code, find_link, find_summary  # noqa: E402
@@ -44,6 +50,9 @@ WEBMAIL = os.environ.get("WEBMAIL", "") == "yes"
 QUIET_USE = ("\\Sent", "\\Trash", "\\Drafts", "\\Archive")
 QUIET_NAME = ("Sent", "Trash", "Drafts", "Archive")
 INLINE_MAX = 2 * 1024 * 1024  # inline pictures (cid:) up to this size go inside the HTML as data: URLs
+ROUTER_VIA = "10.0.0.3:9098 10.0.0.2:9098"  # Raspberry first, then the PC
+ROUTER_HOST = "192.168.1.1"  # the router only answers when asked by its own address (Host header)
+ORANGE_FRESH = 30  # seconds a reading is reused
 
 
 def log(text):
@@ -273,6 +282,51 @@ def empty_trash(con, account):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Orange: the router's monthly figures, through the Raspberry or the PC
+# ---------------------------------------------------------------------------------------------------------------------
+
+ORANGE_LAST, ORANGE_LOCK = {}, threading.Lock()
+
+
+def router_get(via, path, host):
+    req = urllib.request.Request(f"http://{via}{path}", headers={"Host": host})
+    with urllib.request.urlopen(req, timeout=4) as answer:
+        return answer.read().decode("utf-8", "replace")
+
+
+def tag(xml, name):
+    found = re.search(rf"<{name}>([^<]*)</{name}>", xml)
+    if not found:
+        raise ValueError(f"router answer without <{name}>")
+    return found.group(1)
+
+
+def orange(conf):
+    """The raw figures (the extension does the maths, as it does with the router at home)."""
+    with ORANGE_LOCK:
+        if ORANGE_LAST and time.time() - ORANGE_LAST["fetchedAt"] / 1000 < ORANGE_FRESH:
+            return dict(ORANGE_LAST, stale=False)
+        tried = []
+        for via in conf.get("ROUTER_VIA", ROUTER_VIA).split():
+            try:
+                month = router_get(via, "/api/monitoring/month_statistics", ROUTER_HOST)
+                start = router_get(via, "/api/monitoring/start_date", ROUTER_HOST)
+                ORANGE_LAST.clear()
+                ORANGE_LAST.update({
+                    "download": int(tag(month, "CurrentMonthDownload")), "upload": int(tag(month, "CurrentMonthUpload")),
+                    "today": int(tag(month, "CurrentDayUsed")), "limit": int(tag(start, "trafficmaxlimit")),
+                    "startDay": int(tag(start, "StartDay")), "fetchedAt": int(time.time() * 1000),
+                    "via": {"10.0.0.3": "Raspberry", "10.0.0.2": "PC"}.get(via.split(":")[0], via),
+                })
+                return dict(ORANGE_LAST, stale=False)
+            except (OSError, ValueError) as err:
+                tried.append(f"{via}: {err}")
+        if ORANGE_LAST:
+            return dict(ORANGE_LAST, stale=True)
+        raise LookupError("No llego al router (ni por la Raspberry ni por el PC): " + "; ".join(tried))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------------------------------------------------------
 
@@ -332,6 +386,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply(401, {"error": "Token incorrecto."})
         if not account:
             return self.reply(500, {"error": f"Falta ACCOUNT en {CONF}."})
+        if path == "/api/orange" and not post:
+            try:
+                return self.reply(200, orange(conf))
+            except LookupError as err:
+                return self.reply(503, {"error": str(err)})
         try:
             con = db()
             try:

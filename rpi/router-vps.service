@@ -1,0 +1,21 @@
+[Unit]
+Description=KobaNet: el router de casa para el VPS, por el túnel (datos de Orange)
+# The VPS asks <this Raspberry's WireGuard IP>:9098 and gets the router's web (only the VPS, 10.0.0.1, is let in).
+# With the PC doing the same on 10.0.0.2:9098, the VPS has two ways to reach the router (RASPBERRY.md).
+After=network-online.target wg-quick@wg0.service
+Wants=network-online.target
+
+[Service]
+Environment=LISTEN_IP=10.0.0.3 ROUTER=192.168.1.1 VPS_IP=10.0.0.1
+EnvironmentFile=-/etc/router-vps.env
+ExecStart=/usr/bin/socat TCP-LISTEN:9098,bind=${LISTEN_IP},fork,reuseaddr,range=${VPS_IP}/32 TCP:${ROUTER}:80,connect-timeout=5
+# Until WireGuard is up its address doesn't exist: it keeps trying.
+Restart=always
+RestartSec=5
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
