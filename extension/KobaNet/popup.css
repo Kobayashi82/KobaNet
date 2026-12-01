@@ -14,13 +14,16 @@
 html, body { margin: 0; }
 body {
 	width: 520px;
-	height: 590px;
 	background: var(--bg);
 	color: var(--text);
 	font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
 	overflow: hidden;
 }
-.view, .sub { display: flex; flex-direction: column; height: 100%; }
+/* La ventana mide lo que su contenido (Chrome la ajusta), hasta 590 px; a partir de ahí, se desplaza por dentro.
+   El correo usa siempre la altura entera: la lista y el correo abierto la necesitan. */
+.view, .sub { display: flex; flex-direction: column; max-height: 590px; }
+#correo, #correo .sub { height: 590px; }
+.home-body, .orange-body { min-height: 0; }
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; cursor: pointer; }
 .grow { flex: 1; }
