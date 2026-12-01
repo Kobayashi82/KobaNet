@@ -1,12 +1,10 @@
 // KobaNet · Correo: ajustes y llamadas a la API del VPS (projectai-mailapi, https://mail.<dominio>/api/).
 // El token nunca sale de este navegador salvo hacia tu servidor.
-import { loadSettings, saveSettings } from '../../lib.js'
+import { loadSettings, loadVps, saveSettings } from '../../lib.js'
 
 export const KEY = 'correo.settings'
 export const DEFAULTS = {
 	enabled: true,
-	server: 'https://mail.kobayashi82.net', // donde está la API
-	token: '', // en el VPS: correo-token
 	interval: 1, // minutos entre comprobaciones
 	order: 'Koba, Victor, Outlook, Hotmail, Gmail', // orden de las carpetas propias; las demás van detrás
 	badgeFolders: null, // carpetas que cuentan en el número del icono; null = todas menos Spam
@@ -18,13 +16,17 @@ export const DEFAULTS = {
 	remoteImages: true, // cargar las imágenes de internet de los correos HTML
 }
 
-export const getSettings = () => loadSettings(KEY, DEFAULTS)
+// -- Con el servidor y el token de la conexión con el VPS (apartado propio en las opciones)
+export async function getSettings() {
+	const [s, vps] = await Promise.all([loadSettings(KEY, DEFAULTS), loadVps()])
+	return { ...s, server: vps.server, token: vps.token }
+}
 export const setSettings = (changes) => saveSettings(KEY, DEFAULTS, changes)
 
 // -- Una llamada a la API. Los errores llegan con el texto del servidor («Token incorrecto.»…)
 export async function api(path, settings, method = 'GET') {
 	const s = settings || (await getSettings())
-	if (!s.token) throw new Error('Falta el token: ponlo en las opciones.')
+	if (!s.token) throw new Error('Falta el token del VPS: ponlo en las opciones (en el VPS: kobanet-token).')
 	let response
 	try {
 		response = await fetch(s.server.replace(/\/+$/, '') + path, {

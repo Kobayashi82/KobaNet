@@ -12,6 +12,17 @@ export async function saveSettings(key, defaults, changes) {
 	await chrome.storage.local.set({ [key]: { ...current, ...changes } })
 }
 
+// -- La conexión con el VPS (la API de la extensión, https://mail.<dominio>/api/): la usan el Correo y Orange
+export const VPS_KEY = 'vps.settings'
+export const VPS_DEFAULTS = { server: 'https://mail.kobayashi82.net', token: '' }
+
+export async function loadVps() {
+	const { [VPS_KEY]: vps, 'correo.settings': old } = await chrome.storage.local.get([VPS_KEY, 'correo.settings'])
+	if (vps) return { ...VPS_DEFAULTS, ...vps }
+	// -- Antes el servidor y el token estaban en el apartado del correo: se toman de ahí
+	return { server: old?.server || VPS_DEFAULTS.server, token: old?.token || '' }
+}
+
 // -- Accesos del Inicio (KobaNet, KobaWeb… y los que añadas en las opciones)
 export const LINKS_KEY = 'links'
 export const DEFAULT_LINKS = [

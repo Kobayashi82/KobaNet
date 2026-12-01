@@ -1,8 +1,9 @@
 #!/bin/sh
-# KobaNet: prints the «KobaNet» extension (Correo)'s token (TOKEN in /etc/maddy/mailapi.conf), to paste it in the
-# extension's options on another browser. Installed as /usr/local/bin/correo-token (CORREO.md).
-#   correo-token          the token
-#   correo-token nuevo    makes a new one (the old one stops working everywhere) and prints it
+# KobaNet: prints the token of the «KobaNet» extension's connection with the VPS (Correo and Orange; TOKEN in
+# /etc/maddy/mailapi.conf), to paste it in the extension's options on another browser.
+# Installed as /usr/local/bin/kobanet-token (CORREO.md).
+#   kobanet-token          the token
+#   kobanet-token nuevo    makes a new one (the old one stops working everywhere) and prints it
 set -eu
 CONF=/etc/maddy/mailapi.conf
 

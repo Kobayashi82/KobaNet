@@ -21,8 +21,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // -- Al cambiar ajustes en las opciones: volver a programar y comprobar ya
 chrome.storage.onChanged.addListener((changes, area) => {
 	if (area !== 'local') return
-	if (changes['correo.settings']) correo.schedule().then(correo.check)
-	if (changes['orange.settings']) orange.schedule().then(orange.refresh)
+	if (changes['correo.settings'] || changes['vps.settings']) correo.schedule().then(correo.check)
+	if (changes['orange.settings'] || changes['vps.settings']) orange.schedule().then(orange.refresh)
 })
 
 // -- La ventana pide comprobaciones: «correo:check», «orange:refresh»

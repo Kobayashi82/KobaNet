@@ -17,17 +17,24 @@
 			<div class="actions"><button id="link-add" type="button">Añadir acceso</button></div>
 		</section>
 
+		<!-- Conexión con el VPS: la usan el Correo y Orange -->
+		<section>
+			<h2>Conexión con el VPS</h2>
+			<p class="hint">La usan el Correo y Orange (para ver los datos desde fuera de casa).</p>
+			<label class="field"><span>Servidor</span>
+				<input id="vps-server" type="url" placeholder="https://mail.tudominio.net" spellcheck="false"></label>
+			<label class="field"><span>Token</span>
+				<input id="vps-token" type="password" placeholder="En el VPS: kobanet-token" spellcheck="false" autocomplete="off"></label>
+			<p class="hint">En el VPS: <code>kobanet-token</code></p>
+			<div class="actions"><button id="vps-test" type="button">Probar conexión</button></div>
+			<div id="vps-test-result" class="results"></div>
+		</section>
+
 		<!-- Correo -->
 		<section>
 			<h2>Correo</h2>
 			<label class="check strong"><input id="correo-enabled" type="checkbox"> Activado</label>
 			<div class="module" data-module="correo">
-				<label class="field"><span>Servidor</span>
-					<input id="correo-server" type="url" placeholder="https://mail.tudominio.net" spellcheck="false"></label>
-				<label class="field"><span>Token</span>
-					<input id="correo-token" type="password" placeholder="En el VPS: correo-token" spellcheck="false" autocomplete="off"></label>
-				<p class="hint">En el VPS: <code>correo-token</code></p>
-				<div class="actions"><button id="correo-test" type="button">Probar conexión</button><span id="correo-test-result"></span></div>
 				<label class="field"><span>Mirar si hay correo nuevo cada</span>
 					<select id="correo-interval">
 						<option value="1">1 minuto</option>
@@ -37,7 +44,7 @@
 					</select></label>
 				<label class="check"><input id="correo-notify" type="checkbox"> Notificación de Chrome al llegar un correo</label>
 				<div class="field"><span>Cuentan en el número del icono</span>
-					<div id="correo-badge-folders" class="folders"><em>Prueba la conexión para ver tus carpetas.</em></div></div>
+					<div id="correo-badge-folders" class="folders"><em>Prueba la conexión con el VPS para ver tus carpetas.</em></div></div>
 				<label class="field"><span>Al entrar en el correo, mostrar</span>
 					<select id="correo-startView">
 						<option value="unread">Sin leer (de todas las carpetas)</option>
@@ -64,7 +71,7 @@
 						<option value="router">Solo el router de casa</option>
 						<option value="vps">Solo el VPS (llega al router por la Raspberry o el PC)</option>
 					</select></label>
-				<p class="hint">El VPS usa el servidor y el token del apartado Correo.</p>
+				<p class="hint">Para el VPS usa la «Conexión con el VPS» de arriba.</p>
 				<label class="field"><span>IP del router</span><input id="orange-router" type="text" spellcheck="false"></label>
 				<div class="row3">
 					<label class="field"><span>Aviso amarillo (% gastado)</span><input id="orange-warn" type="number" min="1" max="99"></label>

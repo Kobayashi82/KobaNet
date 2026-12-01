@@ -808,11 +808,12 @@ EOF
         rm -f "$tmp"
     fi
     install -m 755 config/maddy/projectai-mailapi /usr/local/sbin/projectai-mailapi
-    install -m 755 config/maddy/correo-token /usr/local/bin/correo-token
+    install -m 755 config/maddy/kobanet-token /usr/local/bin/kobanet-token
+    rm -f /usr/local/bin/correo-token  # its old name
     install -m 755 openrc/projectai-mailapi /etc/init.d/projectai-mailapi
     rc-update add projectai-mailapi default >/dev/null 2>&1 || true
     if rc-service projectai-mailapi restart >/dev/null 2>&1 || rc-service projectai-mailapi start >/dev/null 2>&1; then
-        ok "API del correo para la extensión (su token: correo-token)"
+        ok "API del correo para la extensión (su token: kobanet-token)"
     else
         warn "No arranca projectai-mailapi (mira /var/log/projectai/mailapi.log)"
     fi

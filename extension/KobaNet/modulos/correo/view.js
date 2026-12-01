@@ -28,7 +28,7 @@ export async function card(open) {
 
 async function fillCard(body, count, open) {
 	if (!settings.token) {
-		body.replaceChildren(el('p', { class: 'muted' }, 'Falta el token: ponlo en las opciones (en el VPS: correo-token).'))
+		body.replaceChildren(el('p', { class: 'muted' }, 'Falta el token del VPS: ponlo en las opciones (en el VPS: kobanet-token).'))
 		return
 	}
 	try {
@@ -77,7 +77,7 @@ export async function show(home, open) {
 	$('correo-list').hidden = false
 	$('correo-message').hidden = true
 	if (!settings.token) {
-		$('list').replaceChildren(el('div', { class: 'empty' }, 'Falta el token de la API.', el('br'),
+		$('list').replaceChildren(el('div', { class: 'empty' }, 'Falta el token del VPS.', el('br'),
 			el('button', { onclick: () => chrome.runtime.openOptionsPage() }, 'Abrir opciones')))
 		return
 	}

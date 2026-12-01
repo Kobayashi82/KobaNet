@@ -44,6 +44,8 @@ button { background: var(--line); color: var(--text); border: 0; border-radius: 
 button:hover { background: #3a3f49; }
 button.primary { background: var(--accent); color: #fff; font-weight: 600; }
 button.primary:hover { background: #5aabff; }
+.results { display: flex; flex-direction: column; gap: 2px; margin: -6px 0 6px; font-size: 13px; }
+.results:empty { display: none; }
 .good { color: #4cc38a; }
 .bad { color: #ff6b6b; }
 .save { justify-content: flex-end; }

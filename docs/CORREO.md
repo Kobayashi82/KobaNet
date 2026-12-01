@@ -127,13 +127,14 @@ siempre) y el icono de la papelera, junto al de actualizar, muestra lo que hay e
 
 1. Chrome → `chrome://extensions` → activa **Modo de desarrollador** → **Cargar descomprimida** → elige la carpeta
    `extension/KobaNet`.
-2. Copia el token: en el VPS, `correo-token`.
-3. En las opciones de la extensión (⚙ en su ventana, o clic derecho en su icono → *Opciones*), apartado *Correo*:
-   pega el token, **Probar conexión** y **Guardar**. Ahí también eliges cada cuánto mira, qué carpetas cuentan en el número, el orden de las carpetas, si
-   abrir un correo lo marca como leído y si carga las imágenes de internet.
+2. Copia el token: en el VPS, `kobanet-token`.
+3. En las opciones de la extensión (⚙ en su ventana, o clic derecho en su icono → *Opciones*), apartado
+   *Conexión con el VPS* (la usan el Correo y Orange): pega el token, **Probar conexión** y **Guardar**. En el
+   apartado *Correo* eliges cada cuánto mira, qué carpetas cuentan en el número, el orden de las carpetas, si abrir un
+   correo lo marca como leído y si carga las imágenes de internet.
 
 Si usas otro dominio, cambia el servidor en las opciones: Chrome pide permiso para él. **Cambiar el token** (por
-ejemplo si lo has pegado donde no debías): `correo-token nuevo` crea otro y lo muestra; el anterior deja de servir
+ejemplo si lo has pegado donde no debías): `kobanet-token nuevo` crea otro y lo muestra; el anterior deja de servir
 en todos los navegadores, así que pega el nuevo en cada uno.
 
 ## 7. Comprobar

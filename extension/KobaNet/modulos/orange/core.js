@@ -1,8 +1,8 @@
 // KobaNet · Orange: datos móviles restantes del mes según el router Flybox (antes, la extensión «Orange»).
 // getReading() es el único sitio que sabe de dónde salen los datos: el router de casa o, desde fuera, el VPS (que
-// llega al router por el túnel, a través de la Raspberry o del PC). Para el VPS usa el servidor y el token del correo.
-import { loadSettings, saveSettings } from '../../lib.js'
-import { api, getSettings as correoSettings } from '../correo/core.js'
+// llega al router por el túnel, a través de la Raspberry o del PC), con la conexión con el VPS de las opciones.
+import { loadSettings, loadVps, saveSettings } from '../../lib.js'
+import { api } from '../correo/core.js'
 
 export const KEY = 'orange.settings'
 export const DEFAULTS = {
@@ -103,7 +103,7 @@ export async function getReading(s) {
 			if (s.source === 'router') throw err
 		}
 	}
-	const raw = await api('/api/orange', await correoSettings())
+	const raw = await api('/api/orange', await loadVps())
 	return { ...statsFrom(raw), source: 'vps', via: raw.via, stale: !!raw.stale }
 }
 
