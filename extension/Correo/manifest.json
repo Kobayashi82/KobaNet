@@ -1,7 +1,7 @@
 {
 	"manifest_version": 3,
 	"name": "KobaNet Correo",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"description": "Tu correo del VPS, de un vistazo: carpetas, no leídos, códigos y avisos.",
 	"icons": {
 		"16": "icons/icon16.png",

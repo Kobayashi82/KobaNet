@@ -27,12 +27,13 @@ async function saveSettings(changes) {
 }
 
 // Una llamada a la API. Los errores llegan con el texto que da el servidor («Token incorrecto.»…)
-async function api(path, settings) {
+async function api(path, settings, method = 'GET') {
 	const s = settings || (await getSettings())
 	if (!s.token) throw new Error('Falta el token: ponlo en las opciones.')
 	let response
 	try {
 		response = await fetch(s.server.replace(/\/+$/, '') + path, {
+			method,
 			headers: { Authorization: 'Bearer ' + s.token },
 			cache: 'no-store',
 		})

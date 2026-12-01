@@ -147,15 +147,21 @@ BAD_LINK = re.compile(
     r"no lo solicitaste|manage|gestionar|blog|careers|empleo", re.I)
 
 
-def find_link(links):
+RESET_LINK = re.compile(r"reset|restablec|recuper|recover|password|contrase", re.I)
+
+
+def find_link(links, code=None):
     """The one link that matters (verify, confirm, reset, sign in…), judged by the button text first and the address
-    second. Social, unsubscribe, privacy, help and image links never win. None when nothing looks like an action."""
+    second. Social, unsubscribe, privacy, help and image links never win. None when nothing looks like an action.
+    With a code in the mail, a reset-password link is the «wasn't you?» one, never the point: it's left out."""
     best = None
     for order, (url, words) in enumerate(links[:200]):
         url = (url or "").strip()
         if not url.lower().startswith(("http://", "https://")):
             continue
         address = urllib.parse.unquote(url.split("?")[0])
+        if code and (RESET_LINK.search(words or "") or RESET_LINK.search(address)):
+            continue
         score = 0
         if words and GOOD_LINK.search(words):
             score += 4

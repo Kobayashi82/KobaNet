@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-# KobaNet: a small read-only window on the mailbox for the «KobaNet Correo» browser extension (extension/Correo).
+# KobaNet: a small window on the mailbox for the «KobaNet Correo» browser extension (extension/Correo).
 # It reads maddy's database and message files (read-only, like projectai-mailwatch) and answers JSON on
-# 127.0.0.1:4010; Caddy publishes it at https://mail.<domain>/api/. The only thing it changes is the «read» mark of a
-# message you open, through maddy's own tool. Every request needs the token: «Authorization: Bearer <token>».
+# 127.0.0.1:4010; Caddy publishes it at https://mail.<domain>/api/. The only things it changes, through maddy's own
+# tool: the «read» mark of a message you open, and deleting. Every request needs the token: «Authorization: Bearer
+# <token>».
 # Runs as user maddy (projectai-mailapi service); settings in /etc/maddy/mailapi.conf (TOKEN, ACCOUNT). CORREO.md.
 #
 #   GET /api/folders                                  folders with unread/total and the newest UID of each
 #   GET /api/messages?folder=Koba&limit=40&before=N   newest first; after=N only newer ones; unseen=1 only unread
 #   GET /api/messages?folder=*                        the same across every folder where mail lands
 #   GET /api/message?folder=Koba&uid=N&peek=1         one message: text, HTML, code, link…; marks it read unless peek
+#   POST /api/delete?folder=Koba&uid=N                to the trash; in the trash itself, deleted for good
 import base64
 import email
 import email.header
@@ -203,7 +205,7 @@ def message(con, account, query, conf):
     subject = decoded(msg.get("Subject", "")) or ""
     lines, links = body_of(msg)
     code = find_code(subject, lines)
-    link = find_link(links)
+    link = find_link(links, code)
     out = {
         "folder": folder, "uid": uid, "date": date, "seen": bool(seen),
         "from": person(str(msg.get("From", ""))),
@@ -220,17 +222,41 @@ def message(con, account, query, conf):
     return out
 
 
-def mark_read(account, folder, uid):
-    """Through maddy's own tool, so the flag is set the way maddy does it (SnappyMail sees it on its next refresh)."""
+def maddy(*args):
+    """maddy's own tool, so changes are made the way maddy makes them (SnappyMail sees them on its next refresh)."""
     try:
-        done = subprocess.run(["maddy", "imap-msgs", "add-flags", "--uid", account, folder, str(uid), "\\Seen"],
-                              capture_output=True, text=True, timeout=30, cwd="/var/lib/maddy")
+        done = subprocess.run(["maddy", "imap-msgs", *args], capture_output=True, text=True, timeout=30,
+                              cwd="/var/lib/maddy")
         if done.returncode == 0:
             return True
-        log(f"could not mark {folder}/{uid} as read: {done.stderr.strip()[-300:]}")
+        log(f"maddy imap-msgs {' '.join(args[:1])}: {done.stderr.strip()[-300:]}")
     except (OSError, subprocess.TimeoutExpired) as err:
-        log(f"could not mark {folder}/{uid} as read: {err}")
+        log(f"maddy imap-msgs {' '.join(args[:1])}: {err}")
     return False
+
+
+def mark_read(account, folder, uid):
+    return maddy("add-flags", "--uid", account, folder, str(uid), "\\Seen")
+
+
+def trash_of(con, account):
+    row = con.execute("SELECT b.name FROM mboxes b JOIN users u ON u.id = b.uid WHERE u.username = ? AND "
+                      "(b.specialuse = '\\Trash' OR b.name = 'Trash') ORDER BY b.specialuse IS NULL LIMIT 1",
+                      (account,)).fetchone()
+    return row[0] if row else None
+
+
+def delete(con, account, query):
+    """To the trash; from the trash itself, gone for good."""
+    folder, uid = query.get("folder", ""), int(query.get("uid", 0))
+    found = con.execute("SELECT 1 FROM msgs m JOIN mboxes b ON b.id = m.mboxId JOIN users u ON u.id = b.uid "
+                        "WHERE u.username = ? AND b.name = ? AND m.msgId = ?", (account, folder, uid)).fetchone()
+    if not found:
+        return None
+    trash = trash_of(con, account)
+    if trash and folder != trash:
+        return {"deleted": maddy("move", "--uid", account, folder, str(uid), trash), "to": trash}
+    return {"deleted": maddy("remove", "--uid", "--yes", account, folder, str(uid)), "to": None}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -277,7 +303,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         log(f"wrong token from {ip}")
         return "no"
 
-    def do_GET(self):
+    def do_POST(self):
+        self.do_GET(post=True)
+
+    def do_GET(self, post=False):
         url = urllib.parse.urlsplit(self.path)
         path = url.path.rstrip("/")
         query = dict(urllib.parse.parse_qsl(url.query))
@@ -293,6 +322,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             con = db()
             try:
+                if post:
+                    if path != "/api/delete":
+                        return self.reply(404, {"error": "No existe."})
+                    gone = delete(con, account, query)
+                    if gone is None:
+                        return self.reply(404, {"error": "Ese correo ya no está."})
+                    return self.reply(200 if gone["deleted"] else 500,
+                                      gone if gone["deleted"] else {"error": "No se pudo borrar."})
                 if path == "/api/folders":
                     return self.reply(200, {"account": account, "webmail": f"https://mail.{DOMAIN}/"
                                             if WEBMAIL and DOMAIN else None, "folders": folders(con, account)})

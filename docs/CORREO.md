@@ -120,9 +120,10 @@ reiniciar. Los avisos de Telegram también miran esas carpetas. Si la carpeta no
 *Ajustes → Carpetas*.
 
 **La extensión del navegador** (*KobaNet Correo*, carpeta `extension/Correo` del repositorio): tu correo de un
-vistazo, solo para leer. Pone en su icono los correos sin leer, avisa con una notificación de Chrome (con botón para
-copiar el código, si lo trae) y abre cada correo con el código y el enlace importante destacados, y un botón para
-abrirlo en el webmail. Habla con `https://mail.tudominio.net/api/`, que solo responde con su token.
+vistazo, para leer (no para escribir). Pone en su icono los correos sin leer, avisa con una notificación de Chrome
+(con botón para copiar el código, si lo trae) y abre cada correo con el código y el enlace importante destacados, y
+un botón para abrirlo en el webmail. Cada correo tiene su botón de borrar (a la papelera; en la papelera, para
+siempre) y el icono de la papelera, junto al de actualizar, muestra lo que hay en ella. Habla con `https://mail.tudominio.net/api/`, que solo responde con su token.
 
 1. Chrome → `chrome://extensions` → activa **Modo de desarrollador** → **Cargar descomprimida** → elige la carpeta
    `extension/Correo`.

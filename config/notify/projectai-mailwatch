@@ -157,7 +157,7 @@ def notice(kind, msg, owner, folder=None, uid=None):
 
     lines, links = body_of(msg)
     code = find_code(subject, lines)
-    link = find_link(links)
+    link = find_link(links, code)
     summary = find_summary(subject, lines, code, link[1] if link else "")
     if code:
         out.append(f"🔑 <code>{esc(code)}</code>")

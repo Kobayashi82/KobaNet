@@ -4,7 +4,8 @@
 
 const $ = (id) => document.getElementById(id)
 const PAGE = 40
-let settings, folders = [], view, rows = [], done = false
+let settings, folders = [], view, rows = [], done = false, trashName = null
+const TRASH_ICON = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>'
 
 // -- Utilidades de la página
 function el(tag, attrs = {}, ...children) {
@@ -55,6 +56,8 @@ function renderTabs() {
 		...folders.map((f) => tab(f.name, folderLabel(f.name), f.unread, f.name)),
 	)
 	$('tabs').querySelector('.on')?.scrollIntoView({ inline: 'nearest' })
+	$('trash').hidden = !trashName
+	$('trash').classList.toggle('on', !!trashName && view === trashName)
 }
 // -- Con la rueda del ratón, las pestañas que no caben se desplazan en horizontal
 document.addEventListener('DOMContentLoaded', () => {
@@ -95,16 +98,23 @@ async function loadList(reset) {
 function renderList() {
 	const mixed = view === 'unread' || view === 'all'
 	if (!rows.length) {
-		$('list').replaceChildren(el('div', { class: 'empty' }, view === 'unread' ? 'Nada sin leer 🎉' : 'No hay correos aquí.'))
+		const empty = view === 'unread' ? 'Nada sin leer 🎉' : view === trashName ? 'La papelera está vacía.' : 'No hay correos aquí.'
+		$('list').replaceChildren(el('div', { class: 'empty' }, empty))
 	} else {
-		$('list').replaceChildren(...rows.map((m) => el('div', {
-			class: 'row' + (m.seen ? '' : ' unread'), onclick: () => openMessage(m.folder, m.uid),
-		},
-		el('span', { class: 'dot' }),
-		el('span', { class: 'who' }, sender(m.from)),
-		el('span', { class: 'when' }, when(m.date)),
-		el('span', { class: 'subj' }, mixed ? el('span', { class: 'tag' }, folderLabel(m.folder)) : null, m.subject || '(sin asunto)'),
-		)))
+		$('list').replaceChildren(...rows.map((m) => {
+			const del = el('button', {
+				class: 'icon del', title: m.folder === trashName ? 'Borrar para siempre' : 'A la papelera',
+				onclick: (e) => { e.stopPropagation(); deleteMessage(m) },
+			})
+			del.innerHTML = TRASH_ICON
+			return el('div', { class: 'row' + (m.seen ? '' : ' unread'), onclick: () => openMessage(m.folder, m.uid) },
+				el('span', { class: 'dot' }),
+				el('span', { class: 'who' }, sender(m.from)),
+				el('span', { class: 'when' }, when(m.date)),
+				del,
+				el('span', { class: 'subj' }, mixed ? el('span', { class: 'tag' }, folderLabel(m.folder)) : null, m.subject || '(sin asunto)'),
+			)
+		}))
 	}
 	$('more').hidden = done || !rows.length
 }
@@ -112,8 +122,29 @@ function renderList() {
 async function loadFolders() {
 	const data = await api('/api/folders', settings)
 	folders = sortFolders(data.folders, settings.order)
-	if (view !== 'unread' && view !== 'all' && !folders.some((f) => f.name === view)) view = 'unread'
+	trashName = (data.folders.find((f) => f.special === 'trash') || data.folders.find((f) => f.name === 'Trash'))?.name || null
+	if (view !== 'unread' && view !== 'all' && view !== trashName && !folders.some((f) => f.name === view)) view = 'unread'
 	renderTabs()
+}
+
+// -- Borrar: a la papelera; en la papelera, para siempre (pregunta antes)
+async function deleteMessage(m) {
+	const forGood = m.folder === trashName
+	if (forGood && !confirm('¿Borrar este correo para siempre?')) return false
+	try {
+		await api(`/api/delete?folder=${encodeURIComponent(m.folder)}&uid=${m.uid}`, settings, 'POST')
+	} catch (err) {
+		status(err.message, true)
+		return false
+	}
+	rows = rows.filter((r) => !(r.folder === m.folder && r.uid === m.uid))
+	const f = folders.find((x) => x.name === m.folder)
+	if (f && !m.seen && f.unread) f.unread--
+	renderTabs()
+	renderList()
+	status(forGood ? 'Borrado' : 'Movido a la papelera')
+	chrome.runtime.sendMessage({ type: 'check' }).catch(() => {})
+	return true
 }
 
 // -- Un correo
@@ -220,6 +251,12 @@ async function start() {
 	$('options').onclick = () => chrome.runtime.openOptionsPage()
 	$('refresh').onclick = async () => { await loadFolders().catch((e) => status(e.message, true)); await loadList(true); chrome.runtime.sendMessage({ type: 'check' }).catch(() => {}) }
 	$('more').onclick = () => loadList(false)
+	$('trash').onclick = () => selectView(view === trashName ? 'unread' : trashName)
+	$('m-delete').onclick = async () => {
+		if (!current) return
+		const m = rows.find((r) => r.folder === current.folder && r.uid === current.uid) || { ...current, seen: true }
+		if (await deleteMessage(m)) backToList()
+	}
 	$('back').onclick = backToList
 	$('m-images').onclick = () => current && renderBody(current, true)
 	document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) { e.preventDefault(); backToList() } })
