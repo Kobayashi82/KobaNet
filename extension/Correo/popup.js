@@ -4,7 +4,7 @@
 
 const $ = (id) => document.getElementById(id)
 const PAGE = 40
-let settings, folders = [], view, rows = [], done = false, trashName = null
+let settings, folders = [], view, rows = [], done = false, trashName = null, junkName = null
 const TRASH_ICON = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>'
 
 // -- Utilidades de la página
@@ -53,11 +53,18 @@ function renderTabs() {
 	$('tabs').replaceChildren(
 		tab('unread', 'Sin leer', counted, 'Lo que no has leído, de todas las carpetas'),
 		tab('all', 'Todo', 0, 'Lo último de todas las carpetas'),
-		...folders.map((f) => tab(f.name, folderLabel(f.name), f.unread, f.name)),
+		// -- Spam va en su icono; la bandeja de entrada, solo si tiene algo (casi todo va a las carpetas propias)
+		...folders.filter((f) => !f.junk && (f.name !== 'INBOX' || f.total || view === 'INBOX'))
+			.map((f) => tab(f.name, folderLabel(f.name), f.unread, f.name)),
 	)
 	$('tabs').querySelector('.on')?.scrollIntoView({ inline: 'nearest' })
 	$('trash').hidden = !trashName
 	$('trash').classList.toggle('on', !!trashName && view === trashName)
+	const junk = folders.find((f) => f.junk)
+	$('junk').hidden = !junkName
+	$('junk').classList.toggle('on', !!junkName && view === junkName)
+	$('junk').classList.toggle('has', !!junk?.unread)
+	$('junk').title = junk?.unread ? `Spam (${junk.unread} sin leer)` : 'Spam'
 }
 // -- Con la rueda del ratón, las pestañas que no caben se desplazan en horizontal
 document.addEventListener('DOMContentLoaded', () => {
@@ -98,7 +105,7 @@ async function loadList(reset) {
 function renderList() {
 	const mixed = view === 'unread' || view === 'all'
 	if (!rows.length) {
-		const empty = view === 'unread' ? 'Nada sin leer 🎉' : view === trashName ? 'La papelera está vacía.' : 'No hay correos aquí.'
+		const empty = view === 'unread' ? 'Nada sin leer 🎉' : view === trashName ? 'La papelera está vacía.' : view === junkName ? 'No hay spam.' : 'No hay correos aquí.'
 		$('list').replaceChildren(el('div', { class: 'empty' }, empty))
 	} else {
 		$('list').replaceChildren(...rows.map((m) => {
@@ -123,7 +130,8 @@ async function loadFolders() {
 	const data = await api('/api/folders', settings)
 	folders = sortFolders(data.folders, settings.order)
 	trashName = (data.folders.find((f) => f.special === 'trash') || data.folders.find((f) => f.name === 'Trash'))?.name || null
-	if (view !== 'unread' && view !== 'all' && view !== trashName && !folders.some((f) => f.name === view)) view = 'unread'
+	junkName = data.folders.find((f) => f.junk)?.name || null
+	if (view !== 'unread' && view !== 'all' && view !== trashName && view !== junkName && !folders.some((f) => f.name === view)) view = 'unread'
 	renderTabs()
 }
 
@@ -252,6 +260,7 @@ async function start() {
 	$('refresh').onclick = async () => { await loadFolders().catch((e) => status(e.message, true)); await loadList(true); chrome.runtime.sendMessage({ type: 'check' }).catch(() => {}) }
 	$('more').onclick = () => loadList(false)
 	$('trash').onclick = () => selectView(view === trashName ? 'unread' : trashName)
+	$('junk').onclick = () => selectView(view === junkName ? 'unread' : junkName)
 	$('m-delete').onclick = async () => {
 		if (!current) return
 		const m = rows.find((r) => r.folder === current.folder && r.uid === current.uid) || { ...current, seen: true }
