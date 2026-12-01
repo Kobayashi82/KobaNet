@@ -1,6 +1,6 @@
 // KobaNet · Orange, en la ventana: la tarjeta del Inicio (GB que quedan y la barra) y la vista con el detalle.
 import { ICONS, el, icon } from '../../lib.js'
-import { COLORS, GiB, cycleDays, fmtGB, getSettings, levelOf, loadDays, sourceText } from './core.js'
+import { COLORS, GiB, cycleDays, fmtGB, forecast, getSettings, levelOf, loadDays, previousCycle, sourceText } from './core.js'
 
 const $ = (id) => document.getElementById(id)
 const read = () => chrome.storage.local.get(['orange.data', 'orange.error', 'orange.checkedAt'])
@@ -16,6 +16,12 @@ const origin = (data) => [sourceText(data), age(data)].filter(Boolean).join(' ·
 
 function colorOf(data, error, s) {
 	return error || !data ? COLORS.off : COLORS[levelOf(data.pct, s)]
+}
+
+// -- En la tarjeta, la previsión solo si los datos se acaban antes del reinicio
+function runOutLine(data) {
+	const f = forecast(data)
+	return f?.runOut ? el('p', { class: 'forecast warn small' }, `A este ritmo te quedas sin datos el ${new Date(f.runOut).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`) : null
 }
 
 // -- La tarjeta del Inicio
@@ -39,6 +45,7 @@ export async function card(open) {
 				el('span', {}, `${fmtGB(data.used)} de ${fmtGB(data.limit, 0)}`),
 				el('span', {}, `hoy ${fmtGB(data.today)} · ${days(data.daysLeft)}`)),
 			age(data) ? el('p', { class: 'muted small' }, age(data)) : null, // en el Inicio, de dónde viene no: solo si es antiguo
+			runOutLine(data),
 			error ? el('p', { class: 'error-text small' }, `${error} (último dato)`) : null,
 		].filter(Boolean))
 	}
@@ -82,11 +89,40 @@ async function render() {
 	$('o-budget').textContent = fmtGB(data.dayBudget)
 	$('o-perday').textContent = fmtGB(data.perDay)
 	$('o-reset').textContent = days(data.daysLeft)
+	paintForecast(data)
 	$('o-updated').textContent = `Actualizado: ${new Date(checkedAt || data.fetchedAt).toLocaleTimeString('es-ES')} · ${origin(data)}`
 	// -- El gráfico: primero con lo último guardado, luego con lo que diga el VPS
 	const { 'orange.days': cached = {} } = await chrome.storage.local.get('orange.days')
 	renderChart(data, cached, null)
 	loadDays().then(({ days, error }) => renderChart(data, days, error))
+}
+
+// ---- A este ritmo y el ciclo anterior ----------------------------------
+
+const longDate = (ts) => new Date(ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })
+
+function forecastText(f) {
+	return f.runOut
+		? `A este ritmo (${fmtGB(f.rate)} al día) te quedas sin datos el ${longDate(f.runOut)}.`
+		: `A este ritmo (${fmtGB(f.rate)} al día) acabarás el ciclo con unos ${fmtGB(f.endLeft, 0)} sin gastar.`
+}
+
+function paintForecast(data) {
+	const f = forecast(data)
+	$('o-forecast').hidden = !f
+	if (!f) return
+	$('o-forecast').textContent = forecastText(f)
+	$('o-forecast').classList.toggle('warn', !!f.runOut)
+}
+
+function paintPrevious(history, data) {
+	const p = previousCycle(history, data)
+	$('o-previous').hidden = !p
+	if (!p) return
+	const parts = []
+	if (p.atThisPoint !== null) parts.push(`a estas alturas llevabas ${fmtGB(p.atThisPoint)} (ahora ${fmtGB(p.now)})`)
+	if (p.total !== null) parts.push(`en total gastaste ${fmtGB(p.total)}`)
+	$('o-previous').textContent = `El ciclo anterior: ${parts.join('; ')}.`
 }
 
 // ---- El gráfico: una barra por día del ciclo, roja si ese día se pasó de lo que tocaba, y una marca con lo que tocaba
@@ -109,6 +145,7 @@ function barPath(x, w, y) {
 }
 
 function renderChart(data, history, error) {
+	paintPrevious(history, data)
 	const days = cycleDays(history, data)
 	const known = days.filter((d) => d.used !== null)
 	$('o-chart-note').textContent = error ? 'sin conexión con el VPS: lo último que dio' : ''

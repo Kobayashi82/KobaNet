@@ -245,6 +245,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .orange-body dd.over { color: var(--danger); font-weight: 600; }
 .error-box { background: rgba(239, 68, 68, .15); border: 1px solid var(--danger); border-radius: 8px; padding: 6px 10px; margin-bottom: 12px; }
 
+/* ---- Orange: a este ritmo y el ciclo anterior ---- */
+.forecast { margin: 0 0 4px; }
+.forecast.warn { color: #eab308; }
+
 /* ---- Gráfico de Orange: lo gastado cada día del ciclo ---- */
 .chart-head { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 0 6px; }
 .chart-head h3 { margin: 0; }

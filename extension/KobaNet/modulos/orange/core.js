@@ -134,7 +134,7 @@ export async function loadDays() {
 // sale de la lectura de ahora. Lo que tocaba cada día: lo que quedaba al empezarlo entre los días que faltaban.
 export function cycleDays(days, data) {
 	const end = new Date(data.reset)
-	const start = new Date(end.getFullYear(), end.getMonth() - 1, end.getDate())
+	const start = cycleStart(data)
 	const today = dayKey(new Date(data.fetchedAt))
 	const out = []
 	for (const d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
@@ -175,6 +175,45 @@ export function cycleDays(days, data) {
 		spent += d.used
 	})
 	return out
+}
+
+// -- El primer día del ciclo (un mes antes del reinicio)
+export function cycleStart(data) {
+	const end = new Date(data.reset)
+	return new Date(end.getFullYear(), end.getMonth() - 1, end.getDate())
+}
+
+const DAY = 86400000
+
+// -- A este ritmo (lo gastado entre lo que va de ciclo): el día que se acaban los datos, si es antes del reinicio, o
+// lo que sobrará. Los dos primeros días no dice nada (un día suelto no es un ritmo).
+export function forecast(data) {
+	const elapsed = (data.fetchedAt - cycleStart(data).getTime()) / DAY
+	if (elapsed < 2 || data.used <= 0) return null
+	const rate = data.used / elapsed
+	const runOut = data.fetchedAt + (data.left / rate) * DAY
+	return { rate, runOut: runOut < data.reset ? runOut : null, endLeft: Math.max(0, data.left - rate * ((data.reset - data.fetchedAt) / DAY)) }
+}
+
+// -- El ciclo anterior, con lo que apunta el VPS: cuánto llevaba al empezar el mismo día del ciclo y cuánto gastó en
+// total. Sin lecturas de entonces, nada.
+export function previousCycle(days, data) {
+	const start = cycleStart(data)
+	const prevStart = new Date(start.getFullYear(), start.getMonth() - 1, start.getDate())
+	const today = new Date(data.fetchedAt)
+	today.setHours(0, 0, 0, 0)
+	const same = new Date(prevStart)
+	same.setDate(same.getDate() + Math.round((today - start) / DAY))
+	const lastDay = new Date(start)
+	lastDay.setDate(lastDay.getDate() - 1)
+	const e = same < start ? days?.[dayKey(same)] : null
+	const last = days?.[dayKey(lastDay)]
+	const out = {
+		atThisPoint: e ? Math.max(0, e.month - e.today) : null,
+		total: last ? last.month : null,
+		now: Math.max(0, data.used - data.today),
+	}
+	return out.atThisPoint === null && out.total === null ? null : out
 }
 
 export function sourceText(data) {

@@ -135,8 +135,10 @@ siempre) y el icono de la papelera, junto al de actualizar, muestra lo que hay e
 
 La misma extensión tiene el módulo **VPS**: cómo está el VPS (lo que vio su revisión de cada 15 minutos, con el
 disco y la memoria al momento) y si las copias están al día, la del VPS y la que se baja el PC ([COPIAS](COPIAS.md)).
-No avisa con notificaciones: de eso ya se encarga el VPS ([AVISOS](AVISOS.md)). Y **Orange** dibuja lo gastado cada
-día del ciclo, con lo que apunta el VPS ([RASPBERRY](RASPBERRY.md)).
+No avisa con notificaciones: de eso ya se encarga el VPS ([AVISOS](AVISOS.md)); solo pone un punto en el icono de la
+extensión, rojo si algo falla (o el VPS no responde en 15 minutos) y amarillo si hay avisos. Y **Orange** dibuja lo
+gastado cada día del ciclo, con lo que apunta el VPS ([RASPBERRY](RASPBERRY.md)), dice a qué ritmo vas (y, si es el
+caso, qué día te quedarías sin datos) y lo compara con el ciclo anterior.
 
 Si usas otro dominio, cambia el servidor en las opciones: Chrome pide permiso para él. **Cambiar el token** (por
 ejemplo si lo has pegado donde no debías): `kobanet-token nuevo` crea otro y lo muestra; el anterior deja de servir

@@ -11,6 +11,7 @@ export const KEY = 'servidor.settings'
 export const DEFAULTS = {
 	enabled: true,
 	interval: 5, // minutos entre consultas
+	iconAlert: true, // punto en el icono: rojo con problemas, amarillo con avisos
 }
 
 export const getSettings = () => loadSettings(KEY, DEFAULTS)

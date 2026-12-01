@@ -137,7 +137,7 @@ async function save() {
 	await chrome.storage.local.set({ [LINKS_KEY]: readLinks(), [VPS_KEY]: v })
 	await correo.setSettings(c)
 	await orange.setSettings(o)
-	await servidor.setSettings({ enabled: $('servidor-enabled').checked, interval: Number($('servidor-interval').value) })
+	await servidor.setSettings({ enabled: $('servidor-enabled').checked, interval: Number($('servidor-interval').value), iconAlert: $('servidor-iconAlert').checked })
 	say('Guardado ✓')
 }
 
@@ -171,6 +171,7 @@ for (const k of ORANGE_CHECKS) $('orange-' + k).checked = !!o[k]
 const sv = await servidor.getSettings()
 $('servidor-enabled').checked = !!sv.enabled
 $('servidor-interval').value = String(sv.interval)
+$('servidor-iconAlert').checked = !!sv.iconAlert
 
 for (const name of ['correo', 'orange', 'servidor']) {
 	toggleModule(name)
