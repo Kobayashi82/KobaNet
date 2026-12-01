@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<title>KobaNet Correo · Opciones</title>
+	<link rel="stylesheet" href="options.css">
+</head>
+<body>
+	<main>
+		<h1><img src="icons/icon48.png" alt=""> KobaNet Correo</h1>
+
+		<section>
+			<h2>Conexión</h2>
+			<label class="field"><span>Servidor</span>
+				<input id="server" type="url" placeholder="https://mail.tudominio.net" spellcheck="false"></label>
+			<label class="field"><span>Token</span>
+				<input id="token" type="password" placeholder="TOKEN de /etc/maddy/mailapi.conf" spellcheck="false" autocomplete="off"></label>
+			<p class="hint">En el VPS: <code>doas sed -n 's/^TOKEN=//p' /etc/maddy/mailapi.conf</code></p>
+			<div class="actions"><button id="test" type="button">Probar conexión</button><span id="test-result"></span></div>
+		</section>
+
+		<section>
+			<h2>Comprobar y avisar</h2>
+			<label class="field"><span>Mirar si hay correo nuevo cada</span>
+				<select id="interval">
+					<option value="1">1 minuto</option>
+					<option value="2">2 minutos</option>
+					<option value="5">5 minutos</option>
+					<option value="15">15 minutos</option>
+				</select></label>
+			<label class="check"><input id="notify" type="checkbox"> Notificación de Chrome al llegar un correo</label>
+			<div class="field"><span>Cuentan en el número del icono</span>
+				<div id="badge-folders" class="folders"><em>Prueba la conexión para ver tus carpetas.</em></div></div>
+		</section>
+
+		<section>
+			<h2>La ventana</h2>
+			<label class="field"><span>Al abrirla, mostrar</span>
+				<select id="startView">
+					<option value="unread">Sin leer (de todas las carpetas)</option>
+					<option value="all">Todo (lo último de todas)</option>
+					<option value="last">La última que miré</option>
+				</select></label>
+			<label class="field"><span>Orden de las carpetas (separadas por comas; las demás van detrás)</span>
+				<input id="order" type="text" spellcheck="false"></label>
+			<label class="check"><input id="markRead" type="checkbox"> Abrir un correo lo marca como leído (también en SnappyMail)</label>
+			<label class="check"><input id="showCode" type="checkbox"> Destacar el código de verificación y el enlace importante</label>
+			<label class="check"><input id="showWebmail" type="checkbox"> Botón «Abrir en SnappyMail»</label>
+			<label class="check"><input id="remoteImages" type="checkbox"> Cargar las imágenes de internet de los correos (si no, botón «Mostrar imágenes»)</label>
+		</section>
+
+		<div class="actions save"><button id="save" type="button" class="primary">Guardar</button><span id="saved"></span></div>
+	</main>
+	<script src="common.js"></script>
+	<script src="options.js"></script>
+</body>
+</html>

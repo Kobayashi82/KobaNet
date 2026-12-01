@@ -1,0 +1,251 @@
+// KobaNet Correo, la ventana: pestañas de carpetas, la lista de correos y el correo abierto. Solo lee; abrir un
+// correo lo marca como leído si así está en las opciones.
+'use strict'
+
+const $ = (id) => document.getElementById(id)
+const PAGE = 40
+let settings, folders = [], view, rows = [], done = false
+
+// -- Utilidades de la página
+function el(tag, attrs = {}, ...children) {
+	const node = document.createElement(tag)
+	for (const [k, v] of Object.entries(attrs)) {
+		if (k === 'class') node.className = v
+		else if (k.startsWith('on')) node.addEventListener(k.slice(2), v)
+		else if (v !== undefined && v !== null && v !== false) node.setAttribute(k, v)
+	}
+	for (const c of children.flat()) if (c !== null && c !== undefined) node.append(c)
+	return node
+}
+
+let statusTimer
+function status(text, error = false) {
+	const box = $('status')
+	box.textContent = text
+	box.className = 'status' + (error ? ' err' : '')
+	box.hidden = false
+	clearTimeout(statusTimer)
+	statusTimer = setTimeout(() => { box.hidden = true }, error ? 5000 : 1800)
+}
+
+function when(seconds, long = false) {
+	const d = new Date(seconds * 1000), now = new Date()
+	const time = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+	const day = new Date(now); day.setHours(0, 0, 0, 0)
+	if (d >= day) return long ? 'hoy, ' + time : time
+	const yesterday = new Date(day); yesterday.setDate(day.getDate() - 1)
+	if (d >= yesterday) return long ? 'ayer, ' + time : 'ayer'
+	const opts = d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }
+	return d.toLocaleDateString('es-ES', opts) + (long ? ', ' + time : '')
+}
+
+function size(bytes) {
+	return bytes > 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB'
+}
+
+// -- Pestañas
+function renderTabs() {
+	const counted = folders.filter((f) => countsInBadge(f, settings)).reduce((n, f) => n + f.unread, 0)
+	const tab = (key, label, n, title) => el('button', {
+		class: 'tab' + (view === key ? ' on' : ''), title, onclick: () => selectView(key),
+	}, label, n ? el('span', { class: 'n' }, String(n)) : null)
+	$('tabs').replaceChildren(
+		tab('unread', 'Sin leer', counted, 'Lo que no has leído, de todas las carpetas'),
+		tab('all', 'Todo', 0, 'Lo último de todas las carpetas'),
+		...folders.map((f) => tab(f.name, folderLabel(f.name), f.unread, f.name)),
+	)
+	$('tabs').querySelector('.on')?.scrollIntoView({ inline: 'nearest' })
+}
+// -- Con la rueda del ratón, las pestañas que no caben se desplazan en horizontal
+document.addEventListener('DOMContentLoaded', () => {
+	$('tabs').addEventListener('wheel', (e) => {
+		if (!e.deltaY) return
+		e.preventDefault()
+		$('tabs').scrollLeft += e.deltaY
+	}, { passive: false })
+})
+
+async function selectView(key) {
+	view = key
+	chrome.storage.local.set({ popupView: key })
+	renderTabs()
+	await loadList(true)
+}
+
+// -- La lista
+async function loadList(reset) {
+	if (reset) { rows = []; done = false }
+	let path
+	const last = rows[rows.length - 1]
+	if (view === 'unread' || view === 'all') {
+		path = `/api/messages?folder=*&limit=${PAGE}` + (view === 'unread' ? '&unseen=1' : '') + (last ? `&before=${last.date}` : '')
+	} else {
+		path = `/api/messages?folder=${encodeURIComponent(view)}&limit=${PAGE}` + (last ? `&before=${last.uid}` : '')
+	}
+	try {
+		const { messages } = await api(path, settings)
+		rows.push(...messages)
+		done = messages.length < PAGE
+	} catch (err) {
+		status(err.message, true)
+	}
+	renderList()
+}
+
+function renderList() {
+	const mixed = view === 'unread' || view === 'all'
+	if (!rows.length) {
+		$('list').replaceChildren(el('div', { class: 'empty' }, view === 'unread' ? 'Nada sin leer 🎉' : 'No hay correos aquí.'))
+	} else {
+		$('list').replaceChildren(...rows.map((m) => el('div', {
+			class: 'row' + (m.seen ? '' : ' unread'), onclick: () => openMessage(m.folder, m.uid),
+		},
+		el('span', { class: 'dot' }),
+		el('span', { class: 'who' }, sender(m.from)),
+		el('span', { class: 'when' }, when(m.date)),
+		el('span', { class: 'subj' }, mixed ? el('span', { class: 'tag' }, folderLabel(m.folder)) : null, m.subject || '(sin asunto)'),
+		)))
+	}
+	$('more').hidden = done || !rows.length
+}
+
+async function loadFolders() {
+	const data = await api('/api/folders', settings)
+	folders = sortFolders(data.folders, settings.order)
+	if (view !== 'unread' && view !== 'all' && !folders.some((f) => f.name === view)) view = 'unread'
+	renderTabs()
+}
+
+// -- Un correo
+let current = null
+async function openMessage(folder, uid) {
+	let m
+	try {
+		m = await api(`/api/message?folder=${encodeURIComponent(folder)}&uid=${uid}` + (settings.markRead ? '' : '&peek=1'), settings)
+	} catch (err) {
+		return status(err.message, true)
+	}
+	current = m
+	const row = rows.find((r) => r.folder === folder && r.uid === uid)
+	if (row && !row.seen && m.seen) {
+		row.seen = true
+		const f = folders.find((x) => x.name === folder)
+		if (f && f.unread) f.unread--
+		chrome.runtime.sendMessage({ type: 'check' }).catch(() => {})
+	}
+
+	$('m-folder').textContent = folderLabel(m.folder)
+	$('m-subject').textContent = m.subject || '(sin asunto)'
+	$('m-from').textContent = m.from.name || m.from.address
+	$('m-addr').textContent = m.from.name ? `<${m.from.address}>` : ''
+	$('m-date').textContent = when(m.date, true)
+	const to = [...m.to, ...m.cc].map((p) => p.address).filter(Boolean)
+	$('m-to').textContent = to.length ? 'Para: ' + to.join(', ') : ''
+
+	const extras = []
+	if (settings.showCode && m.code) {
+		extras.push(el('div', { class: 'code' }, el('span', {}, m.code), el('button', {
+			onclick: async () => { await navigator.clipboard.writeText(m.code); status('Código copiado') },
+		}, 'Copiar')))
+	}
+	if (settings.showCode && m.link) {
+		const host = (() => { try { return new URL(m.link.url).hostname } catch { return '' } })()
+		extras.push(el('a', { class: 'link', href: m.link.url, target: '_blank', title: m.link.url },
+			'🔗 ' + (m.link.text && m.link.text.length <= 40 ? m.link.text : 'Abrir enlace'), el('small', {}, host)))
+	}
+	for (const a of m.attachments) extras.push(el('span', { class: 'att', title: 'Ábrelo en SnappyMail para descargarlo' }, `📎 ${a.name} · ${size(a.size)}`))
+	$('m-extras').replaceChildren(...extras)
+
+	const web = $('m-webmail')
+	web.hidden = !(settings.showWebmail && m.webmail)
+	if (m.webmail) web.href = m.webmail
+
+	renderBody(m, settings.remoteImages)
+	$('list-view').hidden = true
+	$('message-view').hidden = false
+}
+
+function renderBody(m, images) {
+	const body = $('m-body')
+	$('m-images').hidden = true
+	if (m.html) {
+		body.className = 'm-body'
+		const remote = /<img[^>]+src=["']?https?:|url\(\s*["']?https?:/i.test(m.html)
+		$('m-images').hidden = images || !remote
+		// -- El correo va en un marco aislado: sin scripts (sandbox), y lo de internet solo si se permite (CSP).
+		// -- Los enlaces se abren en una pestaña nueva.
+		const net = images ? ' https: http:' : ''
+		const csp = `default-src 'none'; img-src data:${net}; style-src 'unsafe-inline'${net}; font-src data:${net}; media-src data:${net}`
+		const frame = el('iframe', { sandbox: 'allow-popups allow-popups-to-escape-sandbox allow-same-origin', referrerpolicy: 'no-referrer' })
+		frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8">` +
+			`<meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank">` +
+			`<style>html{background:#fff;color:#222}body{margin:12px;font:14px/1.45 system-ui,sans-serif;overflow-wrap:break-word}` +
+			`img{max-width:100%;height:auto}a{color:#0b57d0}</style></head><body>` +
+			m.html.replace(/<meta[^>]+http-equiv\s*=\s*["']?refresh[^>]*>/gi, '') + '</body></html>'
+		// -- Los correos de 600-700 px de ancho se encogen para caber sin barra horizontal
+		frame.addEventListener('load', () => {
+			const doc = frame.contentDocument
+			if (!doc) return
+			// -- El sitio de verdad es el ancho interior (sin la barra de desplazamiento vertical)
+			const root = doc.documentElement, wide = root.scrollWidth, room = root.clientWidth
+			if (wide > room + 1) root.style.zoom = String((room - 2) / wide)
+		})
+		body.replaceChildren(frame)
+	} else {
+		body.className = 'm-body plain'
+		const pre = el('pre')
+		const text = m.text || '(sin texto)'
+		let at = 0
+		for (const match of text.matchAll(/https?:\/\/[^\s<>"')\]]+/g)) {
+			pre.append(text.slice(at, match.index), el('a', { href: match[0], target: '_blank' }, match[0]))
+			at = match.index + match[0].length
+		}
+		pre.append(text.slice(at))
+		body.replaceChildren(pre)
+	}
+}
+
+function backToList() {
+	$('message-view').hidden = true
+	$('list-view').hidden = false
+	$('m-body').replaceChildren()
+	current = null
+	renderTabs()
+	renderList()
+}
+
+// -- Arranque
+async function start() {
+	settings = await getSettings()
+	$('options').onclick = () => chrome.runtime.openOptionsPage()
+	$('refresh').onclick = async () => { await loadFolders().catch((e) => status(e.message, true)); await loadList(true); chrome.runtime.sendMessage({ type: 'check' }).catch(() => {}) }
+	$('more').onclick = () => loadList(false)
+	$('back').onclick = backToList
+	$('m-images').onclick = () => current && renderBody(current, true)
+	document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) { e.preventDefault(); backToList() } })
+
+	if (!settings.token) {
+		$('list').replaceChildren(el('div', { class: 'empty' }, 'Falta el token de la API.', el('br'),
+			el('button', { onclick: () => chrome.runtime.openOptionsPage() }, 'Abrir opciones')))
+		return
+	}
+	const { popupView } = await chrome.storage.local.get('popupView')
+	view = popupView && settings.startView === 'last' ? popupView : settings.startView
+	try {
+		await loadFolders()
+	} catch (err) {
+		$('list').replaceChildren(el('div', { class: 'empty' }, err.message, el('br'),
+			el('button', { onclick: () => chrome.runtime.openOptionsPage() }, 'Abrir opciones')))
+		return
+	}
+	// -- Si se abrió desde una notificación, directo a ese correo
+	const { open } = await chrome.storage.session.get('open')
+	if (open) {
+		await chrome.storage.session.remove('open')
+		loadList(true)
+		return openMessage(open.folder, open.uid)
+	}
+	await loadList(true)
+}
+
+start()

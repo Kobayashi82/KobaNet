@@ -119,6 +119,22 @@ buzón@tudominio.net Contacto`, o vuelve a ejecutar `doas ./install.sh`); el arc
 reiniciar. Los avisos de Telegram también miran esas carpetas. Si la carpeta no sale en el webmail, suscríbete en
 *Ajustes → Carpetas*.
 
+**La extensión del navegador** (*KobaNet Correo*, carpeta `extension/Correo` del repositorio): tu correo de un
+vistazo, solo para leer. Pone en su icono los correos sin leer, avisa con una notificación de Chrome (con botón para
+copiar el código, si lo trae) y abre cada correo con el código y el enlace importante destacados, y un botón para
+abrirlo en el webmail. Habla con `https://mail.tudominio.net/api/`, que solo responde con su token.
+
+1. Chrome → `chrome://extensions` → activa **Modo de desarrollador** → **Cargar descomprimida** → elige la carpeta
+   `extension/Correo`.
+2. Copia el token: `doas sed -n 's/^TOKEN=//p' /etc/maddy/mailapi.conf`.
+3. En las opciones de la extensión (clic derecho en su icono → *Opciones*): pega el token, **Probar conexión** y
+   **Guardar**. Ahí también eliges cada cuánto mira, qué carpetas cuentan en el número, el orden de las carpetas, si
+   abrir un correo lo marca como leído y si carga las imágenes de internet.
+
+Si usas otro dominio, cambia el servidor en las opciones: Chrome pide permiso para él. **Cambiar el token** (por
+ejemplo si lo has pegado donde no debías): pon otro valor en `TOKEN=` de `/etc/maddy/mailapi.conf`
+(`openssl rand -hex 32`), `doas rc-service projectai-mailapi restart` y pega el nuevo en la extensión.
+
 ## 7. Comprobar
 
 1. **Recibir:** escribe desde Gmail a tu dirección. Llega en segundos.

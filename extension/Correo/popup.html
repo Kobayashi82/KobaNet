@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<title>KobaNet Correo</title>
+	<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+	<!-- Lista: pestañas de carpetas arriba, correos debajo -->
+	<section id="list-view">
+		<header class="bar">
+			<nav id="tabs" class="tabs"></nav>
+			<button id="refresh" class="icon" title="Actualizar">⟳</button>
+			<button id="options" class="icon" title="Opciones">⚙</button>
+		</header>
+		<div id="list" class="list"></div>
+		<button id="more" class="more" hidden>Cargar más</button>
+	</section>
+
+	<!-- Un correo -->
+	<section id="message-view" hidden>
+		<header class="bar">
+			<button id="back" class="icon" title="Volver">←</button>
+			<span id="m-folder" class="m-folder"></span>
+			<span class="grow"></span>
+			<button id="m-images" class="pill" hidden>Mostrar imágenes</button>
+			<a id="m-webmail" class="pill" target="_blank" hidden>Abrir en SnappyMail</a>
+		</header>
+		<div class="m-head">
+			<h1 id="m-subject"></h1>
+			<div class="m-meta"><b id="m-from"></b> <span id="m-addr"></span><span class="grow"></span><span id="m-date"></span></div>
+			<div id="m-to" class="m-to"></div>
+			<div id="m-extras" class="m-extras"></div>
+		</div>
+		<div id="m-body" class="m-body"></div>
+	</section>
+
+	<div id="status" class="status" hidden></div>
+	<script src="common.js"></script>
+	<script src="popup.js"></script>
+</body>
+</html>
