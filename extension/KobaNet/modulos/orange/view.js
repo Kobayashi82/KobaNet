@@ -157,7 +157,7 @@ function renderChart(data, history, error) {
 		current = i
 		const d = days[i]
 		tip.replaceChildren(...[el('b', {}, d.date.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })),
-			d.future ? ' · aún no ha llegado' : ` · ${d.approx ? '≈ ' : ''}${fmtGB(d.used)} · tocaban ${fmtGB(d.budget)}`,
+			d.future ? ' · aún no ha llegado' : ` · ${d.approx ? '≈ ' : ''}${fmtGB(d.used)} · ${days[i + 1]?.future === false ? 'tocaban' : 'tocan'} ${fmtGB(d.budget)}`,
 			d.approx ? el('span', { class: 'muted small' }, 'Aproximado: ese día el VPS no llegó al router') : null].filter(Boolean))
 		tip.hidden = false
 		const center = ((i + 0.5) / days.length) * box.width
