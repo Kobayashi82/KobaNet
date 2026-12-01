@@ -27,15 +27,28 @@
 })()
 
 // KobaNet: con el panel plegado, las carpetas propias (Koba, Gmail…) se ven por su inicial (style.css la dibuja).
-// Aquí se apunta en data-initial, y el nombre entero en el tooltip. Se repasa cuando cambia la lista de carpetas.
+// Aquí se apunta en data-initial, y el nombre entero en el tooltip. También su orden (ORDER; las que no estén ahí van
+// detrás, por orden alfabético) y si «solo no leídos» está activo (data-on, para la R del panel plegado).
+// Se repasa cuando cambia la lista de carpetas.
 ;(() => {
+	const ORDER = ['Koba', 'Victor', 'Outlook', 'Hotmail', 'Gmail']
 	const mark = () => {
 		document.querySelectorAll('#rl-left .b-folders-user a').forEach(a => {
 			const name = a.textContent.trim()
 			const initial = [...name][0]?.toUpperCase() || ''
 			if (a.dataset.initial !== initial) a.dataset.initial = initial
 			if (name && a.title !== name) a.title = name
+			const li = a.parentElement
+			const at = ORDER.indexOf(name)
+			const order = String(at < 0 ? 100 : at + 1)
+			if (li?.parentElement?.classList.contains('b-folders-user') && li.style.order !== order) li.style.order = order
 		})
+		const unseen = document.querySelector('#rl-left .e-checkbox')
+		if (unseen) {
+			const on = unseen.querySelector('i')?.textContent === '☑' ? '1' : '0'
+			if (unseen.dataset.on !== on) unseen.dataset.on = on
+			if (!unseen.title) unseen.title = unseen.querySelector('span')?.textContent.trim() || 'Solo no leídos'
+		}
 	}
 	let queued = false
 	new MutationObserver(() => {

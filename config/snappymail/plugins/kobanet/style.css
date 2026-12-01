@@ -49,20 +49,66 @@ html.rl-left-panel-disabled #rl-left .b-folders-system a[data-unread]::after {
 	right: 13px;
 }
 
-/* Lo que sin nombre no se entiende: la estrella de la bandeja, la separación, el buscador y «No leído» */
+/* Lo que sin nombre no se entiende: la estrella de la bandeja, la separación y el buscador */
 html.rl-left-panel-disabled #rl-left .flag-icon,
 html.rl-left-panel-disabled #rl-left .b-content hr,
-html.rl-left-panel-disabled #rl-left .search-input-wrp,
-html.rl-left-panel-disabled #rl-left .e-checkbox {
+html.rl-left-panel-disabled #rl-left .search-input-wrp {
 	display: none !important;
 }
 
+/* Carpetas propias en el orden de kobanet.js (Koba, Victor, Outlook…), no por orden alfabético */
+#rl-left .b-folders-user {
+	display: flex;
+	flex-direction: column;
+}
+
+/* Plegado, de arriba abajo: «solo no leídos», las carpetas propias, una raya y las del sistema */
+html.rl-left-panel-disabled #rl-left .b-content {
+	display: flex;
+	flex-direction: column;
+}
+html.rl-left-panel-disabled #rl-left .e-checkbox { order: 1; }
+html.rl-left-panel-disabled #rl-left .b-folders-user { order: 2; }
+html.rl-left-panel-disabled #rl-left .b-folders-system { order: 3; }
+html.rl-left-panel-disabled #rl-left .move-action-content-wrapper { order: 4; }
+
+/* «Solo no leídos»: una R en un cuadrado, rellena cuando está activo (kobanet.js pone data-on) */
+html.rl-left-panel-disabled #rl-left .e-checkbox {
+	font-size: 0;
+	line-height: 36px;
+	padding: 0;
+	margin: 0;
+	text-align: center;
+	cursor: pointer;
+}
+html.rl-left-panel-disabled #rl-left .e-checkbox > * {
+	display: none;
+}
+html.rl-left-panel-disabled #rl-left .e-checkbox::before {
+	content: 'R';
+	display: inline-block;
+	box-sizing: border-box;
+	width: 24px;
+	height: 24px;
+	line-height: 21px;
+	border: 1.5px solid currentColor;
+	border-radius: 4px;
+	font-size: 12px;
+	font-weight: 700;
+	vertical-align: middle;
+}
+html.rl-left-panel-disabled #rl-left .e-checkbox[data-on="1"]::before {
+	background-color: #3d9bff;
+	border-color: #3d9bff;
+	color: #fff;
+}
+
 /* Carpetas propias (Koba, Gmail…): no tienen icono, así que su inicial en un círculo (kobanet.js la pone en
-   data-initial y el nombre entero en el tooltip). Las del sistema ya salen arriba; la flecha de subcarpetas, fuera. */
+   data-initial y el nombre entero en el tooltip). Las del sistema salen debajo; la flecha de subcarpetas, fuera. */
 html.rl-left-panel-disabled #rl-left .b-folders-user {
-	border-top: 1px solid rgba(128, 128, 128, .3);
-	margin-top: 6px;
-	padding-top: 6px;
+	border-bottom: 1px solid rgba(128, 128, 128, .3);
+	margin-bottom: 6px;
+	padding-bottom: 6px;
 }
 html.rl-left-panel-disabled #rl-left .b-folders-user a.system,
 html.rl-left-panel-disabled #rl-left .b-folders-user a > i {
