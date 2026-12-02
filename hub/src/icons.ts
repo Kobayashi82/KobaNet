@@ -187,7 +187,8 @@ async function readMeta(id: string): Promise<Meta | null> {
  *  sharp at any size), the same choice KobaWeb makes. */
 function iconLinks(html: string, base: string): string[] {
     const found: { size: number; href: string }[] = []
-    for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+    // -- Quoted values may hold a «>» (an SVG written inside the href).
+    for (const tag of html.match(/<link\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi) ?? []) {
         const attr = (name: string) => new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag)
         const rel = attr('rel')
         const href = attr('href')
@@ -208,6 +209,15 @@ function iconLinks(html: string, base: string): string[] {
     return found.sort((a, b) => b.size - a.size).map((f) => f.href)
 }
 
+/** An icon written inside the page itself: «data:image/svg+xml,<svg …>» or «data:image/png;base64,…». */
+function dataIcon(url: string): Buffer | null {
+    const m = /^data:image\/[^,]*?(;base64)?,([\s\S]*)$/i.exec(url)
+    if (!m) return null
+    const text = decodeURIComponent(m[2])
+    const data = Buffer.from(text, m[1] ? 'base64' : 'utf8')
+    return data.length <= MAX ? data : null
+}
+
 async function findFavicon(origin: string): Promise<{ data: Buffer; ext: string } | null> {
     const candidates: string[] = []
     try {
@@ -221,6 +231,12 @@ async function findFavicon(origin: string): Promise<{ data: Buffer; ext: string 
     candidates.push(`${origin}/favicon.ico`)
     for (const url of [...new Set(candidates)].slice(0, 6)) {
         try {
+            if (/^data:/i.test(url)) {
+                const data = dataIcon(url)
+                const ext = data && sniff(data)
+                if (data && ext) return { data, ext }
+                continue
+            }
             const got = await get(url)
             const ext = got.status < 400 ? sniff(got.body) : null
             if (ext) return { data: got.body, ext }
