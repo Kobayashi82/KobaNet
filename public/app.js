@@ -177,7 +177,7 @@ function detail(m) {
 	const d = $('detail')
 	d.innerHTML = `<button class="x" data-close aria-label="Close">×</button><div class="hero"${m.backdrop ? ` style="background-image:url('${E(img(m.backdrop, 'w780'))}')"` : ''}><div></div></div><div class="dt"><div class="im">${poster(m)}</div><div><h2>${E(m.title)}</h2><div class="n">${[m.year, m.directors.join(', '), m.runtime && dur(m.runtime), m.imdbRating && 'IMDb ' + num(m.imdbRating)].filter(Boolean).map(E).join(' · ')}</div>
 	<p>${E(m.overview)}</p>${m.cast.length ? `<p class="n">${E(m.cast.slice(0, 6).join(', '))}</p>` : ''}
-	${m.viewings.length ? '<h3>My watches</h3>' + m.viewings.map((v) => `<div class="lg"><span class="w">${fday(v.day)}${v.rewatch ? ' · rewatch' : ''} <small>${E(SOURCES[v.source] ?? v.source)}</small></span>${starText(v.rating)}<button class="link" data-edit="${v.uid}">Edit</button><button class="link danger" data-del="${v.uid}">Delete</button></div>`).join('') : ''}
+	${m.viewings.length ? '<h3>My watches</h3>' + m.viewings.map((v) => `<div class="lg"><span class="w">${fday(v.day)}${v.rewatch ? ' · rewatch' : ''} <small>${E(SOURCES[v.source] ?? v.source)}</small></span>${starText(v.rating)}<button class="link" data-edit="${v.uid}">Edit</button>${m.viewings.length > 1 ? `<button class="link danger" data-del="${v.uid}">Delete</button>` : ''}</div>`).join('') : ''}
 	<div class="acts"><button class="primary" data-watch>${m.viewings.length ? 'Watched again' : 'Watched it'}</button><button class="ghost" data-pend>${m.watchlist ? 'Remove from watchlist' : 'Add to watchlist'}</button>${m.imdb ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.imdb.com/title/${E(m.imdb)}/">IMDb</a>` : ''}<button class="ghost danger" data-remove>Remove movie</button></div></div></div>`
 	if (!d.open) d.showModal()
 }
@@ -215,7 +215,7 @@ $('detail').addEventListener('click', (e) => {
 	})
 	else if ('watch' in b.dataset) askViewing(m.title, { day: today(), rating: null }, (c) => api('POST', 'movies', { tmdb: m.tmdb, ...c }))
 	else if ('pend' in b.dataset) run(async () => { await api('PATCH', 'movies/' + m.tmdb, { watchlist: !m.watchlist }); await load() })
-	else if ('remove' in b.dataset) confirmBox('Remove this movie?', `“${m.title}” and all its watches will be removed.`, 'Remove', async () => {
+	else if ('remove' in b.dataset) confirmBox('Remove this movie?', m.viewings.length > 1 ? `“${m.title}” and its ${m.viewings.length} watches will be removed.` : `“${m.title}” will be removed.`, 'Remove', async () => {
 		const r = await api('DELETE', 'movies/' + m.tmdb)
 		await load()
 		toast('Movie removed', { undo: async () => {
@@ -277,7 +277,7 @@ function openSettings() {
 	const p = box(`<h2>Settings</h2>
 	<section><h3>Keys</h3><p>They are kept on the server and never shown here again.</p>
 	<form class="form" data-form="tmdb"><label class="full"><span>TMDb, for movies ${st(setup?.tmdb)}</span><input type="password" name="tmdbKey" autocomplete="off" required placeholder="${setup?.tmdb ? 'Only to change it' : 'API key or token'}"></label><div class="full"><button class="primary">Save</button></div></form>
-	<form class="form" data-form="twitch" style="margin-top:16px"><span class="full lab"><span>Twitch, for games (IGDB) ${st(setup?.igdb)}</span></span><label>Client ID<input name="twitchId" autocomplete="off" required></label><label>Secret<input type="password" name="twitchSecret" autocomplete="off" required></label><div class="full"><button class="primary">Save</button></div></form></section>
+	<form class="form" data-form="twitch" style="margin-top:16px"><span class="full lab"><span>Twitch, for games (IGDB) ${st(setup?.igdb)}</span></span><label>Client ID<input name="twitchId" autocomplete="off" required placeholder="${setup?.igdb ? 'Only to change it' : ''}"></label><label>Secret<input type="password" name="twitchSecret" autocomplete="off" required placeholder="${setup?.igdb ? 'Only to change it' : ''}"></label><div class="full"><button class="primary">Save</button></div></form></section>
 	<section class="sect"><h3>What posters show</h3>${Object.entries(SHOW).map(([k, l]) => `<label class="check"><input type="checkbox" data-k="${k}"${S.show[k] ? ' checked' : ''}>${l}</label>`).join('')}</section>
 	<section class="sect"><h3>Import from Backloggd</h3><p>The JSON exported by the Toolkittd extension. Games already here are left alone.</p><div class="acts"><button class="ghost" data-pick="backloggd">Choose the JSON…</button></div></section>
 	<section class="sect"><h3>Export to Letterboxd</h3><p>Your movies, as the CSV its importer takes. “Only new” leaves out what you already exported or what came from there.</p><div class="acts"><button class="primary" data-new>Only new</button><button class="ghost" data-all>Everything</button></div></section>

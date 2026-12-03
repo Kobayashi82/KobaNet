@@ -104,7 +104,7 @@ function gameDetail(g) {
 	${g.summary ? `<p>${E(g.summary)}</p>` : ''}${g.genres.length ? `<p class="n">${E(g.genres.join(', '))}</p>` : ''}
 	<h3>Status</h3><div class="chips">${Object.entries(STATUS).map(([k, v]) => `<button class="chip${g.status === k ? ' on' : ''}" aria-pressed="${g.status === k}" data-status="${k}">${dot(k)}${v[0]}</button>`).join('')}</div>
 	<h3>My rating</h3><span data-stars></span>
-	<h3>Playthroughs</h3>${g.plays.length ? g.plays.map((p) => `<div class="lg"><span class="w">${dot(p.result)} ${STATUS[p.result][0]}${p.full ? ' · 100%' : ''} <small>${E(playText(p))}</small></span><button class="link" data-pedit="${p.uid}">Edit</button><button class="link danger" data-pdel="${p.uid}">Delete</button></div>`).join('') : '<p class="n">None yet.</p>'}
+	<h3>Playthroughs</h3>${g.plays.length ? g.plays.map((p) => `<div class="lg"><span class="w">${dot(p.result)} ${STATUS[p.result][0]}${p.full ? ' · 100%' : ''} <small>${E(playText(p))}</small></span><button class="link" data-pedit="${p.uid}">Edit</button>${g.plays.length > 1 ? `<button class="link danger" data-pdel="${p.uid}">Delete</button>` : ''}</div>`).join('') : '<p class="n">None yet.</p>'}
 	<h3>Notes</h3><textarea data-note rows="3" maxlength="20000" placeholder="Anything you want to note" aria-label="Notes">${E(g.note)}</textarea>
 	<div class="acts"><button class="primary" data-play>Add playthrough</button>${g.slug ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.igdb.com/games/${E(g.slug)}">IGDB</a>` : ''}<button class="ghost danger" data-gremove>Remove game</button></div></div></div>`
 	const stars = starInput(g.rating)
@@ -150,7 +150,7 @@ $('detail').addEventListener('click', (e) => {
 		toast('Playthrough deleted', { undo: async () => { await api('POST', 'plays/' + p.uid); await loadGames() } })
 	})
 	else if ('play' in b.dataset) playForm(g, null)
-	else if ('gremove' in b.dataset) confirmBox('Remove this game?', `“${g.name}” and its playthroughs will be removed.`, 'Remove', async () => {
+	else if ('gremove' in b.dataset) confirmBox('Remove this game?', g.plays.length > 1 ? `“${g.name}” and its ${g.plays.length} playthroughs will be removed.` : `“${g.name}” will be removed.`, 'Remove', async () => {
 		await api('DELETE', 'games/' + g.igdb)
 		$('detail').close()
 		await loadGames()
