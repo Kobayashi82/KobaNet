@@ -1,13 +1,14 @@
 // K-Log. Solo escucha en 127.0.0.1: en el VPS, detrás de Caddy y Authelia.
 // Ajustes por entorno: PORT, KLOG_DATA, KLOG_HOST (dominio público), TMDB_KEY, TMDB_LANGUAGE; en local, data/config.json.
 import http from 'node:http'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { chmod, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { InputError, Store } from './db.ts'
 import { Igdb, IgdbError } from './igdb.ts'
 import { refreshImdb } from './imdb.ts'
+import { changes, push } from './sync.ts'
 import { Tmdb } from './tmdb.ts'
 
 const root = join(import.meta.dirname, '..'), data = process.env.KLOG_DATA ?? join(root, 'data'), images = join(data, 'images')
@@ -122,7 +123,34 @@ async function saveConfig(change: Record<string, string>) {
     await rename(tmp, cfgFile)
 }
 const key = (v: unknown) => { if (typeof v !== 'string' || !/^[\w.-]{8,600}$/.test(v.trim())) throw new InputError('Invalid key'); return v.trim() }
-async function settings(b: any) {
+const sha = (s: string) => createHash('sha256').update(s).digest()
+// -- K-Movies entra con su clave (en el VPS, /sync/ va sin Authelia). Se guarda solo su huella.
+function kmoviesAllowed(req: http.IncomingMessage): boolean {
+    const m = /^Bearer (\S+)$/.exec(req.headers.authorization ?? ''), want = cfg.syncHash
+    return !!m && typeof want === 'string' && timingSafeEqual(sha(m[1]), Buffer.from(want, 'hex'))
+}
+async function syncApi(req: http.IncomingMessage, url: URL): Promise<unknown> {
+    const p = url.pathname, m = req.method
+    if (m === 'GET' && p === '/sync/ping') return { ok: true, app: 'k-log' }
+    if (m === 'GET' && p === '/sync/changes') {
+        const since = Number(url.searchParams.get('since') ?? 0)
+        if (!Number.isSafeInteger(since) || since < 0) throw new InputError('Invalid revision')
+        return changes(store, since)
+    }
+    if (m === 'POST' && p === '/sync/push') {
+        const r = push(store, await body(req, 32e6))
+        imdbSoon()
+        return r
+    }
+    return undefined
+}
+async function settings(b: any): Promise<string | undefined> {
+    // -- Una clave nueva para K-Movies: se enseña una vez y la anterior deja de valer.
+    if (b.newSyncKey === true) {
+        const k = randomBytes(24).toString('base64url')
+        await saveConfig({ syncHash: sha(k).toString('hex') })
+        return k
+    }
     if (b.tmdbKey !== undefined) {
         const t = new Tmdb(key(b.tmdbKey), tmdb.language)
         try { await t.search('Alien') } catch { throw new InputError('TMDb rejected that key') }
@@ -162,8 +190,9 @@ async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
         if (m === 'POST') { store.setDeleted(p[1], false); return { ok: true } }
     }
     if (p[0] === 'settings') {
-        if (m === 'PATCH') await settings(await body(req))
-        if (m === 'GET' || m === 'PATCH') return { tmdb: !!tmdb.key, igdb: igdb.ready, missing: store.games.missing().length, filling, fillError }
+        const syncKey = m === 'PATCH' ? await settings(await body(req)) : undefined
+        if (m === 'GET' || m === 'PATCH') return { tmdb: !!tmdb.key, igdb: igdb.ready, missing: store.games.missing().length, filling, fillError,
+            kmovies: !!cfg.syncHash, kmoviesAt: (store.db.prepare("SELECT value FROM meta WHERE key='kmovies_at'").get() as any)?.value ?? null, syncKey }
     }
     if (p[0] === 'games' && p.length === 1) {
         if (m === 'GET') return store.games.list()
@@ -223,8 +252,13 @@ http.createServer(async (req, res) => {
     try {
         // Contra páginas ajenas: solo nuestros nombres y, para cambiar algo, una cabecera que otra web no puede poner.
         if (!hosts.has(req.headers.host ?? '')) return json(421, { error: 'Invalid host' })
-        if (req.method !== 'GET' && req.headers['x-klog'] !== '1') return json(403, { error: 'Not allowed' })
         const url = new URL(req.url ?? '/', 'http://x')
+        if (url.pathname.startsWith('/sync/')) {
+            if (url.pathname !== '/sync/ping' && !kmoviesAllowed(req)) return json(401, { error: 'Wrong sync key' })
+            const r = await syncApi(req, url)
+            return r === undefined ? json(404, { error: 'Not found' }) : json(200, r)
+        }
+        if (req.method !== 'GET' && req.headers['x-klog'] !== '1') return json(403, { error: 'Not allowed' })
         if (url.pathname.startsWith('/api/')) {
             const r = await api(req, url)
             return r === undefined ? json(404, { error: 'Not found' }) : json(200, r)

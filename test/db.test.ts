@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Store, checkDay, checkRating, InputError } from '../src/db.ts'
+import { changes, push } from '../src/sync.ts'
 
 const movie = (tmdb: number, title = 'Uno, "dos"') => ({ tmdb, imdb: 'tt1', title, originalTitle: null, year: 2020, releaseDate: null, runtime: 90, overview: null,
     genres: ['Drama'], countries: [], language: 'es', directors: [], cast: [], poster: null, backdrop: null, tmdbRating: null })
@@ -105,4 +106,29 @@ test('la copia incluye los juegos; una antigua no los toca', () => {
     s.restore(b)
     assert.equal(s.games.list().games.length, 1)
     assert.equal(s.games.list().games[0].plays.length, 1)
+})
+
+test('sync: gana lo más reciente y lo rebotado no hace nada', () => {
+    const s = new Store(':memory:')
+    s.saveMovie(movie(1))
+    const u = s.addViewing(1, '2024-05-01', 3)
+    const r0 = changes(s, 0).rev
+    const meta = { tmdb: 2, title: 'Dos', genres: ['Drama'] }
+    const late = '2099-01-01T00:00:00.000Z', early = '2000-01-01T00:00:00.000Z'
+    push(s, { movies: [{ tmdb: 2, meta, watchlist: true, updatedAt: early }], viewings: [{ uid: 'kmov-0001', tmdb: 1, day: '2024-06-01', rating: 4, source: 'player', updatedAt: early }] })
+    assert.equal(s.list().find((m) => m.tmdb === 2)?.watchlist, true)
+    assert.equal(s.list().find((m) => m.tmdb === 1)?.viewings.length, 2)
+    // -- Más antiguo que lo de aquí: no cambia.
+    push(s, { viewings: [{ uid: u, tmdb: 1, day: '2024-05-01', rating: 1, updatedAt: early }] })
+    assert.equal(s.list().find((m) => m.tmdb === 1)?.viewings.find((v) => v.uid === u)?.rating, 3)
+    push(s, { viewings: [{ uid: u, deleted: true, updatedAt: late }] })
+    assert.equal(s.list().find((m) => m.tmdb === 1)?.viewings.length, 1)
+    const c = changes(s, r0)
+    assert.ok(c.viewings.some((v) => v.uid === u && v.deleted) && c.viewings.some((v) => v.uid === 'kmov-0001'))
+    // -- Lo mismo otra vez: nada.
+    const before = changes(s, 0).rev
+    push(s, { viewings: [{ uid: u, deleted: true, updatedAt: late }] })
+    assert.equal(changes(s, 0).rev, before)
+    assert.throws(() => push(s, { viewings: [{ uid: 'kmov-0002', tmdb: 99, day: '2024-01-01', updatedAt: late }] }), InputError)
+    assert.throws(() => push(s, { viewings: [{ uid: 'x', tmdb: 1, day: '2024-01-01', updatedAt: late }] }), InputError)
 })

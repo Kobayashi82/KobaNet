@@ -278,6 +278,7 @@ function openSettings() {
 	<section><h3>Keys</h3><p>They are kept on the server and never shown here again.</p>
 	<form class="form" data-form="tmdb"><label class="full"><span>TMDb, for movies ${st(setup?.tmdb)}</span><input type="password" name="tmdbKey" autocomplete="off" required placeholder="${setup?.tmdb ? 'Only to change it' : 'API key or token'}"></label><div class="full"><button class="primary">Save</button></div></form>
 	<form class="form" data-form="twitch" style="margin-top:16px"><span class="full lab"><span>Twitch, for games (IGDB) ${st(setup?.igdb)}</span></span><label>Client ID<input name="twitchId" autocomplete="off" required placeholder="${setup?.igdb ? 'Only to change it' : ''}"></label><label>Secret<input type="password" name="twitchSecret" autocomplete="off" required placeholder="${setup?.igdb ? 'Only to change it' : ''}"></label><div class="full"><button class="primary">Save</button></div></form></section>
+	<section class="sect"><h3>K-Movies</h3><p>${setup?.kmovies ? (setup.kmoviesAt ? 'Connected. Last sync: ' + E(new Date(setup.kmoviesAt).toLocaleString('en-GB')) + '.' : 'There is a key, but K-Movies has not synced yet.') : 'Not connected.'} In K-Movies, Settings → K-Log: address <b>${E(location.origin)}</b> and a sync key.</p><div class="acts"><button class="ghost" data-synckey>${setup?.kmovies ? 'New sync key…' : 'Create sync key'}</button></div><div data-keyout></div></section>
 	<section class="sect"><h3>What posters show</h3>${Object.entries(SHOW).map(([k, l]) => `<label class="check"><input type="checkbox" data-k="${k}"${S.show[k] ? ' checked' : ''}>${l}</label>`).join('')}</section>
 	<section class="sect"><h3>Import from Backloggd</h3><p>The JSON exported by the Toolkittd extension. Games already here are left alone.</p><div class="acts"><button class="ghost" data-pick="backloggd">Choose the JSON…</button></div></section>
 	<section class="sect"><h3>Export to Letterboxd</h3><p>Your movies, as the CSV its importer takes. “Only new” leaves out what you already exported or what came from there.</p><div class="acts"><button class="primary" data-new>Only new</button><button class="ghost" data-all>Everything</button></div></section>
@@ -297,6 +298,17 @@ function openSettings() {
 			} finally { b.disabled = false }
 		})
 	}
+	const newKey = async () => {
+		const r = await api('PATCH', 'settings', { newSyncKey: true })
+		setup = r
+		const q = openSettings()
+		q.querySelector('[data-keyout]').innerHTML = `<label class="lab" style="margin-top:12px">Copy it into K-Movies now: it will not be shown again<input readonly class="keybox" value="${E(r.syncKey)}"></label>`
+		const box_ = q.querySelector('.keybox')
+		box_.focus()
+		box_.select()
+		box_.scrollIntoView({ block: 'center' })
+	}
+	p.querySelector('[data-synckey]').onclick = () => (setup?.kmovies ? confirmBox('Create a new sync key?', 'K-Movies stops syncing until you enter the new key there.', 'Create', newKey) : run(newKey))
 	p.onchange = (e) => { const k = e.target.dataset.k; if (k) { S.show[k] = e.target.checked; keep(); draw() } }
 	const letterboxd = (onlyNew) => run(async () => {
 		const r = await api('POST', 'export', { onlyNew })
@@ -325,8 +337,9 @@ function openSettings() {
 			toast(`Restored ${r.movies} movies and ${r.games} games`)
 		})
 	})
+	return p
 }
-$('openSettings').onclick = openSettings
+$('openSettings').onclick = () => openSettings()
 
 // ── controles ──
 let typing
