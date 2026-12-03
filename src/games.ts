@@ -14,11 +14,11 @@ export const GAME_TABLES = ['games', 'plays', 'platforms'] as const
 
 const now = () => new Date().toISOString()
 const day = (v: unknown) => (v === null || v === undefined || v === '' ? null : checkDay(v))
-const text = (v: unknown, max: number) => { if (v === null || v === undefined || v === '') return null; if (typeof v !== 'string' || v.length > max) throw new InputError('Texto no válido'); return v }
-const int = (v: unknown) => { if (v === null || v === undefined || v === '') return null; if (!Number.isSafeInteger(v) || (v as number) <= 0) throw new InputError('Número no válido'); return v as number }
-const hours = (v: unknown) => { if (v === null || v === undefined || v === '') return null; if (typeof v !== 'number' || !(v >= 0 && v < 100000)) throw new InputError('Las horas no son válidas'); return v }
-export function checkStatus(v: unknown): string { if (!(STATUSES as readonly unknown[]).includes(v)) throw new InputError('Estado no válido'); return v as string }
-const result = (v: unknown) => { if (!RESULTS.includes(v as string)) throw new InputError('Resultado no válido'); return v as string }
+const text = (v: unknown, max: number) => { if (v === null || v === undefined || v === '') return null; if (typeof v !== 'string' || v.length > max) throw new InputError('Invalid text'); return v }
+const int = (v: unknown) => { if (v === null || v === undefined || v === '') return null; if (!Number.isSafeInteger(v) || (v as number) <= 0) throw new InputError('Invalid number'); return v as number }
+const hours = (v: unknown) => { if (v === null || v === undefined || v === '') return null; if (typeof v !== 'number' || !(v >= 0 && v < 100000)) throw new InputError('Invalid hours'); return v }
+export function checkStatus(v: unknown): string { if (!(STATUSES as readonly unknown[]).includes(v)) throw new InputError('Invalid status'); return v as string }
+const result = (v: unknown) => { if (!RESULTS.includes(v as string)) throw new InputError('Invalid result'); return v as string }
 
 export class Games {
     s: Store
@@ -41,7 +41,7 @@ CREATE INDEX IF NOT EXISTS plays_igdb ON plays(igdb);`)
     }
     #row(igdb: number): any {
         const g = this.s.db.prepare('SELECT * FROM games WHERE igdb=?').get(igdb)
-        if (!g) throw new InputError('Ese juego no está')
+        if (!g) throw new InputError('Game not found')
         return g
     }
     has(igdb: number): boolean { return !!this.s.db.prepare('SELECT 1 FROM games WHERE igdb=? AND deleted=0').get(igdb) }
@@ -84,7 +84,7 @@ CREATE INDEX IF NOT EXISTS plays_igdb ON plays(igdb);`)
     }
     #fields(c: any) {
         const f = { result: result(c.result), platform: int(c.platform), playedOn: int(c.playedOn), started: day(c.started), finished: day(c.finished), hours: hours(c.hours), full: c.full === true ? 1 : 0 }
-        if (f.started && f.finished && f.started > f.finished) throw new InputError('La fecha de fin es anterior a la de inicio')
+        if (f.started && f.finished && f.started > f.finished) throw new InputError('The finish date is before the start date')
         return f
     }
     addPlay(igdb: number, c: any, createdAt = now()): string {
@@ -102,13 +102,13 @@ CREATE INDEX IF NOT EXISTS plays_igdb ON plays(igdb);`)
     }
     editPlay(uid: string, c: any): void {
         const p = this.s.db.prepare('SELECT * FROM plays WHERE uid=? AND deleted=0').get(uid) as any
-        if (!p) throw new InputError('Esa partida no está')
+        if (!p) throw new InputError('Playthrough not found')
         const f = this.#fields({ result: p.result, platform: p.platform, playedOn: p.played_on, started: p.started, finished: p.finished, hours: p.hours, full: !!p.full, ...c })
         this.s.db.prepare('UPDATE plays SET result=?,platform=?,played_on=?,started=?,finished=?,hours=?,full=?,rev=?,updated_at=? WHERE uid=?')
             .run(f.result, f.platform, f.playedOn, f.started, f.finished, f.hours, f.full, this.s.rev(), now(), uid)
     }
     setPlayDeleted(uid: string, deleted: boolean): void {
-        if (!this.s.db.prepare('UPDATE plays SET deleted=?, rev=?, updated_at=? WHERE uid=?').run(deleted ? 1 : 0, this.s.rev(), now(), uid).changes) throw new InputError('Esa partida no está')
+        if (!this.s.db.prepare('UPDATE plays SET deleted=?, rev=?, updated_at=? WHERE uid=?').run(deleted ? 1 : 0, this.s.rev(), now(), uid).changes) throw new InputError('Playthrough not found')
     }
     list() {
         const by = new Map<number, any[]>()
@@ -128,7 +128,7 @@ CREATE INDEX IF NOT EXISTS plays_igdb ON plays(igdb);`)
     }
     /** El JSON de Toolkittd (Backloggd). Lo que ya está aquí (o se quitó aquí) no se toca. */
     importBackloggd(list: unknown): { added: number; skipped: number } {
-        if (!Array.isArray(list) || !list.every((x) => x?.game_log && typeof x.name === 'string' && /^\d+$/.test(String(x.id)))) throw new InputError('No es una exportación de Backloggd (el JSON de Toolkittd)')
+        if (!Array.isArray(list) || !list.every((x) => x?.game_log && typeof x.name === 'string' && /^\d+$/.test(String(x.id)))) throw new InputError('Not a Backloggd export (the Toolkittd JSON)')
         const RES: Record<string, string> = { completed: 'done', retired: 'endless', shelved: 'shelved', abandoned: 'dropped', played: 'played' }
         const when = (v: unknown) => { const d = new Date(`${v} 12:00 UTC`); return Number.isNaN(d.getTime()) ? now() : d.toISOString() }
         const iso = (v: unknown) => { try { return day(v) } catch { return null } }

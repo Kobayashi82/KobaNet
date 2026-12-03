@@ -33,12 +33,12 @@ async function body(req: http.IncomingMessage, max = 64 * 1024): Promise<any> {
     let size = 0
     for await (const c of req) {
         size += c.length
-        if (size > max) throw new InputError('Demasiado grande')
+        if (size > max) throw new InputError('Too large')
         parts.push(c)
     }
     let v: unknown
-    try { v = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}') } catch { throw new InputError('JSON no válido') }
-    if (!v || typeof v !== 'object') throw new InputError('JSON no válido')
+    try { v = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}') } catch { throw new InputError('Invalid JSON') }
+    if (!v || typeof v !== 'object') throw new InputError('Invalid JSON')
     return v
 }
 
@@ -52,7 +52,7 @@ async function image(size: string, file: string): Promise<Buffer> {
         p = (async () => {
             const game = size.startsWith('t_')
             const r = await fetch(game ? `https://images.igdb.com/igdb/image/upload/${key}` : `https://image.tmdb.org/t/p/${key}`, { signal: AbortSignal.timeout(20000) })
-            if (!r.ok) throw new Error(`Imagen: ${r.status}`)
+            if (!r.ok) throw new Error(`Image: ${r.status}`)
             const b = Buffer.from(await r.arrayBuffer())
             // Solo se guardan las de películas de la lista (no las de las búsquedas).
             const ours = game ? store.db.prepare('SELECT 1 FROM games WHERE cover=? OR art=?').get(file.slice(0, -4), file.slice(0, -4))
@@ -85,7 +85,7 @@ function imdbIfOld() {
     if (!at || Date.now() - Date.parse(at) > 3 * 864e5) void imdb()
 }
 async function ensure(id: number): Promise<void> {
-    if (!Number.isSafeInteger(id) || id <= 0) throw new InputError('Película no válida')
+    if (!Number.isSafeInteger(id) || id <= 0) throw new InputError('Invalid movie')
     if (store.has(id)) return
     store.saveMovie(await tmdb.details(id))
     imdbSoon()
@@ -110,7 +110,7 @@ async function fillGames() {
                 const name = store.games.nameOf(id), hit = (await igdb.search(name)).find((g) => fold(g.name) === fold(name))
                 store.tx(() => { if (hit && !store.games.exists(hit.igdb)) { store.games.rekey(id, hit.igdb); store.games.fill(hit) } else store.games.notFound(id) })
             }
-            console.log(`IGDB: ${ids.length} fichas, ${doubt.length} buscadas por el nombre`)
+            console.log(`IGDB: ${ids.length} games, ${doubt.length} looked up by name`)
         }
     } catch (e) { fillError = (e as Error).message; console.error('IGDB:', fillError) } finally { filling = false }
 }
@@ -121,11 +121,11 @@ async function saveConfig(change: Record<string, string>) {
     await chmod(tmp, 0o600)
     await rename(tmp, cfgFile)
 }
-const key = (v: unknown) => { if (typeof v !== 'string' || !/^[\w.-]{8,600}$/.test(v.trim())) throw new InputError('La clave no es válida'); return v.trim() }
+const key = (v: unknown) => { if (typeof v !== 'string' || !/^[\w.-]{8,600}$/.test(v.trim())) throw new InputError('Invalid key'); return v.trim() }
 async function settings(b: any) {
     if (b.tmdbKey !== undefined) {
         const t = new Tmdb(key(b.tmdbKey), tmdb.language)
-        try { await t.search('Alien') } catch { throw new InputError('TMDb no acepta esa clave') }
+        try { await t.search('Alien') } catch { throw new InputError('TMDb rejected that key') }
         await saveConfig({ tmdbKey: t.key })
         tmdb.key = t.key
     }
@@ -169,10 +169,10 @@ async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
         if (m === 'GET') return store.games.list()
         if (m === 'POST') {
             const b = await body(req)
-            if (!Number.isSafeInteger(b.igdb) || b.igdb <= 0) throw new InputError('Juego no válido')
-            if (store.games.has(b.igdb)) throw new InputError('Ese juego ya está')
+            if (!Number.isSafeInteger(b.igdb) || b.igdb <= 0) throw new InputError('Invalid game')
+            if (store.games.has(b.igdb)) throw new InputError('That game is already here')
             const [g] = await igdb.games([b.igdb])
-            if (!g) throw new InputError('IGDB no tiene ese juego')
+            if (!g) throw new InputError('IGDB has no such game')
             store.games.add(g, b.status, b.rating)
             return { ok: true }
         }
@@ -204,7 +204,7 @@ async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
     if (m === 'POST' && p[0] === 'export') return store.letterboxd((await body(req)).onlyNew === true)
     if (m === 'POST' && p[0] === 'exported') {
         const u = (await body(req, 8e6)).uids
-        if (!Array.isArray(u) || !u.every((x) => typeof x === 'string')) throw new InputError('Lista no válida')
+        if (!Array.isArray(u) || !u.every((x) => typeof x === 'string')) throw new InputError('Invalid list')
         store.markExported(u)
         return { ok: true }
     }
@@ -212,7 +212,7 @@ async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
     if (m === 'POST' && p[0] === 'restore') {
         const b = await body(req, 64e6)
         // Antes de sustituir nada, una copia de lo que hay.
-        await writeFile(join(data, `antes-de-restaurar-${new Date().toISOString().replace(/[:.]/g, '-')}.json`), JSON.stringify(store.backup()))
+        await writeFile(join(data, `before-restore-${new Date().toISOString().replace(/[:.]/g, '-')}.json`), JSON.stringify(store.backup()))
         return store.restore(b)
     }
     return undefined
@@ -222,12 +222,12 @@ http.createServer(async (req, res) => {
     const json = (code: number, v: unknown) => void res.writeHead(code, { ...HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(v))
     try {
         // Contra páginas ajenas: solo nuestros nombres y, para cambiar algo, una cabecera que otra web no puede poner.
-        if (!hosts.has(req.headers.host ?? '')) return json(421, { error: 'Host no válido' })
-        if (req.method !== 'GET' && req.headers['x-klog'] !== '1') return json(403, { error: 'No permitido' })
+        if (!hosts.has(req.headers.host ?? '')) return json(421, { error: 'Invalid host' })
+        if (req.method !== 'GET' && req.headers['x-klog'] !== '1') return json(403, { error: 'Not allowed' })
         const url = new URL(req.url ?? '/', 'http://x')
         if (url.pathname.startsWith('/api/')) {
             const r = await api(req, url)
-            return r === undefined ? json(404, { error: 'No existe' }) : json(200, r)
+            return r === undefined ? json(404, { error: 'Not found' }) : json(200, r)
         }
         const img = url.pathname.match(/^\/img\/(w92|w342|w780|t_cover_small|t_cover_big|t_720p)\/([A-Za-z0-9_-]+\.(?:jpg|png))$/)
         if (img) {
@@ -235,7 +235,7 @@ http.createServer(async (req, res) => {
             return void res.writeHead(200, { ...HEADERS, 'content-type': img[2].endsWith('png') ? 'image/png' : 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable' }).end(b)
         }
         const f = FILES[url.pathname]
-        if (!f) return json(404, { error: 'No existe' })
+        if (!f) return json(404, { error: 'Not found' })
         const b = await readFile(join(root, 'public', f[0])), tag = `"${createHash('sha1').update(b).digest('hex')}"`
         if (req.headers['if-none-match'] === tag) return void res.writeHead(304).end()
         res.writeHead(200, { ...HEADERS, 'content-type': f[1], 'cache-control': 'no-cache', etag: tag }).end(b)

@@ -20,11 +20,11 @@ export class Igdb {
     set(id: string, secret: string) { this.id = id; this.secret = secret; this.#token = ''; this.#until = 0 }
     get ready() { return !!this.id && !!this.secret }
     async login(): Promise<string> {
-        if (!this.ready) throw new IgdbError('Falta la clave de Twitch: ponla en Ajustes')
+        if (!this.ready) throw new IgdbError('Twitch key missing: add it in Settings')
         if (this.#token && Date.now() < this.#until) return this.#token
         const r = await fetch(TOKEN, { method: 'POST', body: new URLSearchParams({ client_id: this.id, client_secret: this.secret, grant_type: 'client_credentials' }), signal: AbortSignal.timeout(15000) })
-        if (r.status === 400 || r.status === 401 || r.status === 403) throw new IgdbError('Twitch no acepta esa clave')
-        if (!r.ok) throw new IgdbError(`Twitch ha respondido ${r.status}`)
+        if (r.status === 400 || r.status === 401 || r.status === 403) throw new IgdbError('Twitch rejected that key')
+        if (!r.ok) throw new IgdbError(`Twitch answered ${r.status}`)
         const v = await r.json() as { access_token: string; expires_in: number }
         this.#token = v.access_token
         this.#until = Date.now() + (v.expires_in - 300) * 1000
@@ -39,7 +39,7 @@ export class Igdb {
                 await new Promise((ok) => setTimeout(ok, 300))
                 if (r.ok) return await r.json() as any[]
                 if (r.status === 401) this.#token = ''
-                if (i >= 2 || (r.status !== 401 && r.status !== 429)) throw new IgdbError(`IGDB ha respondido ${r.status}`)
+                if (i >= 2 || (r.status !== 401 && r.status !== 429)) throw new IgdbError(`IGDB answered ${r.status}`)
             }
         }
         const p = this.#queue.then(run, run)

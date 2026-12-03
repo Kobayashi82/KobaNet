@@ -1,13 +1,13 @@
 'use strict'
 const $ = (id) => document.getElementById(id)
 const E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
-const num = (v) => v.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const num = (v) => v.toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10) }
-const fday = (d) => new Date(d + 'T12:00').toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })
+const fday = (d) => new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim() : `${m} min`)
-const starText = (r) => (r ? `<span class="st" title="Mi nota">${'★'.repeat(Math.floor(r))}${r % 1 ? '½' : ''}</span>` : '')
+const starText = (r) => (r ? `<span class="st" title="My rating">${'★'.repeat(Math.floor(r))}${r % 1 ? '½' : ''}</span>` : '')
 const img = (p, size) => (p ? `img/${size}${p}` : '')
-const names = (type) => { const d = new Intl.DisplayNames('es', { type }); return (c) => { try { return d.of(c) } catch { return c } } }
+const names = (type) => { const d = new Intl.DisplayNames('en-GB', { type }); return (c) => { try { return d.of(c) } catch { return c } } }
 const region = names('region'), lang = names('language')
 const SOURCES = { letterboxd: 'Letterboxd', player: 'K-Movies', manual: 'K-Movies', web: 'Web', kmovies4: 'K-Movies 4' }
 
@@ -21,9 +21,9 @@ let movies = [], F = {}, current = null, curGame = null, setup = null
 async function api(method, path, data) {
 	const r = await fetch('api/' + path, { method, headers: { 'x-klog': '1', 'content-type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) })
 	// Sesión caducada: Authelia responde con su página.
-	if (r.redirected || !(r.headers.get('content-type') ?? '').includes('json')) { if (r.redirected || r.status === 401) location.reload(); throw new Error('No hay respuesta del servidor') }
+	if (r.redirected || !(r.headers.get('content-type') ?? '').includes('json')) { if (r.redirected || r.status === 401) location.reload(); throw new Error('No response from the server') }
 	const v = await r.json()
-	if (!r.ok) throw new Error(v.error ?? 'Ha fallado')
+	if (!r.ok) throw new Error(v.error ?? 'Something went wrong')
 	return v
 }
 function toast(text, { undo, err } = {}) {
@@ -33,7 +33,7 @@ function toast(text, { undo, err } = {}) {
 	if (undo) {
 		const b = document.createElement('button')
 		b.className = 'link'
-		b.textContent = 'Deshacer'
+		b.textContent = 'Undo'
 		b.onclick = () => { el.remove(); run(undo) }
 		el.append(b)
 	}
@@ -55,7 +55,7 @@ async function load() {
 }
 
 // ── filtros y orden ──
-const SORTS = [['date', 'Vistas hace poco'], ['title', 'Título'], ['releaseDate', 'Estreno'], ['mine', 'Mi nota'], ['imdbRating', 'Nota IMDb'], ['tmdbRating', 'Nota TMDb'], ['runtime', 'Duración'], ['times', 'Veces vista']]
+const SORTS = [['date', 'Recently watched'], ['title', 'Title'], ['releaseDate', 'Release date'], ['mine', 'My rating'], ['imdbRating', 'IMDb rating'], ['tmdbRating', 'TMDb rating'], ['runtime', 'Runtime'], ['times', 'Times watched']]
 const inRange = (v, a, b) => (a === undefined && b === undefined) || (v != null && (a === undefined || v >= a) && (b === undefined || v <= b))
 const onTab = (m) => (S.tab === 'seen' ? m.viewings.length > 0 : m.watchlist)
 const valueOf = (m) => (S.sort === 'date' ? m.last : S.sort === 'times' ? m.viewings.length : m[S.sort])
@@ -71,40 +71,40 @@ function list() {
 			const x = valueOf(a), y = valueOf(b)
 			if (x == null || x === '') return y == null || y === '' ? 0 : 1
 			if (y == null || y === '') return -1
-			const r = typeof x === 'string' ? x.localeCompare(y, 'es', { numeric: true }) : x - y
-			return (S.desc ? -r : r) || a.title.localeCompare(b.title, 'es')
+			const r = typeof x === 'string' ? x.localeCompare(y, 'en-GB', { numeric: true }) : x - y
+			return (S.desc ? -r : r) || a.title.localeCompare(b.title, 'en-GB')
 		})
 }
 const tally = (a) => { const o = new Map(); for (const k of a) if (k != null && k !== '') o.set(k, (o.get(k) ?? 0) + 1); return [...o] }
-const byCount = (a) => tally(a).sort((x, y) => y[1] - x[1] || String(x[0]).localeCompare(String(y[0]), 'es'))
+const byCount = (a) => tally(a).sort((x, y) => y[1] - x[1] || String(x[0]).localeCompare(String(y[0]), 'en-GB'))
 function drawFilters() { if (S.kind === 'games') drawGameFilters(); else drawMovieFilters() }
 function drawMovieFilters() {
 	const all = movies.filter(onTab)
-	const sel = (k, label, opts, name = (x) => x) => `<label>${label}<select data-f="${k}"><option value="">Todos</option>${opts.map(([v, n]) => `<option value="${E(v)}"${F[k] === v ? ' selected' : ''}>${E(name(v))}${n ? ` (${n})` : ''}</option>`).join('')}</select></label>`
-	const pair = (k, label, step) => `<div class="lab">${label}<div class="pair">${['0', '1'].map((i) => `<input type="number" step="${step}" min="0" data-f="${k + i}" data-num aria-label="${label}, ${i === '0' ? 'desde' : 'hasta'}" placeholder="${i === '0' ? 'Desde' : 'Hasta'}" value="${F[k + i] ?? ''}">`).join('')}</div></div>`
-	const text = (k, label, a) => `<label>${label}<input type="text" list="dl-${k}" data-f="${k}" value="${E(F[k])}" placeholder="Nombre completo"><datalist id="dl-${k}">${byCount(a).slice(0, 400).map(([v]) => `<option value="${E(v)}">`).join('')}</datalist></label>`
-	$('filters').innerHTML = `<div class="lab full">Géneros<div class="chips">${byCount(all.flatMap((m) => m.genres)).map(([g, n]) => `<button type="button" class="chip${F.genres?.includes(g) ? ' on' : ''}" aria-pressed="${!!F.genres?.includes(g)}" data-genre="${E(g)}">${E(g)} <span class="n">${n}</span></button>`).join('')}</div></div>` +
-		text('director', 'Dirección', all.flatMap((m) => m.directors)) + text('actor', 'Reparto', all.flatMap((m) => m.cast)) +
-		sel('seenYear', 'Año en que la vi', tally(all.flatMap((m) => [...new Set(m.viewings.map((v) => v.day.slice(0, 4)))])).sort((a, b) => b[0] - a[0])) +
-		sel('country', 'País', byCount(all.flatMap((m) => m.countries)), region) + sel('language', 'Idioma original', byCount(all.map((m) => m.language)), lang) +
-		sel('rated', 'Mi nota', [['yes'], ['no']], (v) => (v === 'yes' ? 'Con nota' : 'Sin nota')) + sel('rewatched', 'Repetidas', [['yes']], () => 'Solo repetidas') +
-		pair('year', 'Año de estreno', 1) + pair('imdb', 'Nota IMDb', 0.1) + pair('mine', 'Mi nota, en estrellas', 0.5) + pair('run', 'Duración en minutos', 1)
+	const sel = (k, label, opts, name = (x) => x) => `<label>${label}<select data-f="${k}"><option value="">Any</option>${opts.map(([v, n]) => `<option value="${E(v)}"${F[k] === v ? ' selected' : ''}>${E(name(v))}${n ? ` (${n})` : ''}</option>`).join('')}</select></label>`
+	const pair = (k, label, step) => `<div class="lab">${label}<div class="pair">${['0', '1'].map((i) => `<input type="number" step="${step}" min="0" data-f="${k + i}" data-num aria-label="${label}, ${i === '0' ? 'from' : 'to'}" placeholder="${i === '0' ? 'From' : 'To'}" value="${F[k + i] ?? ''}">`).join('')}</div></div>`
+	const text = (k, label, a) => `<label>${label}<input type="text" list="dl-${k}" data-f="${k}" value="${E(F[k])}" placeholder="Full name"><datalist id="dl-${k}">${byCount(a).slice(0, 400).map(([v]) => `<option value="${E(v)}">`).join('')}</datalist></label>`
+	$('filters').innerHTML = `<div class="lab full">Genres<div class="chips">${byCount(all.flatMap((m) => m.genres)).map(([g, n]) => `<button type="button" class="chip${F.genres?.includes(g) ? ' on' : ''}" aria-pressed="${!!F.genres?.includes(g)}" data-genre="${E(g)}">${E(g)} <span class="n">${n}</span></button>`).join('')}</div></div>` +
+		text('director', 'Director', all.flatMap((m) => m.directors)) + text('actor', 'Cast', all.flatMap((m) => m.cast)) +
+		sel('seenYear', 'Year watched', tally(all.flatMap((m) => [...new Set(m.viewings.map((v) => v.day.slice(0, 4)))])).sort((a, b) => b[0] - a[0])) +
+		sel('country', 'Country', byCount(all.flatMap((m) => m.countries)), region) + sel('language', 'Original language', byCount(all.map((m) => m.language)), lang) +
+		sel('rated', 'My rating', [['yes'], ['no']], (v) => (v === 'yes' ? 'Rated' : 'Not rated')) + sel('rewatched', 'Rewatches', [['yes']], () => 'Only rewatches') +
+		pair('year', 'Release year', 1) + pair('imdb', 'IMDb rating', 0.1) + pair('mine', 'My rating (stars)', 0.5) + pair('run', 'Runtime (minutes)', 1)
 }
 
 // ── páginas ──
 const countF = () => Object.values(F).filter((v) => (Array.isArray(v) ? v.length : v !== undefined && v !== '')).length
 function poster(m, size = 'w342') { return m.poster ? `<img loading="lazy" alt="" src="${E(img(m.poster, size))}">` : `<span class="ph">${E(m.title)}</span>` }
 function card(m) {
-	const w = S.show, sub = [w.year && m.year, w.runtime && m.runtime && dur(m.runtime)].filter(Boolean).join(' · '), mine = w.mine && m.mine ? `<span class="st" title="Mi nota">★${String(m.mine).replace('.', ',')}</span>` : ''
-	return `<button class="c" data-id="${m.tmdb}" aria-label="${E(m.title)}"><div class="im">${poster(m)}${w.imdb && m.imdbRating ? `<span class="imdb" title="Nota de IMDb"><i>IMDb</i>${num(m.imdbRating)}</span>` : ''}</div>${w.title ? `<div class="t">${E(m.title)}</div>` : ''}${w.year || w.runtime || mine ? `<div class="s"><span>${sub}</span>${mine}</div>` : ''}</button>`
+	const w = S.show, sub = [w.year && m.year, w.runtime && m.runtime && dur(m.runtime)].filter(Boolean).join(' · '), mine = w.mine && m.mine ? `<span class="st" title="My rating">★${String(m.mine)}</span>` : ''
+	return `<button class="c" data-id="${m.tmdb}" aria-label="${E(m.title)}"><div class="im">${poster(m)}${w.imdb && m.imdbRating ? `<span class="imdb" title="IMDb rating"><i>IMDb</i>${num(m.imdbRating)}</span>` : ''}</div>${w.title ? `<div class="t">${E(m.title)}</div>` : ''}${w.year || w.runtime || mine ? `<div class="s"><span>${sub}</span>${mine}</div>` : ''}</button>`
 }
 function diary(L) {
 	const ev = L.flatMap((m) => (m.viewings.length ? m.viewings.filter((v) => !F.seenYear || v.day.startsWith(F.seenYear)).map((v) => ({ m, ...v })) : [{ m, day: m.last }])).filter((e) => e.day)
 	ev.sort((a, b) => b.day.localeCompare(a.day))
 	let month = '', h = ''
 	for (const e of ev) {
-		if (e.day.slice(0, 7) !== month) { month = e.day.slice(0, 7); h += `<h2 class="mon">${E(new Date(month + '-15T12:00').toLocaleDateString('es', { month: 'long', year: 'numeric' }))}</h2>` }
-		h += `<button class="row" data-id="${e.m.tmdb}"><span class="day">${+e.day.slice(8)}</span>${e.m.poster ? `<img loading="lazy" alt="" src="${E(img(e.m.poster, 'w342'))}">` : '<span class="noimg"></span>'}<span class="tt">${E(e.m.title)}<small>${[e.m.year, e.m.imdbRating && 'IMDb ' + num(e.m.imdbRating), e.rewatch && 'otra vez'].filter(Boolean).join(' · ')}</small></span>${starText(e.rating)}</button>`
+		if (e.day.slice(0, 7) !== month) { month = e.day.slice(0, 7); h += `<h2 class="mon">${E(new Date(month + '-15T12:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}</h2>` }
+		h += `<button class="row" data-id="${e.m.tmdb}"><span class="day">${+e.day.slice(8)}</span>${e.m.poster ? `<img loading="lazy" alt="" src="${E(img(e.m.poster, 'w342'))}">` : '<span class="noimg"></span>'}<span class="tt">${E(e.m.title)}<small>${[e.m.year, e.m.imdbRating && 'IMDb ' + num(e.m.imdbRating), e.rewatch && 'rewatch'].filter(Boolean).join(' · ')}</small></span>${starText(e.rating)}</button>`
 	}
 	return h
 }
@@ -112,9 +112,9 @@ function stats(L) {
 	const views = L.flatMap((m) => m.viewings.map((v) => ({ m, v }))).filter((x) => !F.seenYear || x.v.day.startsWith(F.seenYear)), mins = views.reduce((n, x) => n + (x.m.runtime ?? 0), 0), im = L.filter((m) => m.imdbRating)
 	const bars = (title, a, f) => { const mx = Math.max(1, ...a.map((x) => x[1])); return a.length ? `<section><h3>${title}</h3>${a.map(([k, v]) => { const tag = f ? 'button' : 'div'; return `<${tag} class="br"${f ? ` data-go="${f}" data-v="${E(k)}"` : ''}><span>${E(f === 'country' ? region(k) : k)}</span><i style="width:${(v / mx) * 100}%"></i><span class="n">${v}</span></${tag}>` }).join('')}</section>` : '' }
 	const dec = tally(L.map((m) => m.year && Math.floor(m.year / 10) * 10)).sort((a, b) => a[0] - b[0])
-	return `<div class="stats"><div class="totals"><div><b>${L.length}</b><span>películas</span></div><div><b>${views.length}</b><span>visionados</span></div><div><b>${Math.round(mins / 60).toLocaleString('es')} h</b><span>de cine</span></div>${im.length ? `<div><b>${num(im.reduce((n, m) => n + m.imdbRating, 0) / im.length)}</b><span>media de IMDb</span></div>` : ''}</div>` +
-		bars('Vistas por año', tally(views.map((x) => x.v.day.slice(0, 4))).sort((a, b) => a[0] - b[0]), 'seenYear') + bars('Géneros', byCount(L.flatMap((m) => m.genres)).slice(0, 10), 'genre') + bars('Dirección', byCount(L.flatMap((m) => m.directors)).slice(0, 10), 'director') +
-		bars('Reparto', byCount(L.flatMap((m) => m.cast)).slice(0, 10), 'actor') + bars('Países', byCount(L.flatMap((m) => m.countries)).slice(0, 10), 'country') + bars('Décadas de estreno', dec, 'decade') + '</div>'
+	return `<div class="stats"><div class="totals"><div><b>${L.length}</b><span>movies</span></div><div><b>${views.length}</b><span>watches</span></div><div><b>${Math.round(mins / 60).toLocaleString('en-GB')} h</b><span>watching movies</span></div>${im.length ? `<div><b>${num(im.reduce((n, m) => n + m.imdbRating, 0) / im.length)}</b><span>average IMDb</span></div>` : ''}</div>` +
+		bars('Watched per year', tally(views.map((x) => x.v.day.slice(0, 4))).sort((a, b) => a[0] - b[0]), 'seenYear') + bars('Genres', byCount(L.flatMap((m) => m.genres)).slice(0, 10), 'genre') + bars('Director', byCount(L.flatMap((m) => m.directors)).slice(0, 10), 'director') +
+		bars('Cast', byCount(L.flatMap((m) => m.cast)).slice(0, 10), 'actor') + bars('Countries', byCount(L.flatMap((m) => m.countries)).slice(0, 10), 'country') + bars('Release decades', dec, 'decade') + '</div>'
 }
 function size() {
 	const n = S.sizes[S.view] ?? 4
@@ -127,24 +127,24 @@ function size() {
 function draw() {
 	for (const b of $('kinds').children) b.classList.toggle('on', b.dataset.kind === S.kind)
 	for (const b of $('views').children) b.classList.toggle('on', b.dataset.view === S.view)
-	$('q').placeholder = S.kind === 'games' ? 'Buscar título o estudio…' : 'Buscar título, director, reparto…'
+	$('q').placeholder = S.kind === 'games' ? 'Search title or studio…' : 'Search title, director, cast…'
 	if (S.kind === 'games') drawGames()
 	else drawMovies()
 	size()
 }
 function drawMovies() {
 	$('notice').hidden = true
-	$('tabs').innerHTML = [['seen', 'Vistas', movies.filter((m) => m.viewings.length).length], ['pending', 'Pendientes', movies.filter((m) => m.watchlist).length]].map(([k, l, n]) => `<button class="chip${S.tab === k ? ' on' : ''}" data-tab="${k}">${l} <span class="n">${n}</span></button>`).join('')
-	$('sort').innerHTML = SORTS.map(([k, l]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${k === 'date' && S.tab === 'pending' ? 'Añadidas hace poco' : l}</option>`).join('')
+	$('tabs').innerHTML = [['seen', 'Watched', movies.filter((m) => m.viewings.length).length], ['pending', 'Watchlist', movies.filter((m) => m.watchlist).length]].map(([k, l, n]) => `<button class="chip${S.tab === k ? ' on' : ''}" data-tab="${k}">${l} <span class="n">${n}</span></button>`).join('')
+	$('sort').innerHTML = SORTS.map(([k, l]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${k === 'date' && S.tab === 'pending' ? 'Recently added' : l}</option>`).join('')
 	$('dir').textContent = S.desc ? '↓' : '↑'
 	$('dir').title = S.desc ? 'De mayor a menor' : 'De menor a mayor'
 	const n = countF(), L = list()
 	$('nFilters').textContent = n || ''
 	$('toggleFilters').classList.toggle('on', n > 0)
 	$('clear').hidden = !n && !$('q').value
-	$('count').textContent = `${L.length} ${L.length === 1 ? 'película' : 'películas'}`
+	$('count').textContent = `${L.length} ${L.length === 1 ? 'movie' : 'movies'}`
 	$('sort').hidden = $('dir').hidden = S.view !== 'grid'
-	$('out').innerHTML = !L.length ? `<p class="empty">${n || $('q').value ? 'Ninguna película con esos filtros.' : S.tab === 'pending' ? 'No hay pendientes. Con «Añadir» puedes apuntar las que quieras ver.' : 'Todavía no hay películas.'}</p>`
+	$('out').innerHTML = !L.length ? `<p class="empty">${n || $('q').value ? 'No movies match those filters.' : S.tab === 'pending' ? 'Your watchlist is empty. Use + to add movies you want to see.' : 'No movies yet.'}</p>`
 		: S.view === 'grid' ? `<div class="grid">${L.map(card).join('')}</div>` : S.view === 'diary' ? diary(L) : stats(L)
 	size()
 }
@@ -159,8 +159,8 @@ function starInput(value) {
 		const b = document.createElement('button')
 		b.type = 'button'
 		b.innerHTML = '<span>★</span>'
-		b.title = String(i / 2).replace('.', ',')
-		b.setAttribute('aria-label', b.title + ' estrellas')
+		b.title = String(i / 2)
+		b.setAttribute('aria-label', b.title + ' stars')
 		b.onclick = () => { el.value = el.value === i / 2 ? null : i / 2; paint(el.value) }
 		b.onmouseenter = () => paint(i / 2)
 		el.append(b)
@@ -175,21 +175,21 @@ function detail(m) {
 	current = m.tmdb
 	curGame = null
 	const d = $('detail')
-	d.innerHTML = `<button class="x" data-close aria-label="Cerrar">×</button><div class="hero"${m.backdrop ? ` style="background-image:url('${E(img(m.backdrop, 'w780'))}')"` : ''}><div></div></div><div class="dt"><div class="im">${poster(m)}</div><div><h2>${E(m.title)}</h2><div class="n">${[m.year, m.directors.join(', '), m.runtime && dur(m.runtime), m.imdbRating && 'IMDb ' + num(m.imdbRating)].filter(Boolean).map(E).join(' · ')}</div>
+	d.innerHTML = `<button class="x" data-close aria-label="Close">×</button><div class="hero"${m.backdrop ? ` style="background-image:url('${E(img(m.backdrop, 'w780'))}')"` : ''}><div></div></div><div class="dt"><div class="im">${poster(m)}</div><div><h2>${E(m.title)}</h2><div class="n">${[m.year, m.directors.join(', '), m.runtime && dur(m.runtime), m.imdbRating && 'IMDb ' + num(m.imdbRating)].filter(Boolean).map(E).join(' · ')}</div>
 	<p>${E(m.overview)}</p>${m.cast.length ? `<p class="n">${E(m.cast.slice(0, 6).join(', '))}</p>` : ''}
-	${m.viewings.length ? '<h3>Mis visionados</h3>' + m.viewings.map((v) => `<div class="lg"><span class="w">${fday(v.day)}${v.rewatch ? ' · otra vez' : ''} <small>${E(SOURCES[v.source] ?? v.source)}</small></span>${starText(v.rating)}<button class="link" data-edit="${v.uid}">Editar</button><button class="link danger" data-del="${v.uid}">Borrar</button></div>`).join('') : ''}
-	<div class="acts"><button class="primary" data-watch>${m.viewings.length ? 'La he vuelto a ver' : 'La he visto'}</button><button class="ghost" data-pend>${m.watchlist ? 'Quitar de Pendientes' : 'A Pendientes'}</button>${m.imdb ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.imdb.com/title/${E(m.imdb)}/">IMDb</a>` : ''}<button class="ghost danger" data-remove>Quitar película</button></div></div></div>`
+	${m.viewings.length ? '<h3>My watches</h3>' + m.viewings.map((v) => `<div class="lg"><span class="w">${fday(v.day)}${v.rewatch ? ' · rewatch' : ''} <small>${E(SOURCES[v.source] ?? v.source)}</small></span>${starText(v.rating)}<button class="link" data-edit="${v.uid}">Edit</button><button class="link danger" data-del="${v.uid}">Delete</button></div>`).join('') : ''}
+	<div class="acts"><button class="primary" data-watch>${m.viewings.length ? 'Watched again' : 'Watched it'}</button><button class="ghost" data-pend>${m.watchlist ? 'Remove from watchlist' : 'Add to watchlist'}</button>${m.imdb ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.imdb.com/title/${E(m.imdb)}/">IMDb</a>` : ''}<button class="ghost danger" data-remove>Remove movie</button></div></div></div>`
 	if (!d.open) d.showModal()
 }
 function box(html) {
 	const b = $('box')
 	if (b.contains($('toasts'))) document.body.append($('toasts'))
-	b.innerHTML = `<button class="x" data-close aria-label="Cerrar">×</button><div class="pad">${html}</div>`
+	b.innerHTML = `<button class="x" data-close aria-label="Close">×</button><div class="pad">${html}</div>`
 	if (!b.open) b.showModal()
 	return b.querySelector('.pad')
 }
 function askViewing(title, v, save) {
-	const p = box(`<h2>${E(title)}</h2><form><div class="fl"><input type="date" required max="${today()}" value="${v.day}" aria-label="Fecha"><span data-stars></span></div><button class="primary">Guardar</button></form>`)
+	const p = box(`<h2>${E(title)}</h2><form><div class="fl"><input type="date" required max="${today()}" value="${v.day}" aria-label="Date"><span data-stars></span></div><button class="primary">Save</button></form>`)
 	const stars = starInput(v.rating)
 	p.querySelector('[data-stars]').replaceWith(stars)
 	p.querySelector('form').onsubmit = (e) => {
@@ -200,7 +200,7 @@ function askViewing(title, v, save) {
 	}
 }
 function confirmBox(title, text, label, fn) {
-	const p = box(`<h2>${E(title)}</h2><p>${E(text)}</p><div class="acts"><button class="primary">${E(label)}</button><button class="ghost" data-close>Cancelar</button></div>`)
+	const p = box(`<h2>${E(title)}</h2><p>${E(text)}</p><div class="acts"><button class="primary">${E(label)}</button><button class="ghost" data-close>Cancel</button></div>`)
 	p.querySelector('.primary').onclick = () => { $('box').close(); run(fn) }
 }
 $('detail').addEventListener('click', (e) => {
@@ -208,17 +208,17 @@ $('detail').addEventListener('click', (e) => {
 	if (!b || !m) return
 	const v = m.viewings.find((x) => x.uid === (b.dataset.edit ?? b.dataset.del))
 	if (b.dataset.edit) askViewing(m.title, v, (c) => api('PATCH', 'viewings/' + v.uid, c))
-	else if (b.dataset.del) confirmBox('¿Borrar este visionado?', `${m.title}, ${fday(v.day)}.`, 'Borrar', async () => {
+	else if (b.dataset.del) confirmBox('Delete this watch?', `${m.title}, ${fday(v.day)}.`, 'Delete', async () => {
 		await api('DELETE', 'viewings/' + v.uid)
 		await load()
-		toast('Visionado borrado', { undo: async () => { await api('POST', 'viewings/' + v.uid); await load() } })
+		toast('Watch deleted', { undo: async () => { await api('POST', 'viewings/' + v.uid); await load() } })
 	})
 	else if ('watch' in b.dataset) askViewing(m.title, { day: today(), rating: null }, (c) => api('POST', 'movies', { tmdb: m.tmdb, ...c }))
 	else if ('pend' in b.dataset) run(async () => { await api('PATCH', 'movies/' + m.tmdb, { watchlist: !m.watchlist }); await load() })
-	else if ('remove' in b.dataset) confirmBox('¿Quitar la película?', `Se quitan «${m.title}» y todos sus visionados.`, 'Quitar', async () => {
+	else if ('remove' in b.dataset) confirmBox('Remove this movie?', `“${m.title}” and all its watches will be removed.`, 'Remove', async () => {
 		const r = await api('DELETE', 'movies/' + m.tmdb)
 		await load()
-		toast('Película quitada', { undo: async () => {
+		toast('Movie removed', { undo: async () => {
 			for (const u of r.uids) await api('POST', 'viewings/' + u)
 			if (r.watchlist) await api('PATCH', 'movies/' + m.tmdb, { watchlist: true })
 			await load()
@@ -229,7 +229,7 @@ $('detail').addEventListener('click', (e) => {
 // ── añadir ──
 $('openAdd').onclick = () => {
 	if (S.kind === 'games') return addGame()
-	const p = box('<h2>Añadir película</h2><input type="search" placeholder="Título" aria-label="Título" style="width:100%" autocomplete="off"><div data-res style="margin-top:10px;min-height:120px"></div><p class="n" style="font-size:12px;margin:10px 0 0">Datos de TMDB. Este producto usa la API de TMDB, pero no está avalado ni certificado por TMDB.</p>')
+	const p = box('<h2>Add movie</h2><input type="search" placeholder="Title" aria-label="Title" style="width:100%" autocomplete="off"><div data-res style="margin-top:10px;min-height:120px"></div><p class="n" style="font-size:12px;margin:10px 0 0">Data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>')
 	const input = p.querySelector('input'), out = p.querySelector('[data-res]')
 	let t, turn = 0
 	input.focus()
@@ -239,7 +239,7 @@ $('openAdd').onclick = () => {
 		t = setTimeout(() => run(async () => {
 			const r = await api('GET', 'search?q=' + encodeURIComponent(input.value))
 			if (n !== turn) return
-			out.innerHTML = r.map((m) => { const own = movies.find((x) => x.tmdb === m.tmdb); return `<button class="res" data-n="${m.tmdb}">${m.poster ? `<img alt="" src="${E(img(m.poster, 'w92'))}">` : '<span class="noimg"></span>'}<span>${E(m.title)}<small>${[m.year, own && (own.viewings.length ? 'vista' : 'pendiente')].filter(Boolean).join(' · ')}</small></span></button>` }).join('') || (input.value.trim() ? '<p>No hay resultados.</p>' : '')
+			out.innerHTML = r.map((m) => { const own = movies.find((x) => x.tmdb === m.tmdb); return `<button class="res" data-n="${m.tmdb}">${m.poster ? `<img alt="" src="${E(img(m.poster, 'w92'))}">` : '<span class="noimg"></span>'}<span>${E(m.title)}<small>${[m.year, own && (own.viewings.length ? 'watched' : 'on watchlist')].filter(Boolean).join(' · ')}</small></span></button>` }).join('') || (input.value.trim() ? '<p>No results.</p>' : '')
 			for (const b of out.querySelectorAll('button')) b.onclick = () => pick(r.find((m) => m.tmdb === +b.dataset.n))
 		}), 300)
 	}
@@ -247,9 +247,9 @@ $('openAdd').onclick = () => {
 function pick(m) {
 	const own = movies.find((x) => x.tmdb === m.tmdb)
 	if (own) { $('box').close(); return detail(own) }
-	const p = box(`<h2>${E(m.title)} <span class="n">${m.year ?? ''}</span></h2><p>${E((m.overview ?? '').slice(0, 260))}</p><div class="acts"><button class="primary" data-a>La he visto</button><button class="ghost" data-b>A Pendientes</button></div>`)
+	const p = box(`<h2>${E(m.title)} <span class="n">${m.year ?? ''}</span></h2><p>${E((m.overview ?? '').slice(0, 260))}</p><div class="acts"><button class="primary" data-a>Watched it</button><button class="ghost" data-b>Add to watchlist</button></div>`)
 	p.querySelector('[data-a]').onclick = () => askViewing(m.title, { day: today(), rating: null }, (c) => api('POST', 'movies', { tmdb: m.tmdb, ...c }))
-	p.querySelector('[data-b]').onclick = (e) => { e.target.disabled = true; run(async () => { try { await api('POST', 'movies', { tmdb: m.tmdb, watchlist: true }); $('box').close(); await load(); toast('Añadida a Pendientes') } finally { e.target.disabled = false } }) }
+	p.querySelector('[data-b]').onclick = (e) => { e.target.disabled = true; run(async () => { try { await api('POST', 'movies', { tmdb: m.tmdb, watchlist: true }); $('box').close(); await load(); toast('Added to watchlist') } finally { e.target.disabled = false } }) }
 }
 
 // ── copias y exportar ──
@@ -272,16 +272,16 @@ async function waitFill() {
 	if (setup.fillError) toast('IGDB: ' + setup.fillError, { err: true })
 }
 function openSettings() {
-	const st = (on) => `<span class="${on ? 'okk' : 'miss'}">${on ? 'Puesta' : 'Falta'}</span>`
-	const SHOW = { imdb: 'Nota de IMDb o IGDB', title: 'Título', year: 'Año', runtime: 'Duración (películas)', mine: 'Mi nota' }
-	const p = box(`<h2>Ajustes</h2>
-	<section><h3>Claves</h3><p>Se guardan en el servidor y aquí no se vuelven a mostrar.</p>
-	<form class="form" data-form="tmdb"><label class="full"><span>TMDb, para las películas ${st(setup?.tmdb)}</span><input type="password" name="tmdbKey" autocomplete="off" required placeholder="${setup?.tmdb ? 'Solo para cambiarla' : 'Clave de la API o token'}"></label><div class="full"><button class="primary">Guardar</button></div></form>
-	<form class="form" data-form="twitch" style="margin-top:16px"><span class="full lab"><span>Twitch, para los juegos (IGDB) ${st(setup?.igdb)}</span></span><label>ID de cliente<input name="twitchId" autocomplete="off" required></label><label>Secreto<input type="password" name="twitchSecret" autocomplete="off" required></label><div class="full"><button class="primary">Guardar</button></div></form></section>
-	<section class="sect"><h3>Qué se ve en los pósters</h3>${Object.entries(SHOW).map(([k, l]) => `<label class="check"><input type="checkbox" data-k="${k}"${S.show[k] ? ' checked' : ''}>${l}</label>`).join('')}</section>
-	<section class="sect"><h3>Importar de Backloggd</h3><p>El JSON que exporta la extensión Toolkittd. Los juegos que ya estén aquí no se tocan.</p><div class="acts"><button class="ghost" data-pick="backloggd">Elegir el JSON…</button></div></section>
-	<section class="sect"><h3>Exportar a Letterboxd</h3><p>Las películas, en el CSV de su importador. «Solo lo nuevo» deja fuera lo que ya exportaste o vino de allí.</p><div class="acts"><button class="primary" data-new>Solo lo nuevo</button><button class="ghost" data-all>Todo</button></div></section>
-	<section class="sect"><h3>Copia de seguridad</h3><p>Películas y juegos en un archivo. Al restaurar se sustituye todo (antes se guarda en el servidor una copia de lo que hay).</p><div class="acts"><button class="primary" data-backup>Descargar copia</button><button class="ghost" data-pick="restore">Restaurar…</button></div></section>
+	const st = (on) => `<span class="${on ? 'okk' : 'miss'}">${on ? 'Set' : 'Missing'}</span>`
+	const SHOW = { imdb: 'IMDb or IGDB rating', title: 'Title', year: 'Year', runtime: 'Runtime (movies)', mine: 'My rating' }
+	const p = box(`<h2>Settings</h2>
+	<section><h3>Keys</h3><p>They are kept on the server and never shown here again.</p>
+	<form class="form" data-form="tmdb"><label class="full"><span>TMDb, for movies ${st(setup?.tmdb)}</span><input type="password" name="tmdbKey" autocomplete="off" required placeholder="${setup?.tmdb ? 'Only to change it' : 'API key or token'}"></label><div class="full"><button class="primary">Save</button></div></form>
+	<form class="form" data-form="twitch" style="margin-top:16px"><span class="full lab"><span>Twitch, for games (IGDB) ${st(setup?.igdb)}</span></span><label>Client ID<input name="twitchId" autocomplete="off" required></label><label>Secret<input type="password" name="twitchSecret" autocomplete="off" required></label><div class="full"><button class="primary">Save</button></div></form></section>
+	<section class="sect"><h3>What posters show</h3>${Object.entries(SHOW).map(([k, l]) => `<label class="check"><input type="checkbox" data-k="${k}"${S.show[k] ? ' checked' : ''}>${l}</label>`).join('')}</section>
+	<section class="sect"><h3>Import from Backloggd</h3><p>The JSON exported by the Toolkittd extension. Games already here are left alone.</p><div class="acts"><button class="ghost" data-pick="backloggd">Choose the JSON…</button></div></section>
+	<section class="sect"><h3>Export to Letterboxd</h3><p>Your movies, as the CSV its importer takes. “Only new” leaves out what you already exported or what came from there.</p><div class="acts"><button class="primary" data-new>Only new</button><button class="ghost" data-all>Everything</button></div></section>
+	<section class="sect"><h3>Backup</h3><p>Movies and games in one file. Restoring replaces everything (the current data is saved on the server first).</p><div class="acts"><button class="primary" data-backup>Download backup</button><button class="ghost" data-pick="restore">Restore…</button></div></section>
 	<input type="file" accept=".json,application/json" hidden>`)
 	for (const f of p.querySelectorAll('form')) f.onsubmit = (e) => {
 		e.preventDefault()
@@ -292,7 +292,7 @@ function openSettings() {
 				await api('PATCH', 'settings', Object.fromEntries(new FormData(f)))
 				await settingsState()
 				openSettings()
-				toast('Clave guardada')
+				toast('Key saved')
 				if (f.dataset.form === 'twitch') void run(waitFill)
 			} finally { b.disabled = false }
 		})
@@ -300,10 +300,10 @@ function openSettings() {
 	p.onchange = (e) => { const k = e.target.dataset.k; if (k) { S.show[k] = e.target.checked; keep(); draw() } }
 	const letterboxd = (onlyNew) => run(async () => {
 		const r = await api('POST', 'export', { onlyNew })
-		if (!r.uids.length) return toast('No hay nada nuevo que exportar')
+		if (!r.uids.length) return toast('Nothing new to export')
 		download(`letterboxd-${today()}.csv`, r.csv, 'text/csv')
 		await api('POST', 'exported', { uids: r.uids })
-		toast(`${r.uids.length} visionados exportados`)
+		toast(`${r.uids.length} watches exported`)
 	})
 	p.querySelector('[data-new]').onclick = () => letterboxd(true)
 	p.querySelector('[data-all]').onclick = () => letterboxd(false)
@@ -313,16 +313,16 @@ function openSettings() {
 	for (const b of p.querySelectorAll('[data-pick]')) b.onclick = () => { mode = b.dataset.pick; file.value = ''; file.click() }
 	file.onchange = () => run(async () => {
 		let data
-		try { data = JSON.parse(await file.files[0].text()) } catch { throw new Error('Ese archivo no es un JSON') }
+		try { data = JSON.parse(await file.files[0].text()) } catch { throw new Error('That file is not JSON') }
 		if (mode === 'backloggd') {
 			const r = await api('POST', 'backloggd', { list: data })
-			toast(`${r.added} juegos importados${r.skipped ? `; ${r.skipped} ya estaban` : ''}`)
+			toast(`${r.added} games imported${r.skipped ? `; ${r.skipped} were already here` : ''}`)
 			await loadGames()
 			void run(waitFill)
-		} else confirmBox('¿Restaurar la copia?', `Se sustituye todo por la copia${data.date ? ' del ' + fday(data.date.slice(0, 10)) : ''}.`, 'Restaurar', async () => {
+		} else confirmBox('Restore this backup?', `Everything will be replaced by the backup${data.date ? ' from ' + fday(data.date.slice(0, 10)) : ''}.`, 'Restore', async () => {
 			const r = await api('POST', 'restore', data)
 			await Promise.all([load(), loadGames()])
-			toast(`Restauradas ${r.movies} películas y ${r.games} juegos`)
+			toast(`Restored ${r.movies} movies and ${r.games} games`)
 		})
 	})
 }

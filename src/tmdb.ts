@@ -6,12 +6,12 @@ export class Tmdb {
     language: string
     constructor(key: string, language: string) { this.key = key; this.language = language }
     async #get(path: string, params: Record<string, string>): Promise<any> {
-        if (!this.key) throw new Error('Falta la clave de TMDb')
+        if (!this.key) throw new Error('TMDb key missing')
         const bearer = this.key.length > 40, url = new URL('https://api.themoviedb.org/3' + path)
         for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v)
         if (!bearer) url.searchParams.set('api_key', this.key)
         const r = await fetch(url, { headers: bearer ? { authorization: `Bearer ${this.key}` } : {}, signal: AbortSignal.timeout(15000) })
-        if (!r.ok) throw new Error(`TMDb ha respondido ${r.status}`)
+        if (!r.ok) throw new Error(`TMDb answered ${r.status}`)
         return r.json()
     }
     async search(q: string) {

@@ -32,14 +32,14 @@ CREATE INDEX IF NOT EXISTS viewings_tmdb ON viewings(tmdb);
 const now = () => new Date().toISOString()
 
 export function checkDay(v: unknown): string {
-    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new InputError('La fecha no es válida')
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new InputError('Invalid date')
     const d = new Date(v + 'T12:00:00Z')
-    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) throw new InputError('La fecha no es válida')
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) throw new InputError('Invalid date')
     return v
 }
 export function checkRating(v: unknown): number | null {
     if (v === null || v === undefined || v === 0) return null
-    if (typeof v !== 'number' || v < 0.5 || v > 5 || !Number.isInteger(v * 2)) throw new InputError('La nota va de 0,5 a 5')
+    if (typeof v !== 'number' || v < 0.5 || v > 5 || !Number.isInteger(v * 2)) throw new InputError('Ratings go from 0.5 to 5')
     return v
 }
 
@@ -69,7 +69,7 @@ export class Store {
                 JSON.stringify(m.countries), m.language, JSON.stringify(m.directors), JSON.stringify(m.cast), m.poster, m.backdrop,
                 m.tmdbRating, this.rev(), now())
     }
-    #mustHave(tmdb: number) { if (!this.has(tmdb)) throw new InputError('Esa película no está') }
+    #mustHave(tmdb: number) { if (!this.has(tmdb)) throw new InputError('Movie not found') }
     setWatchlist(tmdb: number, on: boolean): void {
         this.#mustHave(tmdb)
         this.db.prepare('UPDATE movies SET watchlist=?, watchlist_at=?, rev=?, updated_at=? WHERE tmdb=?')
@@ -86,14 +86,14 @@ export class Store {
     }
     editViewing(uid: string, change: { day?: unknown; rating?: unknown }): void {
         const v = this.db.prepare('SELECT day, rating FROM viewings WHERE uid=? AND deleted=0').get(uid) as { day: string; rating: number | null } | undefined
-        if (!v) throw new InputError('Ese visionado no está')
+        if (!v) throw new InputError('Watch not found')
         this.db.prepare('UPDATE viewings SET day=?, rating=?, rev=?, updated_at=? WHERE uid=?').run(
             change.day === undefined ? v.day : checkDay(change.day),
             change.rating === undefined ? v.rating : checkRating(change.rating), this.rev(), now(), uid)
     }
     setDeleted(uid: string, deleted: boolean): void {
         const r = this.db.prepare('UPDATE viewings SET deleted=?, rev=?, updated_at=? WHERE uid=?').run(deleted ? 1 : 0, this.rev(), now(), uid)
-        if (!r.changes) throw new InputError('Ese visionado no está')
+        if (!r.changes) throw new InputError('Watch not found')
     }
     /** Quita la película entera; devuelve lo necesario para deshacerlo. */
     removeMovie(tmdb: number): { uids: string[]; watchlist: boolean } {
@@ -147,7 +147,7 @@ export class Store {
     /** Sustituye todo por la copia (o no cambia nada si la copia está mal). */
     restore(b: any): { movies: number; games: number } {
         if (b?.app !== 'k-log' || ![1, 2].includes(b.version) || !Array.isArray(b.movies) || !Array.isArray(b.viewings) ||
-            (b.version === 2 && !GAME_TABLES.every((t) => Array.isArray(b[t])))) throw new InputError('No es una copia de K-Log')
+            (b.version === 2 && !GAME_TABLES.every((t) => Array.isArray(b[t])))) throw new InputError('Not a K-Log backup')
         const rev = Number((this.db.prepare("SELECT value FROM meta WHERE key='rev'").get() as any)?.value ?? 0)
         const insert = (table: string, rows: any[]) => {
             const cols = (this.db.prepare(`PRAGMA table_info(${table})`).all() as any[]).map((c) => c.name as string)
@@ -175,7 +175,7 @@ export class Store {
                 this.db.prepare('UPDATE movies SET rev=?').run(r)
                 for (const t of ['viewings', 'games', 'plays']) this.db.prepare(`UPDATE ${t} SET rev=?`).run(r)
             })
-        } catch (e) { throw new InputError('La copia está dañada: ' + (e as Error).message) }
+        } catch (e) { throw new InputError('The backup is damaged: ' + (e as Error).message) }
         return { movies: b.movies.length, games: b.games?.length ?? 0 }
     }
 }
