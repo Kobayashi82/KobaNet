@@ -148,14 +148,16 @@ drive.{$DOMAIN} {
 # @drive:end
 
 # @klog:begin  (install.sh leaves this block out when KLOG isn't yes)
-# K-Log: films and games, behind Authelia. /sync/ without it: K-Movies can't pass its login; K-Log checks its key.
+# K-Log: films and games, behind Authelia. Without it: /sync/ (K-Movies can't pass its login; K-Log checks its key)
+# and /public/ (the read-only view, only if it's turned on in K-Log's Settings; K-Log only answers reads there).
 log.{$DOMAIN} {
 	import security_headers
 	encode zstd gzip
 	request_body {
 		max_size 64MB
 	}
-	handle /sync/* {
+	@klog_open path /sync/* /public /public/*
+	handle @klog_open {
 		request_header -Remote-User
 		request_header -Remote-Groups
 		reverse_proxy 127.0.0.1:4030

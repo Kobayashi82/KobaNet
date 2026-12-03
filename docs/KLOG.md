@@ -3,7 +3,8 @@
 Tu registro de **películas y juegos**, en `https://log.tudominio.net`: lo que has visto y jugado, con notas, diario,
 resumen y filtros. Las películas se sincronizan con **K-Movies** en los dos sentidos (historial y Pendientes).
 
-- Detrás de **Authelia**, como la página. Solo `/sync/` va sin Authelia: es por donde entra K-Movies, con su clave.
+- Detrás de **Authelia**, como la página. Sin Authelia solo van `/sync/` (por donde entra K-Movies, con su clave) y
+  `/public/` (la vista pública, si la enciendes).
 - El programa es el repo **K-Log** de tu Gitea; aquí se instala en `/opt/klog` y sus datos van en `/var/lib/klog`.
 - Gasta unos 60 MB de RAM. Los pósters y portadas se guardan en `/var/lib/klog/images` (unos 30–80 MB; no van en la
   copia: se vuelven a descargar).
@@ -32,7 +33,13 @@ En **⚙ Settings**:
 Y desde ahí mismo: importar los juegos de **Backloggd** (el JSON de la extensión Toolkittd), exportar las películas a
 **Letterboxd** y descargar o restaurar una copia.
 
-## 4. Conectar K-Movies
+## 4. La vista pública
+
+Para enseñárselo a alguien sin darle tu login: **Settings → Public page**. Queda en `https://log.tudominio.net/public/`,
+de solo lectura (ni añadir, ni editar, ni los ajustes), sin tus notas de texto y con lo que elijas: películas, juegos
+y tus notas de estrellas. Se pide a los buscadores que no la indexen. Apagada, esa dirección responde «no es pública».
+
+## 5. Conectar K-Movies
 
 En K-Movies, **Ajustes → K-Log**: dirección `https://log.tudominio.net` y la clave. **Conectar y sincronizar**.
 
@@ -41,13 +48,13 @@ En K-Movies, **Ajustes → K-Log**: dirección `https://log.tudominio.net` y la 
 - Después, mientras K-Movies está abierto, se sincroniza cada 30 s. Si cambias lo mismo en los dos sitios, gana lo
   último.
 
-## 5. Copias
+## 6. Copias
 
 La copia diaria del VPS ([COPIAS](COPIAS.md)) lleva `klog.db` y `config.json` (con las claves). Además, en la página:
 **Settings → Backup** descarga todo en un archivo, y **Restore** lo vuelve a poner (antes guarda una copia de lo que
 había en `/var/lib/klog/before-restore-….json`).
 
-## 6. Día a día
+## 7. Día a día
 
 | Qué | Cómo |
 |---|---|
@@ -56,7 +63,7 @@ había en `/var/lib/klog/before-restore-….json`).
 | Registro | `doas tail -f /var/log/klog.log` |
 | Actualizar el programa | `git pull` en KobaNet y `doas ./install.sh` (descarga la última versión de K-Log) |
 
-## 7. Problemas
+## 8. Problemas
 
 | Síntoma | Qué pasa |
 |---|---|
