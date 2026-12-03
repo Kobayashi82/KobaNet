@@ -1,0 +1,30 @@
+#!/sbin/openrc-run
+# KobaNet: K-Log (your films and games, synced with K-Movies) at https://log.<DOMAIN>, behind Authelia except /sync/
+# (K-Movies comes in with its own key). Code in /opt/klog (from the K-Log repo), data in /var/lib/klog.
+# Installed as /etc/init.d/klog by install.sh (docs/KLOG.md).
+
+name="klog"
+description="K-Log (log.<domain>)"
+supervisor=supervise-daemon
+command=/usr/bin/node
+command_args="--experimental-strip-types --disable-warning=ExperimentalWarning /opt/klog/src/server.ts"
+command_user="klog:klog"
+directory=/opt/klog
+output_log=/var/log/klog.log
+error_log=/var/log/klog.log
+respawn_delay=5
+respawn_max=0
+
+# -- Only the domain from projectai.conf: K-Log's keys live in its own /var/lib/klog/config.json.
+DOMAIN=$(sed -n 's/^DOMAIN=//p' /etc/projectai/projectai.conf 2>/dev/null)
+export NODE_ENV=production PORT=4030 KLOG_DATA=/var/lib/klog KLOG_HOST="log.$DOMAIN"
+
+depend() {
+	need net
+	after projectai-caddy
+}
+
+start_pre() {
+	checkpath -d -o klog:klog -m 0700 /var/lib/klog
+	checkpath -f -o klog:klog -m 0640 /var/log/klog.log
+}

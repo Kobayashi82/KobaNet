@@ -62,7 +62,8 @@ Todas van al principio; después instala solo.
 | 7 | **Gitea** | Opcional. Tu usuario, el mismo que en el Gitea de casa ([GITEA](GITEA.md)). |
 | 8 | **Vaultwarden** | Opcional. No pregunta nada más ([VAULTWARDEN](VAULTWARDEN.md)). |
 | 9 | **FileBrowser** | Opcional. No pregunta nada más ([FILEBROWSER](FILEBROWSER.md)). |
-| 10 | Avisos por **Telegram** | Opcional. Casi al final te pide los datos de la cuenta ([AVISOS](AVISOS.md#telegram)). |
+| 10 | **K-Log** | Opcional. No pregunta nada más; sus claves se ponen en su página ([KLOG](KLOG.md)). |
+| 11 | Avisos por **Telegram** | Opcional. Casi al final te pide los datos de la cuenta ([AVISOS](AVISOS.md#telegram)). |
 
 Lo guarda en `/etc/projectai/projectai.conf` y no lo vuelve a preguntar. Después instala los paquetes, cierra el SSH
 (solo tu usuario, solo con llave), monta WireGuard, Authelia, Caddy, la página y lo que hayas elegido, y deja

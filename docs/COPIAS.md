@@ -20,7 +20,7 @@ VPS, cada noche a las 02:00                         PC, cada día a las 12:00 y 
 ## Qué guarda
 
 Toda la configuración y los datos: el túnel, los usuarios y secretos de la web, los servicios de la página, el
-correo con todos sus mensajes, la base de datos de Gitea, la de Vaultwarden, los ajustes del webmail y de FileBrowser,
+correo con todos sus mensajes, la base de datos de Gitea, la de Vaultwarden, la de K-Log con sus claves, los ajustes del webmail y de FileBrowser,
 y las claves SSH del servidor (así el PC no avisa de que «ha cambiado la huella»).
 
 **No guarda:**

@@ -32,6 +32,8 @@ paths="$paths etc/gitea var/lib/gitea/db"
 paths="$paths etc/conf.d/vaultwarden var/lib/vaultwarden"
 # -- FileBrowser: its settings and users only. Its files (/srv/archivos, the disk image) are not copied: chosen so.
 paths="$paths var/lib/filebrowser"
+# -- K-Log: its database and keys (the posters are downloaded again).
+paths="$paths var/lib/klog/klog.db var/lib/klog/config.json"
 
 work=$(mktemp -d /var/tmp/projectai-backup.XXXXXX)
 trap 'rm -rf "$work"' EXIT

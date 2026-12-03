@@ -38,6 +38,7 @@ tus contraseñas y una carpeta de archivos, todo en el mismo VPS.
 | [GITEA](docs/GITEA.md) | Una copia de tus repos del Gitea de casa |
 | [VAULTWARDEN](docs/VAULTWARDEN.md) | Tus contraseñas, con las apps de Bitwarden |
 | [FILEBROWSER](docs/FILEBROWSER.md) | Una carpeta de archivos en `drive.tudominio.net` |
+| [KLOG](docs/KLOG.md) | Tus películas y juegos en `log.tudominio.net`, sincronizado con K-Movies |
 | [COPIAS](docs/COPIAS.md) | Las copias de seguridad diarias y cómo restaurar en un VPS nuevo |
 | [AVISOS](docs/AVISOS.md) | Avisos por correo y Telegram, y actualizaciones automáticas |
 

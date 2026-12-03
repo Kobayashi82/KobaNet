@@ -147,5 +147,25 @@ drive.{$DOMAIN} {
 }
 # @drive:end
 
+# @klog:begin  (install.sh leaves this block out when KLOG isn't yes)
+# K-Log: films and games, behind Authelia. /sync/ without it: K-Movies can't pass its login; K-Log checks its key.
+log.{$DOMAIN} {
+	import security_headers
+	encode zstd gzip
+	request_body {
+		max_size 64MB
+	}
+	handle /sync/* {
+		request_header -Remote-User
+		request_header -Remote-Groups
+		reverse_proxy 127.0.0.1:4030
+	}
+	handle {
+		import authelia
+		reverse_proxy 127.0.0.1:4030
+	}
+}
+# @klog:end
+
 # Services at <subdominio>.mydomain.net (added from the page):
 # @hub:sites

@@ -1,0 +1,66 @@
+# K-Log
+
+Tu registro de **películas y juegos**, en `https://log.tudominio.net`: lo que has visto y jugado, con notas, diario,
+resumen y filtros. Las películas se sincronizan con **K-Movies** en los dos sentidos (historial y Pendientes).
+
+- Detrás de **Authelia**, como la página. Solo `/sync/` va sin Authelia: es por donde entra K-Movies, con su clave.
+- El programa es el repo **K-Log** de tu Gitea; aquí se instala en `/opt/klog` y sus datos van en `/var/lib/klog`.
+- Gasta unos 60 MB de RAM. Los pósters y portadas se guardan en `/var/lib/klog/images` (unos 30–80 MB; no van en la
+  copia: se vuelven a descargar).
+
+## 1. Antes de instalar
+
+1. **DNS:** en Namecheap, un `CNAME` `log` → `tudominio.net` (si no tienes el comodín `*`).
+2. **El código:** el instalador lo descarga de `https://gitea.tudominio.net/Kobayashi82/K-Log.git`, así que el repo
+   tiene que estar en el Gitea del VPS (espejo del de casa, [GITEA](GITEA.md)) y ser **público**. Para usar otro sitio:
+   `KLOG_REPO=…` en `/etc/projectai/projectai.conf`. Si no puede descargarlo y ya estaba instalado, sigue con lo que hay.
+
+## 2. El instalador
+
+Pregunta **10**: «¿Montar K-Log aquí?». No pregunta nada más. Las claves se ponen después, desde la propia página.
+
+## 3. Después, en la página
+
+En **⚙ Settings**:
+
+| Qué | Para qué | Dónde se saca |
+|---|---|---|
+| **TMDb** | Añadir películas | [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) (la misma que en K-Movies) |
+| **Twitch** (ID de cliente y secreto) | Los juegos (IGDB) | [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps): aplicación nueva, tipo **Confidencial**, URL de redirección `http://localhost` (hace falta tener la verificación en dos pasos en Twitch) |
+| **K-Movies** → *Create sync key* | La sincronización | Se enseña una vez: cópiala a K-Movies |
+
+Y desde ahí mismo: importar los juegos de **Backloggd** (el JSON de la extensión Toolkittd), exportar las películas a
+**Letterboxd** y descargar o restaurar una copia.
+
+## 4. Conectar K-Movies
+
+En K-Movies, **Ajustes → K-Log**: dirección `https://log.tudominio.net` y la clave. **Conectar y sincronizar**.
+
+- La primera vez guarda antes una copia de tu biblioteca (`kmovies-before-klog.db`, en la carpeta de datos de
+  K-Movies) y enlaza cada visionado con el mismo de la web (misma película y mismo día): no se duplica nada.
+- Después, mientras K-Movies está abierto, se sincroniza cada 30 s. Si cambias lo mismo en los dos sitios, gana lo
+  último.
+
+## 5. Copias
+
+La copia diaria del VPS ([COPIAS](COPIAS.md)) lleva `klog.db` y `config.json` (con las claves). Además, en la página:
+**Settings → Backup** descarga todo en un archivo, y **Restore** lo vuelve a poner (antes guarda una copia de lo que
+había en `/var/lib/klog/before-restore-….json`).
+
+## 6. Día a día
+
+| Qué | Cómo |
+|---|---|
+| Estado | `rc-service klog status` |
+| Reiniciar | `doas rc-service klog restart` |
+| Registro | `doas tail -f /var/log/klog.log` |
+| Actualizar el programa | `git pull` en KobaNet y `doas ./install.sh` (descarga la última versión de K-Log) |
+
+## 7. Problemas
+
+| Síntoma | Qué pasa |
+|---|---|
+| K-Movies dice «K-Log no acepta esa clave» | Se creó una clave nueva en la página: pon la nueva en K-Movies. |
+| K-Movies dice «En esa dirección no hay un K-Log» | La dirección está mal, o Caddy no deja pasar `/sync/` sin Authelia (mira `/etc/projectai/Caddyfile`). |
+| Los juegos salen sin portada | Falta la clave de Twitch, o Twitch la ha caducado: ponla otra vez en Settings. |
+| El instalador no puede descargar K-Log | El repo no está en el Gitea del VPS o es privado (ver el punto 1). |
