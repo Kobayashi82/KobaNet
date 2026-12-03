@@ -45,8 +45,12 @@ sh ./install.sh
 
 say "3/3 · Otra vez la copia, ya con los usuarios de los servicios"
 stop_all
+# -- K-Log was started by install.sh with an empty database: stopped, and its leftovers (-wal/-shm) out, so they
+# -- can't be mixed with the database from the backup.
+rc-service -q klog stop 2>/dev/null || true
+rm -f /var/lib/klog/klog.db-wal /var/lib/klog/klog.db-shm
 tar -xzpf "$archive" -C / --exclude ./BACKUP-INFO.txt --exclude ./BACKUP-PACKAGES.txt
-for svc in projectai-authelia projectai-hub projectai-caddy maddy gitea vaultwarden php-fpm84 filebrowser; do
+for svc in projectai-authelia projectai-hub projectai-caddy maddy gitea vaultwarden php-fpm84 filebrowser klog; do
     rc-update show default 2>/dev/null | grep -qw "$svc" || continue
     rc-service "$svc" restart >/dev/null 2>&1 || rc-service "$svc" start >/dev/null 2>&1 || printf '  ! %s no arranca\n' "$svc"
 done
