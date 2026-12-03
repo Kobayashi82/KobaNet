@@ -200,7 +200,7 @@ function pickGame(g) {
 				if (RESULTS.includes(status)) await api('POST', `games/${g.igdb}/plays`, { result: status, finished: day || null, platform: g.platforms.includes(6) ? 6 : g.platforms[0] ?? null })
 				$('box').close()
 				await loadGames()
-				gameDetail(games.find((x) => x.igdb === g.igdb))
+				toast(`${g.name}: added`)
 			} finally { e.target.disabled = false }
 		})
 	}
