@@ -9,7 +9,7 @@ const plat = (id) => platformNames[id] ?? `Platform ${id}`
 const dot = (s) => `<i class="dot" style="background:${STATUS[s][1]}"></i>`
 const hrsTxt = (h) => h.toLocaleString('en-GB', { maximumFractionDigits: 1 }) + ' h'
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-const gcover = (g) => (g.cover ? `<img loading="lazy" alt="" src="${E(cover(g))}">` : `<span class="ph">${E(g.name)}</span>`)
+const gcover = (g) => (g.cover ? `<img decoding="async" alt="" src="${E(cover(g))}">` : `<span class="ph">${E(g.name)}</span>`)
 
 async function loadGames() {
 	const r = await api('GET', 'games')
@@ -58,7 +58,7 @@ function gameDiary(L) {
 	let month = '', h = ''
 	for (const e of ev) {
 		if (e.day.slice(0, 7) !== month) { month = e.day.slice(0, 7); h += `<h2 class="mon">${E(new Date(month + '-15T12:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}</h2>` }
-		h += `<button class="row" data-g="${e.g.igdb}"><span class="day">${+e.day.slice(8)}</span>${e.g.cover ? `<img loading="lazy" alt="" src="${E(cover(e.g))}">` : '<span class="noimg"></span>'}<span class="tt">${E(e.g.name)}<small>${[STATUS[e.p.result][0], e.p.platform && plat(e.p.platform), e.p.hours && hrsTxt(e.p.hours), !e.p.finished && 'started'].filter(Boolean).map(E).join(' · ')}</small></span>${starText(e.g.rating)}</button>`
+		h += `<button class="row" data-g="${e.g.igdb}"><span class="day">${+e.day.slice(8)}</span>${e.g.cover ? `<img decoding="async" alt="" src="${E(cover(e.g))}">` : '<span class="noimg"></span>'}<span class="tt">${E(e.g.name)}<small>${[STATUS[e.p.result][0], e.p.platform && plat(e.p.platform), e.p.hours && hrsTxt(e.p.hours), !e.p.finished && 'started'].filter(Boolean).map(E).join(' · ')}</small></span>${starText(e.g.rating)}</button>`
 	}
 	return h
 }
