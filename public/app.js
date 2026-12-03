@@ -17,6 +17,8 @@ try { saved = JSON.parse(localStorage.getItem('klog') ?? '{}') } catch { /* sin 
 const S = { kind: 'movies', tab: 'seen', gtab: '', view: 'grid', sort: 'date', desc: true, gsort: 'added', gdesc: true, sizes: { grid: 4, diary: 4 }, show: { imdb: true, title: true, year: true, runtime: false, mine: true }, ...saved }
 const keep = () => { try { localStorage.setItem('klog', JSON.stringify(S)) } catch { /* da igual */ } }
 let movies = [], F = {}, current = null, curGame = null, setup = null
+// -- La vista pública (/public/): solo lectura; lo que no se puede usar lo esconde app.css (body.pub).
+const PUB = location.pathname.startsWith('/public')
 
 async function api(method, path, data) {
 	const r = await fetch('api/' + path, { method, headers: { 'x-klog': '1', 'content-type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) })
@@ -278,6 +280,8 @@ function openSettings() {
 	<section><h3>Keys</h3><p>They are kept on the server and never shown here again.</p>
 	<form class="form" data-form="tmdb"><label class="full"><span>TMDb, for movies ${st(setup?.tmdb)}</span><input type="password" name="tmdbKey" autocomplete="off" required placeholder="${setup?.tmdb ? 'Only to change it' : 'API key or token'}"></label><div class="full"><button class="primary">Save</button></div></form>
 	<form class="form" data-form="twitch" style="margin-top:16px"><span class="full lab"><span>Twitch, for games (IGDB) ${st(setup?.igdb)}</span></span><label>Client ID<input name="twitchId" autocomplete="off" required placeholder="${setup?.igdb ? 'Only to change it' : ''}"></label><label>Secret<input type="password" name="twitchSecret" autocomplete="off" required placeholder="${setup?.igdb ? 'Only to change it' : ''}"></label><div class="full"><button class="primary">Save</button></div></form></section>
+	<section class="sect"><h3>Public page</h3><p>A read-only copy anyone can open without logging in: <a class="link" target="_blank" rel="noreferrer" href="${E(location.origin)}/public/">${E(location.origin)}/public/</a> (search engines are asked not to index it). Your text notes are never shown.</p>
+	${[['enabled', 'Public page on'], ['movies', 'Show movies'], ['games', 'Show games'], ['ratings', 'Show my ratings']].map(([k, l]) => `<label class="check"><input type="checkbox" data-pub="${k}"${setup?.public?.[k] ? ' checked' : ''}>${l}</label>`).join('')}</section>
 	<section class="sect"><h3>K-Movies</h3><p>${setup?.kmovies ? (setup.kmoviesAt ? 'Connected. Last sync: ' + E(new Date(setup.kmoviesAt).toLocaleString('en-GB')) + '.' : 'There is a key, but K-Movies has not synced yet.') : 'Not connected.'} In K-Movies, Settings → K-Log: address <b>${E(location.origin)}</b> and a sync key.</p><div class="acts"><button class="ghost" data-synckey>${setup?.kmovies ? 'New sync key…' : 'Create sync key'}</button></div><div data-keyout></div></section>
 	<section class="sect"><h3>What posters show</h3>${Object.entries(SHOW).map(([k, l]) => `<label class="check"><input type="checkbox" data-k="${k}"${S.show[k] ? ' checked' : ''}>${l}</label>`).join('')}</section>
 	<section class="sect"><h3>Import from Backloggd</h3><p>The JSON exported by the Toolkittd extension. Games already here are left alone.</p><div class="acts"><button class="ghost" data-pick="backloggd">Choose the JSON…</button></div></section>
@@ -309,7 +313,11 @@ function openSettings() {
 		box_.scrollIntoView({ block: 'center' })
 	}
 	p.querySelector('[data-synckey]').onclick = () => (setup?.kmovies ? confirmBox('Create a new sync key?', 'K-Movies stops syncing until you enter the new key there.', 'Create', newKey) : run(newKey))
-	p.onchange = (e) => { const k = e.target.dataset.k; if (k) { S.show[k] = e.target.checked; keep(); draw() } }
+	p.onchange = (e) => {
+		const k = e.target.dataset.k, pk = e.target.dataset.pub
+		if (k) { S.show[k] = e.target.checked; keep(); draw() }
+		if (pk) run(async () => { setup = await api('PATCH', 'settings', { public: { [pk]: e.target.checked } }); toast(pk === 'enabled' ? (e.target.checked ? 'Public page on' : 'Public page off') : 'Saved') })
+	}
 	const letterboxd = (onlyNew) => run(async () => {
 		const r = await api('POST', 'export', { onlyNew })
 		if (!r.uids.length) return toast('Nothing new to export')
@@ -394,4 +402,15 @@ for (const id of ['detail', 'box']) {
 let seenAt = Date.now()
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - seenAt > 60000) { seenAt = Date.now(); run(async () => { await Promise.all([load(), loadGames()]) }) } })
 // -- Cuando games.js ya está cargado (los dos van con defer).
-document.addEventListener('DOMContentLoaded', () => run(async () => { await Promise.all([load(), loadGames()]); drawFilters(); await settingsState() }))
+document.addEventListener('DOMContentLoaded', () => run(async () => {
+	if (PUB) {
+		const v = await api('GET', 'public')
+		document.body.classList.add('pub')
+		document.body.classList.toggle('norate', !v.ratings)
+		// -- Si solo se enseña una de las dos, sin selector.
+		if (!v.movies || !v.games) { $('kinds').hidden = true; S.kind = v.movies ? 'movies' : 'games' }
+	}
+	await Promise.all([load(), loadGames()])
+	drawFilters()
+	if (!PUB) await settingsState()
+}))

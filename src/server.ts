@@ -115,7 +115,7 @@ async function fillGames() {
         }
     } catch (e) { fillError = (e as Error).message; console.error('IGDB:', fillError) } finally { filling = false }
 }
-async function saveConfig(change: Record<string, string>) {
+async function saveConfig(change: Record<string, unknown>) {
     Object.assign(cfg, change)
     const tmp = `${cfgFile}.part`
     await writeFile(tmp, JSON.stringify(cfg, null, 2), { mode: 0o600 })
@@ -144,7 +144,15 @@ async function syncApi(req: http.IncomingMessage, url: URL): Promise<unknown> {
     }
     return undefined
 }
+// -- La vista pública (/public/): solo lectura, sin Authelia. Qué enseña se elige en Settings.
+const PUBLIC = { enabled: false, movies: true, games: true, ratings: true }
+const pub = (): typeof PUBLIC => ({ ...PUBLIC, ...(cfg.public ?? {}) })
 async function settings(b: any): Promise<string | undefined> {
+    if (b.public !== undefined) {
+        const v = { ...pub() }
+        for (const k of Object.keys(PUBLIC) as (keyof typeof PUBLIC)[]) if (typeof b.public?.[k] === 'boolean') v[k] = b.public[k]
+        await saveConfig({ public: v })
+    }
     // -- Una clave nueva para K-Movies: se enseña una vez y la anterior deja de valer.
     if (b.newSyncKey === true) {
         const k = randomBytes(24).toString('base64url')
@@ -192,7 +200,7 @@ async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
     if (p[0] === 'settings') {
         const syncKey = m === 'PATCH' ? await settings(await body(req)) : undefined
         if (m === 'GET' || m === 'PATCH') return { tmdb: !!tmdb.key, igdb: igdb.ready, missing: store.games.missing().length, filling, fillError,
-            kmovies: !!cfg.syncHash, kmoviesAt: (store.db.prepare("SELECT value FROM meta WHERE key='kmovies_at'").get() as any)?.value ?? null, syncKey }
+            public: pub(), kmovies: !!cfg.syncHash, kmoviesAt: (store.db.prepare("SELECT value FROM meta WHERE key='kmovies_at'").get() as any)?.value ?? null, syncKey }
     }
     if (p[0] === 'games' && p.length === 1) {
         if (m === 'GET') return store.games.list()
@@ -247,6 +255,46 @@ async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
     return undefined
 }
 
+function sendImage(res: http.ServerResponse, b: Buffer, file: string, scope: string) {
+    res.writeHead(200, { ...HEADERS, 'content-type': file.endsWith('png') ? 'image/png' : 'image/jpeg', 'cache-control': `${scope}, max-age=31536000, immutable` }).end(b)
+}
+async function sendFile(req: http.IncomingMessage, res: http.ServerResponse, f: [string, string], extra: Record<string, string> = {}) {
+    const b = await readFile(join(root, 'public', f[0])), tag = `"${createHash('sha1').update(b).digest('hex')}"`
+    if (req.headers['if-none-match'] === tag) return void res.writeHead(304).end()
+    res.writeHead(200, { ...HEADERS, ...extra, 'content-type': f[1], 'cache-control': 'no-cache', etag: tag }).end(b)
+}
+const IMG = /^\/img\/(w92|w342|w780|t_cover_small|t_cover_big|t_720p)\/([A-Za-z0-9_-]+\.(?:jpg|png))$/
+
+/** /public/…: solo GET y solo lo que se ha elegido enseñar (sin notas de texto, ni ajustes, ni claves). */
+async function publicView(req: http.IncomingMessage, res: http.ServerResponse, path: string, json: (c: number, v: unknown) => void) {
+    const robots = { 'x-robots-tag': 'noindex, nofollow' }
+    const v = pub()
+    if (!v.enabled) return void res.writeHead(404, { ...HEADERS, ...robots, 'content-type': 'text/plain; charset=utf-8' }).end('This page is not public.')
+    if (req.method !== 'GET' && req.method !== 'HEAD') return json(405, { error: 'Read only' })
+    if (path === '/api/public') return json(200, v)
+    if (path === '/api/movies') {
+        if (!v.movies) return json(200, [])
+        return json(200, store.list().map((m) => ({ ...m, viewings: m.viewings.map((x) => ({ ...x, rating: v.ratings ? x.rating : null })) })))
+    }
+    if (path === '/api/games') {
+        if (!v.games) return json(200, { platforms: {}, games: [] })
+        const g = store.games.list()
+        return json(200, { ...g, games: g.games.map((x) => ({ ...x, note: null, rating: v.ratings ? x.rating : null })) })
+    }
+    const img = path.match(IMG)
+    if (img) {
+        // -- Solo imágenes de lo que hay en la lista: nadie puede usar esto para descargar otras.
+        const id = img[2].slice(0, -4)
+        const ours = img[1].startsWith('t_') ? v.games && store.db.prepare('SELECT 1 FROM games WHERE deleted=0 AND (cover=? OR art=?)').get(id, id)
+            : v.movies && store.db.prepare('SELECT 1 FROM movies WHERE poster=? OR backdrop=?').get('/' + img[2], '/' + img[2])
+        if (!ours) return json(404, { error: 'Not found' })
+        return sendImage(res, await image(img[1], img[2]), img[2], 'public')
+    }
+    const f = FILES[path]
+    if (!f) return json(404, { error: 'Not found' })
+    return sendFile(req, res, f, robots)
+}
+
 http.createServer(async (req, res) => {
     const json = (code: number, v: unknown) => void res.writeHead(code, { ...HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(v))
     try {
@@ -258,21 +306,18 @@ http.createServer(async (req, res) => {
             const r = await syncApi(req, url)
             return r === undefined ? json(404, { error: 'Not found' }) : json(200, r)
         }
+        if (url.pathname === '/public') return void res.writeHead(308, { location: '/public/' }).end()
+        if (url.pathname.startsWith('/public/')) return await publicView(req, res, url.pathname.slice(7), json)
         if (req.method !== 'GET' && req.headers['x-klog'] !== '1') return json(403, { error: 'Not allowed' })
         if (url.pathname.startsWith('/api/')) {
             const r = await api(req, url)
             return r === undefined ? json(404, { error: 'Not found' }) : json(200, r)
         }
-        const img = url.pathname.match(/^\/img\/(w92|w342|w780|t_cover_small|t_cover_big|t_720p)\/([A-Za-z0-9_-]+\.(?:jpg|png))$/)
-        if (img) {
-            const b = await image(img[1], img[2])
-            return void res.writeHead(200, { ...HEADERS, 'content-type': img[2].endsWith('png') ? 'image/png' : 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable' }).end(b)
-        }
+        const img = url.pathname.match(IMG)
+        if (img) return sendImage(res, await image(img[1], img[2]), img[2], 'private')
         const f = FILES[url.pathname]
         if (!f) return json(404, { error: 'Not found' })
-        const b = await readFile(join(root, 'public', f[0])), tag = `"${createHash('sha1').update(b).digest('hex')}"`
-        if (req.headers['if-none-match'] === tag) return void res.writeHead(304).end()
-        res.writeHead(200, { ...HEADERS, 'content-type': f[1], 'cache-control': 'no-cache', etag: tag }).end(b)
+        await sendFile(req, res, f)
     } catch (e) {
         const known = e instanceof InputError || e instanceof IgdbError
         if (!known) console.error(req.method, req.url?.split('?')[0], (e as Error).message)

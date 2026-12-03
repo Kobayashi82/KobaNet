@@ -155,3 +155,11 @@ dialog::backdrop { background: #000c; }
 	.dt h2 { font-size: 20px; }
 	.br { grid-template-columns: 100px 1fr 34px; }
 }
+
+/* -- Vista pública: solo lectura. */
+body.pub #openAdd, body.pub #openSettings, body.pub [data-edit], body.pub [data-del], body.pub [data-watch], body.pub [data-pend],
+body.pub [data-remove], body.pub [data-pedit], body.pub [data-pdel], body.pub [data-play], body.pub [data-gremove], body.pub .priv,
+body.pub [data-note] { display: none !important; }
+body.pub [data-status], body.pub #detail .stars { pointer-events: none; }
+body.pub.norate .mine { display: none !important; }
+body.pub #detail [data-status]:not(.on) { display: none; }
