@@ -66,3 +66,43 @@ test('copia y restauración; una dañada no cambia nada', () => {
     assert.throws(() => s.restore(bad), InputError)
     assert.equal(s.list().length, 1)
 })
+
+const game = (igdb: number) => ({ igdb, name: 'G' + igdb, slug: 'g', releaseDate: null, year: 2020, summary: null, genres: [], platforms: [6], companies: [], cover: null, art: null, igdbRating: null })
+test('juegos: la última partida manda en el estado', () => {
+    const s = new Store(':memory:'), g = s.games
+    g.add(game(1), 'backlog', null)
+    const a = g.addPlay(1, { result: 'dropped', finished: '2023-01-01', platform: 130, playedOn: 6 })
+    g.syncStatus(a)
+    assert.equal(g.list().games[0].status, 'dropped')
+    const b = g.addPlay(1, { result: 'done', finished: '2026-01-01', hours: 20.5, full: true })
+    g.syncStatus(b)
+    assert.equal(g.list().games[0].status, 'done')
+    g.editPlay(a, { result: 'shelved' })
+    g.syncStatus(a)
+    assert.equal(g.list().games[0].status, 'done')
+    assert.throws(() => g.addPlay(1, { result: 'wish' }), InputError)
+    assert.throws(() => g.addPlay(1, { result: 'done', started: '2026-02-01', finished: '2026-01-01' }), InputError)
+})
+test('Backloggd: estados, notas y sin duplicar', () => {
+    const s = new Store(':memory:'), g = s.games
+    const x = (id: string, log: object, plays: object[]) => ({ id, name: 'J' + id, game_log: { status: 'completed', rating: 7, is_play: true, is_playing: false, is_backlog: false, is_wishlist: false, ...log }, playthroughs: Object.fromEntries(plays.map((p, i) => [i, p])) })
+    const data = [x('1', { status: 'retired' }, [{ created_at: 'Aug 30 2026', platform: 130, played_platform: 6 }]), x('2', { is_play: false, is_playing: true, rating: 0 }, [])]
+    assert.deepEqual(g.importBackloggd(data), { added: 2, skipped: 0 })
+    assert.deepEqual(g.importBackloggd(data), { added: 0, skipped: 2 })
+    const [a, b] = g.list().games
+    assert.deepEqual([a.status, a.rating, a.addedAt.slice(0, 10), a.plays[0].platform, a.plays[0].playedOn], ['endless', 3.5, '2026-08-30', 130, 6])
+    assert.deepEqual([b.status, b.rating], ['playing', null])
+    assert.throws(() => g.importBackloggd([{ a: 1 }]), InputError)
+})
+test('la copia incluye los juegos; una antigua no los toca', () => {
+    const s = new Store(':memory:')
+    s.games.add(game(1), 'done', 5)
+    s.games.addPlay(1, { result: 'done' })
+    const b = JSON.parse(JSON.stringify(s.backup()))
+    s.games.add(game(2), 'wish', null)
+    s.restore({ app: 'k-log', version: 1, movies: [], viewings: [] })
+    assert.equal(s.games.list().games.length, 2)
+    s.restore(b)
+    assert.equal(s.games.list().games.length, 1)
+    assert.equal(s.games.list().games[0].plays.length, 1)
+})

@@ -2,6 +2,7 @@
 // se quedan como marca (deleted) y todo cambio lleva un número de revisión creciente (rev).
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
+import { GAME_TABLES, Games, checkStatus } from './games.ts'
 
 export interface MovieData {
     tmdb: number; imdb: string | null; title: string; originalTitle: string | null; year: number | null
@@ -44,16 +45,18 @@ export function checkRating(v: unknown): number | null {
 
 export class Store {
     db: DatabaseSync
+    games: Games
     constructor(path: string) {
         this.db = new DatabaseSync(path)
         this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000')
         this.db.exec(SCHEMA)
+        this.games = new Games(this)
     }
     tx<T>(fn: () => T): T {
         this.db.exec('BEGIN IMMEDIATE')
         try { const r = fn(); this.db.exec('COMMIT'); return r } catch (e) { this.db.exec('ROLLBACK'); throw e }
     }
-    #rev(): number {
+    rev(): number {
         this.db.exec("INSERT INTO meta VALUES ('rev','1') ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1")
         return Number((this.db.prepare("SELECT value FROM meta WHERE key='rev'").get() as { value: string }).value)
     }
@@ -64,19 +67,19 @@ export class Store {
             ON CONFLICT(tmdb) DO NOTHING`)
             .run(m.tmdb, m.imdb, m.title, m.originalTitle, m.year, m.releaseDate, m.runtime, m.overview, JSON.stringify(m.genres),
                 JSON.stringify(m.countries), m.language, JSON.stringify(m.directors), JSON.stringify(m.cast), m.poster, m.backdrop,
-                m.tmdbRating, this.#rev(), now())
+                m.tmdbRating, this.rev(), now())
     }
     #mustHave(tmdb: number) { if (!this.has(tmdb)) throw new InputError('Esa película no está') }
     setWatchlist(tmdb: number, on: boolean): void {
         this.#mustHave(tmdb)
         this.db.prepare('UPDATE movies SET watchlist=?, watchlist_at=?, rev=?, updated_at=? WHERE tmdb=?')
-            .run(on ? 1 : 0, on ? now() : null, this.#rev(), now(), tmdb)
+            .run(on ? 1 : 0, on ? now() : null, this.rev(), now(), tmdb)
     }
     addViewing(tmdb: number, day: unknown, rating: unknown, source = 'web', exported = false): string {
         this.#mustHave(tmdb)
         const d = checkDay(day), r = checkRating(rating), uid = randomUUID(), t = now()
         this.db.prepare('INSERT INTO viewings (uid,tmdb,day,rating,source,exported_at,rev,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
-            .run(uid, tmdb, d, r, source, exported ? t : null, this.#rev(), t, t)
+            .run(uid, tmdb, d, r, source, exported ? t : null, this.rev(), t, t)
         // Verla la saca de Pendientes.
         if ((this.db.prepare('SELECT watchlist w FROM movies WHERE tmdb=?').get(tmdb) as { w: number }).w) this.setWatchlist(tmdb, false)
         return uid
@@ -86,10 +89,10 @@ export class Store {
         if (!v) throw new InputError('Ese visionado no está')
         this.db.prepare('UPDATE viewings SET day=?, rating=?, rev=?, updated_at=? WHERE uid=?').run(
             change.day === undefined ? v.day : checkDay(change.day),
-            change.rating === undefined ? v.rating : checkRating(change.rating), this.#rev(), now(), uid)
+            change.rating === undefined ? v.rating : checkRating(change.rating), this.rev(), now(), uid)
     }
     setDeleted(uid: string, deleted: boolean): void {
-        const r = this.db.prepare('UPDATE viewings SET deleted=?, rev=?, updated_at=? WHERE uid=?').run(deleted ? 1 : 0, this.#rev(), now(), uid)
+        const r = this.db.prepare('UPDATE viewings SET deleted=?, rev=?, updated_at=? WHERE uid=?').run(deleted ? 1 : 0, this.rev(), now(), uid)
         if (!r.changes) throw new InputError('Ese visionado no está')
     }
     /** Quita la película entera; devuelve lo necesario para deshacerlo. */
@@ -137,12 +140,14 @@ export class Store {
         this.tx(() => { const s = this.db.prepare('UPDATE viewings SET exported_at=? WHERE uid=?'); for (const u of uids) s.run(now(), u) })
     }
     backup() {
-        return { app: 'k-log', version: 1, date: now(), meta: this.db.prepare('SELECT * FROM meta').all(),
-            movies: this.db.prepare('SELECT * FROM movies').all(), viewings: this.db.prepare('SELECT * FROM viewings').all() }
+        return { app: 'k-log', version: 2, date: now(), meta: this.db.prepare('SELECT * FROM meta').all(),
+            movies: this.db.prepare('SELECT * FROM movies').all(), viewings: this.db.prepare('SELECT * FROM viewings').all(),
+            ...Object.fromEntries(GAME_TABLES.map((t) => [t, this.db.prepare(`SELECT * FROM ${t}`).all()])) }
     }
     /** Sustituye todo por la copia (o no cambia nada si la copia está mal). */
-    restore(b: any): { movies: number; viewings: number } {
-        if (b?.app !== 'k-log' || b.version !== 1 || !Array.isArray(b.movies) || !Array.isArray(b.viewings)) throw new InputError('No es una copia de K-Log')
+    restore(b: any): { movies: number; games: number } {
+        if (b?.app !== 'k-log' || ![1, 2].includes(b.version) || !Array.isArray(b.movies) || !Array.isArray(b.viewings) ||
+            (b.version === 2 && !GAME_TABLES.every((t) => Array.isArray(b[t])))) throw new InputError('No es una copia de K-Log')
         const rev = Number((this.db.prepare("SELECT value FROM meta WHERE key='rev'").get() as any)?.value ?? 0)
         const insert = (table: string, rows: any[]) => {
             const cols = (this.db.prepare(`PRAGMA table_info(${table})`).all() as any[]).map((c) => c.name as string)
@@ -153,17 +158,24 @@ export class Store {
             this.tx(() => {
                 for (const v of b.viewings) { checkDay(v.day); checkRating(v.rating) }
                 for (const m of b.movies) for (const k of ['genres', 'countries', 'directors', 'cast_names']) if (!Array.isArray(JSON.parse(m[k]))) throw new Error(k)
+                // Las copias de antes de los juegos no los tocan.
+                if (b.version === 2) {
+                    for (const g of b.games) { checkStatus(g.status); checkRating(g.rating); for (const k of ['genres', 'platforms', 'companies']) if (!Array.isArray(JSON.parse(g[k]))) throw new Error(k) }
+                    for (const p of b.plays) checkStatus(p.result)
+                    this.db.exec('DELETE FROM plays; DELETE FROM games; DELETE FROM platforms')
+                    for (const t of GAME_TABLES) insert(t, b[t])
+                }
                 this.db.exec('DELETE FROM viewings; DELETE FROM movies')
                 insert('movies', b.movies)
                 insert('viewings', b.viewings)
                 // La revisión nunca retrocede.
                 const old = Number(b.meta?.find?.((x: any) => x.key === 'rev')?.value) || 0
                 this.db.prepare("INSERT INTO meta VALUES ('rev',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(String(Math.max(rev, old)))
-                const r = this.#rev()
+                const r = this.rev()
                 this.db.prepare('UPDATE movies SET rev=?').run(r)
-                this.db.prepare('UPDATE viewings SET rev=?').run(r)
+                for (const t of ['viewings', 'games', 'plays']) this.db.prepare(`UPDATE ${t} SET rev=?`).run(r)
             })
         } catch (e) { throw new InputError('La copia está dañada: ' + (e as Error).message) }
-        return { movies: b.movies.length, viewings: b.viewings.length }
+        return { movies: b.movies.length, games: b.games?.length ?? 0 }
     }
 }

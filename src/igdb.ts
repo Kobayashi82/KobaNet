@@ -1,0 +1,70 @@
+// IGDB (la base de datos de juegos de Twitch): buscar y traer fichas. Las claves nunca salen hacia el navegador.
+export interface GameData {
+    igdb: number; name: string; slug: string | null; releaseDate: string | null; year: number | null; summary: string | null
+    genres: string[]; platforms: number[]; companies: string[]; cover: string | null; art: string | null; igdbRating: number | null
+}
+// -- Para las pruebas se pueden apuntar a otro sitio.
+const TOKEN = process.env.KLOG_TWITCH_URL ?? 'https://id.twitch.tv/oauth2/token'
+const API = process.env.KLOG_IGDB_URL ?? 'https://api.igdb.com/v4'
+const FIELDS = 'fields name,slug,first_release_date,summary,genres.name,platforms,involved_companies.developer,involved_companies.company.name,cover.image_id,artworks.image_id,screenshots.image_id,total_rating;'
+
+export class IgdbError extends Error {}
+
+export class Igdb {
+    id = ''
+    secret = ''
+    #token = ''
+    #until = 0
+    #queue: Promise<unknown> = Promise.resolve()
+    constructor(id: string, secret: string) { this.set(id, secret) }
+    set(id: string, secret: string) { this.id = id; this.secret = secret; this.#token = ''; this.#until = 0 }
+    get ready() { return !!this.id && !!this.secret }
+    async login(): Promise<string> {
+        if (!this.ready) throw new IgdbError('Falta la clave de Twitch: ponla en Ajustes')
+        if (this.#token && Date.now() < this.#until) return this.#token
+        const r = await fetch(TOKEN, { method: 'POST', body: new URLSearchParams({ client_id: this.id, client_secret: this.secret, grant_type: 'client_credentials' }), signal: AbortSignal.timeout(15000) })
+        if (r.status === 400 || r.status === 401 || r.status === 403) throw new IgdbError('Twitch no acepta esa clave')
+        if (!r.ok) throw new IgdbError(`Twitch ha respondido ${r.status}`)
+        const v = await r.json() as { access_token: string; expires_in: number }
+        this.#token = v.access_token
+        this.#until = Date.now() + (v.expires_in - 300) * 1000
+        return this.#token
+    }
+    // -- De una en una y como mucho unas 3 por segundo (IGDB deja 4).
+    query(path: string, body: string): Promise<any[]> {
+        const run = async () => {
+            for (let i = 0; ; i++) {
+                const token = await this.login()
+                const r = await fetch(`${API}/${path}`, { method: 'POST', headers: { 'client-id': this.id, authorization: `Bearer ${token}`, accept: 'application/json' }, body, signal: AbortSignal.timeout(20000) })
+                await new Promise((ok) => setTimeout(ok, 300))
+                if (r.ok) return await r.json() as any[]
+                if (r.status === 401) this.#token = ''
+                if (i >= 2 || (r.status !== 401 && r.status !== 429)) throw new IgdbError(`IGDB ha respondido ${r.status}`)
+            }
+        }
+        const p = this.#queue.then(run, run)
+        this.#queue = p.catch(() => {})
+        return p
+    }
+    static parse(g: any): GameData {
+        const date = g.first_release_date ? new Date(g.first_release_date * 1000).toISOString().slice(0, 10) : null
+        return {
+            igdb: g.id, name: g.name, slug: g.slug ?? null, releaseDate: date, year: date ? Number(date.slice(0, 4)) : null, summary: g.summary ?? null,
+            genres: (g.genres ?? []).map((x: any) => x.name), platforms: g.platforms ?? [],
+            companies: (g.involved_companies ?? []).filter((c: any) => c.developer && c.company?.name).map((c: any) => c.company.name),
+            cover: g.cover?.image_id ?? null, art: g.artworks?.[0]?.image_id ?? g.screenshots?.[0]?.image_id ?? null, igdbRating: g.total_rating ?? null,
+        }
+    }
+    async search(q: string): Promise<GameData[]> {
+        const text = q.replace(/[\\"]/g, ' ')
+        return (await this.query('games', `${FIELDS} search "${text}"; where version_parent = null; limit 20;`)).map(Igdb.parse)
+    }
+    async games(ids: number[]): Promise<GameData[]> {
+        const out: GameData[] = []
+        for (let i = 0; i < ids.length; i += 200) out.push(...(await this.query('games', `${FIELDS} where id = (${ids.slice(i, i + 200).join(',')}); limit 200;`)).map(Igdb.parse))
+        return out
+    }
+    async platforms(): Promise<{ id: number; name: string }[]> {
+        return (await this.query('platforms', 'fields name,abbreviation; limit 500;')).map((p) => ({ id: p.id, name: p.name }))
+    }
+}

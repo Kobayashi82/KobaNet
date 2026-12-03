@@ -14,9 +14,9 @@ const SOURCES = { letterboxd: 'Letterboxd', player: 'K-Movies', manual: 'K-Movie
 // ── estado (lo de la vista se recuerda en este navegador) ──
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem('klog') ?? '{}') } catch { /* sin recuerdos */ }
-const S = { tab: 'seen', view: 'grid', sort: 'date', desc: true, sizes: { grid: 4, diary: 4 }, show: { imdb: true, title: true, year: true, runtime: false, mine: true }, ...saved }
+const S = { kind: 'movies', tab: 'seen', gtab: '', view: 'grid', sort: 'date', desc: true, gsort: 'added', gdesc: true, sizes: { grid: 4, diary: 4 }, show: { imdb: true, title: true, year: true, runtime: false, mine: true }, ...saved }
 const keep = () => { try { localStorage.setItem('klog', JSON.stringify(S)) } catch { /* da igual */ } }
-let movies = [], F = {}, current = null
+let movies = [], F = {}, current = null, curGame = null, setup = null
 
 async function api(method, path, data) {
 	const r = await fetch('api/' + path, { method, headers: { 'x-klog': '1', 'content-type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) })
@@ -77,7 +77,8 @@ function list() {
 }
 const tally = (a) => { const o = new Map(); for (const k of a) if (k != null && k !== '') o.set(k, (o.get(k) ?? 0) + 1); return [...o] }
 const byCount = (a) => tally(a).sort((x, y) => y[1] - x[1] || String(x[0]).localeCompare(String(y[0]), 'es'))
-function drawFilters() {
+function drawFilters() { if (S.kind === 'games') drawGameFilters(); else drawMovieFilters() }
+function drawMovieFilters() {
 	const all = movies.filter(onTab)
 	const sel = (k, label, opts, name = (x) => x) => `<label>${label}<select data-f="${k}"><option value="">Todos</option>${opts.map(([v, n]) => `<option value="${E(v)}"${F[k] === v ? ' selected' : ''}>${E(name(v))}${n ? ` (${n})` : ''}</option>`).join('')}</select></label>`
 	const pair = (k, label, step) => `<div class="lab">${label}<div class="pair">${['0', '1'].map((i) => `<input type="number" step="${step}" min="0" data-f="${k + i}" data-num aria-label="${label}, ${i === '0' ? 'desde' : 'hasta'}" placeholder="${i === '0' ? 'Desde' : 'Hasta'}" value="${F[k + i] ?? ''}">`).join('')}</div></div>`
@@ -124,10 +125,16 @@ function size() {
 	$('out').classList.toggle('narrow', n < 4)
 }
 function draw() {
-	for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === S.tab)
+	for (const b of $('kinds').children) b.classList.toggle('on', b.dataset.kind === S.kind)
 	for (const b of $('views').children) b.classList.toggle('on', b.dataset.view === S.view)
-	$('nSeen').textContent = movies.filter((m) => m.viewings.length).length
-	$('nPending').textContent = movies.filter((m) => m.watchlist).length
+	$('q').placeholder = S.kind === 'games' ? 'Buscar título o estudio…' : 'Buscar título, director, reparto…'
+	if (S.kind === 'games') drawGames()
+	else drawMovies()
+	size()
+}
+function drawMovies() {
+	$('notice').hidden = true
+	$('tabs').innerHTML = [['seen', 'Vistas', movies.filter((m) => m.viewings.length).length], ['pending', 'Pendientes', movies.filter((m) => m.watchlist).length]].map(([k, l, n]) => `<button class="chip${S.tab === k ? ' on' : ''}" data-tab="${k}">${l} <span class="n">${n}</span></button>`).join('')
 	$('sort').innerHTML = SORTS.map(([k, l]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${k === 'date' && S.tab === 'pending' ? 'Añadidas hace poco' : l}</option>`).join('')
 	$('dir').textContent = S.desc ? '↓' : '↑'
 	$('dir').title = S.desc ? 'De mayor a menor' : 'De menor a mayor'
@@ -136,7 +143,6 @@ function draw() {
 	$('toggleFilters').classList.toggle('on', n > 0)
 	$('clear').hidden = !n && !$('q').value
 	$('count').textContent = `${L.length} ${L.length === 1 ? 'película' : 'películas'}`
-	$('openShow').hidden = S.view !== 'grid'
 	$('sort').hidden = $('dir').hidden = S.view !== 'grid'
 	$('out').innerHTML = !L.length ? `<p class="empty">${n || $('q').value ? 'Ninguna película con esos filtros.' : S.tab === 'pending' ? 'No hay pendientes. Con «Añadir» puedes apuntar las que quieras ver.' : 'Todavía no hay películas.'}</p>`
 		: S.view === 'grid' ? `<div class="grid">${L.map(card).join('')}</div>` : S.view === 'diary' ? diary(L) : stats(L)
@@ -167,6 +173,7 @@ function starInput(value) {
 // ── ficha ──
 function detail(m) {
 	current = m.tmdb
+	curGame = null
 	const d = $('detail')
 	d.innerHTML = `<button class="x" data-close aria-label="Cerrar">×</button><div class="hero"${m.backdrop ? ` style="background-image:url('${E(img(m.backdrop, 'w780'))}')"` : ''}><div></div></div><div class="dt"><div class="im">${poster(m)}</div><div><h2>${E(m.title)}</h2><div class="n">${[m.year, m.directors.join(', '), m.runtime && dur(m.runtime), m.imdbRating && 'IMDb ' + num(m.imdbRating)].filter(Boolean).map(E).join(' · ')}</div>
 	<p>${E(m.overview)}</p>${m.cast.length ? `<p class="n">${E(m.cast.slice(0, 6).join(', '))}</p>` : ''}
@@ -221,6 +228,7 @@ $('detail').addEventListener('click', (e) => {
 
 // ── añadir ──
 $('openAdd').onclick = () => {
+	if (S.kind === 'games') return addGame()
 	const p = box('<h2>Añadir película</h2><input type="search" placeholder="Título" aria-label="Título" style="width:100%" autocomplete="off"><div data-res style="margin-top:10px;min-height:120px"></div><p class="n" style="font-size:12px;margin:10px 0 0">Datos de TMDB. Este producto usa la API de TMDB, pero no está avalado ni certificado por TMDB.</p>')
 	const input = p.querySelector('input'), out = p.querySelector('[data-res]')
 	let t, turn = 0
@@ -252,9 +260,44 @@ function download(name, text, type) {
 	a.click()
 	setTimeout(() => URL.revokeObjectURL(a.href), 60000)
 }
-$('openTools').onclick = () => {
-	const p = box(`<h2>Copias y exportar</h2><h3 style="margin:0 0 4px;font-size:15px">Letterboxd</h3><p>CSV para su importador. «Solo lo nuevo» deja fuera lo que ya exportaste o vino de allí.</p><div class="acts"><button class="primary" data-new>Solo lo nuevo</button><button class="ghost" data-all>Todo</button></div>
-	<div class="sect"><h3 style="margin:0 0 4px;font-size:15px">Copia de seguridad</h3><p>Todo lo que hay aquí, en un archivo. Al restaurarla se sustituye todo (antes se guarda en el servidor una copia de lo actual).</p><div class="acts"><button class="primary" data-backup>Descargar copia</button><button class="ghost" data-restore>Restaurar…</button><input type="file" accept=".json,application/json" hidden></div></div>`)
+async function settingsState() { setup = await api('GET', 'settings'); if (S.kind === 'games') draw() }
+// -- Mientras el servidor trae fichas de IGDB se mira cada poco; al acabar, los juegos ya con sus portadas.
+async function waitFill() {
+	for (let i = 0; i < 60; i++) {
+		await settingsState()
+		if (!setup.filling) break
+		await new Promise((r) => setTimeout(r, 2000))
+	}
+	await loadGames()
+	if (setup.fillError) toast('IGDB: ' + setup.fillError, { err: true })
+}
+function openSettings() {
+	const st = (on) => `<span class="${on ? 'okk' : 'miss'}">${on ? 'Puesta' : 'Falta'}</span>`
+	const SHOW = { imdb: 'Nota de IMDb o IGDB', title: 'Título', year: 'Año', runtime: 'Duración (películas)', mine: 'Mi nota' }
+	const p = box(`<h2>Ajustes</h2>
+	<section><h3>Claves</h3><p>Se guardan en el servidor y aquí no se vuelven a mostrar.</p>
+	<form class="form" data-form="tmdb"><label class="full"><span>TMDb, para las películas ${st(setup?.tmdb)}</span><input type="password" name="tmdbKey" autocomplete="off" required placeholder="${setup?.tmdb ? 'Solo para cambiarla' : 'Clave de la API o token'}"></label><div class="full"><button class="primary">Guardar</button></div></form>
+	<form class="form" data-form="twitch" style="margin-top:16px"><span class="full lab"><span>Twitch, para los juegos (IGDB) ${st(setup?.igdb)}</span></span><label>ID de cliente<input name="twitchId" autocomplete="off" required></label><label>Secreto<input type="password" name="twitchSecret" autocomplete="off" required></label><div class="full"><button class="primary">Guardar</button></div></form></section>
+	<section class="sect"><h3>Qué se ve en los pósters</h3>${Object.entries(SHOW).map(([k, l]) => `<label class="check"><input type="checkbox" data-k="${k}"${S.show[k] ? ' checked' : ''}>${l}</label>`).join('')}</section>
+	<section class="sect"><h3>Importar de Backloggd</h3><p>El JSON que exporta la extensión Toolkittd. Los juegos que ya estén aquí no se tocan.</p><div class="acts"><button class="ghost" data-pick="backloggd">Elegir el JSON…</button></div></section>
+	<section class="sect"><h3>Exportar a Letterboxd</h3><p>Las películas, en el CSV de su importador. «Solo lo nuevo» deja fuera lo que ya exportaste o vino de allí.</p><div class="acts"><button class="primary" data-new>Solo lo nuevo</button><button class="ghost" data-all>Todo</button></div></section>
+	<section class="sect"><h3>Copia de seguridad</h3><p>Películas y juegos en un archivo. Al restaurar se sustituye todo (antes se guarda en el servidor una copia de lo que hay).</p><div class="acts"><button class="primary" data-backup>Descargar copia</button><button class="ghost" data-pick="restore">Restaurar…</button></div></section>
+	<input type="file" accept=".json,application/json" hidden>`)
+	for (const f of p.querySelectorAll('form')) f.onsubmit = (e) => {
+		e.preventDefault()
+		const b = e.submitter
+		b.disabled = true
+		run(async () => {
+			try {
+				await api('PATCH', 'settings', Object.fromEntries(new FormData(f)))
+				await settingsState()
+				openSettings()
+				toast('Clave guardada')
+				if (f.dataset.form === 'twitch') void run(waitFill)
+			} finally { b.disabled = false }
+		})
+	}
+	p.onchange = (e) => { const k = e.target.dataset.k; if (k) { S.show[k] = e.target.checked; keep(); draw() } }
 	const letterboxd = (onlyNew) => run(async () => {
 		const r = await api('POST', 'export', { onlyNew })
 		if (!r.uids.length) return toast('No hay nada nuevo que exportar')
@@ -265,27 +308,34 @@ $('openTools').onclick = () => {
 	p.querySelector('[data-new]').onclick = () => letterboxd(true)
 	p.querySelector('[data-all]').onclick = () => letterboxd(false)
 	p.querySelector('[data-backup]').onclick = () => run(async () => download(`k-log-${today()}.json`, JSON.stringify(await api('GET', 'backup')), 'application/json'))
-	const file = p.querySelector('input')
-	p.querySelector('[data-restore]').onclick = () => file.click()
+	const file = p.querySelector('input[type=file]')
+	let mode = ''
+	for (const b of p.querySelectorAll('[data-pick]')) b.onclick = () => { mode = b.dataset.pick; file.value = ''; file.click() }
 	file.onchange = () => run(async () => {
 		let data
-		try { data = JSON.parse(await file.files[0].text()) } catch { throw new Error('Ese archivo no es una copia de K-Log') }
-		confirmBox('¿Restaurar la copia?', `Se sustituye todo por la copia${data.date ? ' del ' + fday(data.date.slice(0, 10)) : ''}.`, 'Restaurar', async () => { const r = await api('POST', 'restore', data); await load(); toast(`Restauradas ${r.movies} películas`) })
+		try { data = JSON.parse(await file.files[0].text()) } catch { throw new Error('Ese archivo no es un JSON') }
+		if (mode === 'backloggd') {
+			const r = await api('POST', 'backloggd', { list: data })
+			toast(`${r.added} juegos importados${r.skipped ? `; ${r.skipped} ya estaban` : ''}`)
+			await loadGames()
+			void run(waitFill)
+		} else confirmBox('¿Restaurar la copia?', `Se sustituye todo por la copia${data.date ? ' del ' + fday(data.date.slice(0, 10)) : ''}.`, 'Restaurar', async () => {
+			const r = await api('POST', 'restore', data)
+			await Promise.all([load(), loadGames()])
+			toast(`Restauradas ${r.movies} películas y ${r.games} juegos`)
+		})
 	})
 }
-$('openShow').onclick = () => {
-	const L = { imdb: 'Nota de IMDb', title: 'Título', year: 'Año', runtime: 'Duración', mine: 'Mi nota' }
-	const p = box(`<h2>Qué se ve en el póster</h2>${Object.entries(L).map(([k, l]) => `<label class="check"><input type="checkbox" data-k="${k}"${S.show[k] ? ' checked' : ''}>${l}</label>`).join('')}`)
-	p.onchange = (e) => { S.show[e.target.dataset.k] = e.target.checked; keep(); draw() }
-}
+$('openSettings').onclick = openSettings
 
 // ── controles ──
 let typing
 $('q').oninput = () => { clearTimeout(typing); typing = setTimeout(draw, 120) }
-$('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.tab; F = {}; keep(); drawFilters(); draw() } }
+$('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { if (S.kind === 'games') S.gtab = b.dataset.tab; else { S.tab = b.dataset.tab; F = {} } keep(); drawFilters(); draw() } }
+$('kinds').onclick = (e) => { const b = e.target.closest('button'); if (b && S.kind !== b.dataset.kind) { S.kind = b.dataset.kind; F = {}; $('q').value = ''; keep(); drawFilters(); draw(); scrollTo(0, 0) } }
 $('views').onclick = (e) => { const b = e.target.closest('button'); if (b) { S.view = b.dataset.view; keep(); draw() } }
-$('sort').onchange = (e) => { S.sort = e.target.value; S.desc = S.sort !== 'title'; keep(); draw() }
-$('dir').onclick = () => { S.desc = !S.desc; keep(); draw() }
+$('sort').onchange = (e) => { const [k, d] = S.kind === 'games' ? ['gsort', 'gdesc'] : ['sort', 'desc']; S[k] = e.target.value; S[d] = !['title', 'name'].includes(S[k]); keep(); draw() }
+$('dir').onclick = () => { const d = S.kind === 'games' ? 'gdesc' : 'desc'; S[d] = !S[d]; keep(); draw() }
 $('size').oninput = (e) => { S.sizes[S.view] = +e.target.value; keep(); size() }
 $('toggleFilters').onclick = () => { const f = $('filters'); f.hidden = !f.hidden; $('toggleFilters').setAttribute('aria-expanded', String(!f.hidden)); if (!f.hidden) drawFilters() }
 $('clear').onclick = () => { F = {}; $('q').value = ''; drawFilters(); draw() }
@@ -306,10 +356,14 @@ $('filters').onclick = (e) => {
 }
 $('out').onclick = (e) => {
 	const go = e.target.closest('[data-go]'), c = e.target.closest('[data-id]')
-	if (c) detail(movies.find((m) => m.tmdb === +c.dataset.id))
+	const gc = e.target.closest('[data-g]')
+	if (gc) gameDetail(games.find((g) => g.igdb === +gc.dataset.g))
+	else if (c) detail(movies.find((m) => m.tmdb === +c.dataset.id))
 	else if (go) {
 		const { go: k, v } = go.dataset
-		if (k === 'genre') F.genres = [v]
+		if (k === 'status') S.gtab = v
+		else if (k === 'mine') F.mine0 = F.mine1 = +v
+		else if (k === 'genre') F.genres = [v]
 		else if (k === 'decade') { F.year0 = +v; F.year1 = +v + 9 }
 		else F[k] = v
 		S.view = 'grid'
@@ -325,5 +379,6 @@ for (const id of ['detail', 'box']) {
 }
 // Al volver a la pestaña, lo que haya cambiado en otro sitio.
 let seenAt = Date.now()
-document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - seenAt > 60000) { seenAt = Date.now(); run(load) } })
-run(async () => { await load(); drawFilters() })
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - seenAt > 60000) { seenAt = Date.now(); run(async () => { await Promise.all([load(), loadGames()]) }) } })
+// -- Cuando games.js ya está cargado (los dos van con defer).
+document.addEventListener('DOMContentLoaded', () => run(async () => { await Promise.all([load(), loadGames()]); drawFilters(); await settingsState() }))

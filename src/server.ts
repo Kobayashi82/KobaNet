@@ -3,9 +3,10 @@
 import http from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { readFile, rename, writeFile } from 'node:fs/promises'
+import { chmod, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { InputError, Store } from './db.ts'
+import { Igdb, IgdbError } from './igdb.ts'
 import { refreshImdb } from './imdb.ts'
 import { Tmdb } from './tmdb.ts'
 
@@ -16,10 +17,11 @@ const cfg = existsSync(cfgFile) ? JSON.parse(readFileSync(cfgFile, 'utf8')) : {}
 const port = Number(process.env.PORT ?? 4030)
 const store = new Store(join(data, 'klog.db'))
 const tmdb = new Tmdb(process.env.TMDB_KEY ?? cfg.tmdbKey ?? '', process.env.TMDB_LANGUAGE ?? cfg.language ?? 'es-ES')
+const igdb = new Igdb(cfg.twitchId ?? '', cfg.twitchSecret ?? '')
 const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, ...(process.env.KLOG_HOST ? [process.env.KLOG_HOST] : [])])
 const FILES: Record<string, [string, string]> = {
     '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
-    '/app.css': ['app.css', 'text/css; charset=utf-8'], '/geist.woff2': ['geist.woff2', 'font/woff2'], '/icon.svg': ['icon.svg', 'image/svg+xml'],
+    '/games.js': ['games.js', 'text/javascript; charset=utf-8'], '/app.css': ['app.css', 'text/css; charset=utf-8'], '/geist.woff2': ['geist.woff2', 'font/woff2'], '/icon.svg': ['icon.svg', 'image/svg+xml'],
 }
 const HEADERS = {
     'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -48,11 +50,14 @@ async function image(size: string, file: string): Promise<Buffer> {
     let p = inflight.get(key)
     if (!p) {
         p = (async () => {
-            const r = await fetch(`https://image.tmdb.org/t/p/${key}`, { signal: AbortSignal.timeout(20000) })
+            const game = size.startsWith('t_')
+            const r = await fetch(game ? `https://images.igdb.com/igdb/image/upload/${key}` : `https://image.tmdb.org/t/p/${key}`, { signal: AbortSignal.timeout(20000) })
             if (!r.ok) throw new Error(`Imagen: ${r.status}`)
             const b = Buffer.from(await r.arrayBuffer())
             // Solo se guardan las de películas de la lista (no las de las búsquedas).
-            if (size !== 'w92' && store.db.prepare('SELECT 1 FROM movies WHERE poster=? OR backdrop=?').get('/' + file, '/' + file)) {
+            const ours = game ? store.db.prepare('SELECT 1 FROM games WHERE cover=? OR art=?').get(file.slice(0, -4), file.slice(0, -4))
+                : store.db.prepare('SELECT 1 FROM movies WHERE poster=? OR backdrop=?').get('/' + file, '/' + file)
+            if (size !== 'w92' && size !== 't_cover_small' && ours) {
                 const tmp = `${path}.${randomUUID()}.part`
                 await writeFile(tmp, b)
                 await rename(tmp, path)
@@ -86,6 +91,53 @@ async function ensure(id: number): Promise<void> {
     imdbSoon()
 }
 
+// -- Completa con IGDB los juegos que aún no tienen ficha (los de Backloggd) y los nombres de las plataformas.
+let filling = false, fillError = ''
+async function fillGames() {
+    if (filling || !igdb.ready) return
+    filling = true
+    fillError = ''
+    try {
+        const ids = store.games.missing()
+        if (ids.length) {
+            store.games.setPlatforms(await igdb.platforms())
+            // -- Solo si el nombre cuadra; si no, se busca por el nombre.
+            const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+            const same = (a: string, b: string) => { const x = fold(a), y = fold(b); return x === y || (x.length > 3 && y.length > 3 && (x.includes(y) || y.includes(x))) }
+            const got = new Map((await igdb.games(ids)).map((g) => [g.igdb, g])), doubt: number[] = []
+            store.tx(() => { for (const id of ids) { const g = got.get(id); if (g && same(g.name, store.games.nameOf(id))) store.games.fill(g); else doubt.push(id) } })
+            for (const id of doubt) {
+                const name = store.games.nameOf(id), hit = (await igdb.search(name)).find((g) => fold(g.name) === fold(name))
+                store.tx(() => { if (hit && !store.games.exists(hit.igdb)) { store.games.rekey(id, hit.igdb); store.games.fill(hit) } else store.games.notFound(id) })
+            }
+            console.log(`IGDB: ${ids.length} fichas, ${doubt.length} buscadas por el nombre`)
+        }
+    } catch (e) { fillError = (e as Error).message; console.error('IGDB:', fillError) } finally { filling = false }
+}
+async function saveConfig(change: Record<string, string>) {
+    Object.assign(cfg, change)
+    const tmp = `${cfgFile}.part`
+    await writeFile(tmp, JSON.stringify(cfg, null, 2), { mode: 0o600 })
+    await chmod(tmp, 0o600)
+    await rename(tmp, cfgFile)
+}
+const key = (v: unknown) => { if (typeof v !== 'string' || !/^[\w.-]{8,600}$/.test(v.trim())) throw new InputError('La clave no es válida'); return v.trim() }
+async function settings(b: any) {
+    if (b.tmdbKey !== undefined) {
+        const t = new Tmdb(key(b.tmdbKey), tmdb.language)
+        try { await t.search('Alien') } catch { throw new InputError('TMDb no acepta esa clave') }
+        await saveConfig({ tmdbKey: t.key })
+        tmdb.key = t.key
+    }
+    if (b.twitchId !== undefined || b.twitchSecret !== undefined) {
+        const id = key(b.twitchId), secret = key(b.twitchSecret)
+        await new Igdb(id, secret).login()
+        await saveConfig({ twitchId: id, twitchSecret: secret })
+        igdb.set(id, secret)
+        void fillGames()
+    }
+}
+
 async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
     const p = url.pathname.slice(5).split('/'), m = req.method
     if (m === 'GET' && p[0] === 'movies' && p.length === 1) return store.list()
@@ -108,6 +160,46 @@ async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
         if (m === 'PATCH') { store.editViewing(p[1], await body(req)); return { ok: true } }
         if (m === 'DELETE') { store.setDeleted(p[1], true); return { ok: true } }
         if (m === 'POST') { store.setDeleted(p[1], false); return { ok: true } }
+    }
+    if (p[0] === 'settings') {
+        if (m === 'PATCH') await settings(await body(req))
+        if (m === 'GET' || m === 'PATCH') return { tmdb: !!tmdb.key, igdb: igdb.ready, missing: store.games.missing().length, filling, fillError }
+    }
+    if (p[0] === 'games' && p.length === 1) {
+        if (m === 'GET') return store.games.list()
+        if (m === 'POST') {
+            const b = await body(req)
+            if (!Number.isSafeInteger(b.igdb) || b.igdb <= 0) throw new InputError('Juego no válido')
+            if (store.games.has(b.igdb)) throw new InputError('Ese juego ya está')
+            const [g] = await igdb.games([b.igdb])
+            if (!g) throw new InputError('IGDB no tiene ese juego')
+            store.games.add(g, b.status, b.rating)
+            return { ok: true }
+        }
+    }
+    if (m === 'GET' && p[0] === 'gamesearch') {
+        const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100)
+        return q ? igdb.search(q) : []
+    }
+    if (p[0] === 'games' && p.length === 2) {
+        const id = Number(p[1])
+        if (m === 'PATCH') { store.games.edit(id, await body(req)); return { ok: true } }
+        if (m === 'DELETE') { store.games.setDeleted(id, true); return { ok: true } }
+        if (m === 'POST') { store.games.setDeleted(id, false); return { ok: true } }
+    }
+    if (m === 'POST' && p[0] === 'games' && p[2] === 'plays') {
+        const b = await body(req)
+        return store.tx(() => { const uid = store.games.addPlay(Number(p[1]), b); store.games.syncStatus(uid); return { uid } })
+    }
+    if (p[0] === 'plays' && p.length === 2) {
+        if (m === 'PATCH') { const b = await body(req); store.tx(() => { store.games.editPlay(p[1], b); store.games.syncStatus(p[1]) }); return { ok: true } }
+        if (m === 'DELETE') { store.games.setPlayDeleted(p[1], true); return { ok: true } }
+        if (m === 'POST') { store.games.setPlayDeleted(p[1], false); return { ok: true } }
+    }
+    if (m === 'POST' && p[0] === 'backloggd') {
+        const r = store.games.importBackloggd((await body(req, 32e6)).list)
+        void fillGames()
+        return r
     }
     if (m === 'POST' && p[0] === 'export') return store.letterboxd((await body(req)).onlyNew === true)
     if (m === 'POST' && p[0] === 'exported') {
@@ -137,7 +229,7 @@ http.createServer(async (req, res) => {
             const r = await api(req, url)
             return r === undefined ? json(404, { error: 'No existe' }) : json(200, r)
         }
-        const img = url.pathname.match(/^\/img\/(w92|w342|w780)\/([A-Za-z0-9_-]+\.(?:jpg|png))$/)
+        const img = url.pathname.match(/^\/img\/(w92|w342|w780|t_cover_small|t_cover_big|t_720p)\/([A-Za-z0-9_-]+\.(?:jpg|png))$/)
         if (img) {
             const b = await image(img[1], img[2])
             return void res.writeHead(200, { ...HEADERS, 'content-type': img[2].endsWith('png') ? 'image/png' : 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable' }).end(b)
@@ -148,10 +240,11 @@ http.createServer(async (req, res) => {
         if (req.headers['if-none-match'] === tag) return void res.writeHead(304).end()
         res.writeHead(200, { ...HEADERS, 'content-type': f[1], 'cache-control': 'no-cache', etag: tag }).end(b)
     } catch (e) {
-        if (!(e instanceof InputError)) console.error(req.method, req.url?.split('?')[0], (e as Error).message)
+        const known = e instanceof InputError || e instanceof IgdbError
+        if (!known) console.error(req.method, req.url?.split('?')[0], (e as Error).message)
         if (res.headersSent) return void res.destroy()
-        json(e instanceof InputError ? 400 : 502, { error: (e as Error).message })
+        json(known ? 400 : 502, { error: (e as Error).message })
     }
 }).listen(port, '127.0.0.1', () => console.log(`K-Log en http://localhost:${port}`))
-setTimeout(imdbIfOld, 5000).unref()
+setTimeout(() => { imdbIfOld(); void fillGames() }, 5000).unref()
 setInterval(imdbIfOld, 6 * 36e5).unref()
