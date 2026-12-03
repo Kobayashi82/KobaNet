@@ -40,6 +40,8 @@ export function push(s: Store, b: any): { applied: number } {
         for (const m of b.movies ?? []) {
             const tmdb = id(m.tmdb)
             if (!s.has(tmdb)) {
+                // -- Quitada de Pendientes en K-Movies y aquí no está: nada que hacer.
+                if (!m.meta && m.watchlist === false) continue
                 if (!m.meta) throw new InputError(`Movie ${tmdb} comes without its data`)
                 s.saveMovie({ ...meta(m.meta), tmdb })
                 created.add(tmdb)

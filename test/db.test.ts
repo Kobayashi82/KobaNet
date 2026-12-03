@@ -129,6 +129,9 @@ test('sync: gana lo más reciente y lo rebotado no hace nada', () => {
     const before = changes(s, 0).rev
     push(s, { viewings: [{ uid: u, deleted: true, updatedAt: late }] })
     assert.equal(changes(s, 0).rev, before)
+    // -- Quitada de Pendientes en K-Movies: aquí deja de estar; si aquí no está, no pasa nada.
+    push(s, { movies: [{ tmdb: 2, watchlist: false, watchlistAt: null, updatedAt: late }, { tmdb: 77, watchlist: false, updatedAt: late }] })
+    assert.equal(s.list().find((m) => m.tmdb === 2), undefined)
     assert.throws(() => push(s, { viewings: [{ uid: 'kmov-0002', tmdb: 99, day: '2024-01-01', updatedAt: late }] }), InputError)
     assert.throws(() => push(s, { viewings: [{ uid: 'x', tmdb: 1, day: '2024-01-01', updatedAt: late }] }), InputError)
 })
