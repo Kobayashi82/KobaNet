@@ -45,7 +45,8 @@ En K-Movies, **Ajustes → K-Log**: dirección `https://log.tudominio.net` y la 
 
 - La primera vez guarda antes una copia de tu biblioteca (`kmovies-before-klog.db`, en la carpeta de datos de
   K-Movies) y enlaza cada visionado con el mismo de la web (misma película y mismo día): no se duplica nada.
-- Después, mientras K-Movies está abierto, se sincroniza cada 30 s. Si cambias lo mismo en los dos sitios, gana lo
+- Después, mientras K-Movies está abierto, lo que cambias en él llega a la web al momento (también si lo cierras
+  justo después) y lo de la web llega a K-Movies en menos de 30 s. Si cambias lo mismo en los dos sitios, gana lo
   último.
 
 ## 6. Copias
