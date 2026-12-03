@@ -1,0 +1,329 @@
+'use strict'
+const $ = (id) => document.getElementById(id)
+const E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const num = (v) => v.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10) }
+const fday = (d) => new Date(d + 'T12:00').toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })
+const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim() : `${m} min`)
+const starText = (r) => (r ? `<span class="st" title="Mi nota">${'★'.repeat(Math.floor(r))}${r % 1 ? '½' : ''}</span>` : '')
+const img = (p, size) => (p ? `img/${size}${p}` : '')
+const names = (type) => { const d = new Intl.DisplayNames('es', { type }); return (c) => { try { return d.of(c) } catch { return c } } }
+const region = names('region'), lang = names('language')
+const SOURCES = { letterboxd: 'Letterboxd', player: 'K-Movies', manual: 'K-Movies', web: 'Web', kmovies4: 'K-Movies 4' }
+
+// ── estado (lo de la vista se recuerda en este navegador) ──
+let saved = {}
+try { saved = JSON.parse(localStorage.getItem('klog') ?? '{}') } catch { /* sin recuerdos */ }
+const S = { tab: 'seen', view: 'grid', sort: 'date', desc: true, sizes: { grid: 4, diary: 4 }, show: { imdb: true, title: true, year: true, runtime: false, mine: true }, ...saved }
+const keep = () => { try { localStorage.setItem('klog', JSON.stringify(S)) } catch { /* da igual */ } }
+let movies = [], F = {}, current = null
+
+async function api(method, path, data) {
+	const r = await fetch('api/' + path, { method, headers: { 'x-klog': '1', 'content-type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) })
+	// Sesión caducada: Authelia responde con su página.
+	if (r.redirected || !(r.headers.get('content-type') ?? '').includes('json')) { if (r.redirected || r.status === 401) location.reload(); throw new Error('No hay respuesta del servidor') }
+	const v = await r.json()
+	if (!r.ok) throw new Error(v.error ?? 'Ha fallado')
+	return v
+}
+function toast(text, { undo, err } = {}) {
+	const el = document.createElement('div')
+	el.className = 'toast' + (err ? ' err' : '')
+	el.append(text)
+	if (undo) {
+		const b = document.createElement('button')
+		b.className = 'link'
+		b.textContent = 'Deshacer'
+		b.onclick = () => { el.remove(); run(undo) }
+		el.append(b)
+	}
+	// Dentro del diálogo abierto: lo de fuera queda tapado y no se puede pulsar.
+	;(document.querySelector('dialog[open]') ?? document.body).append($('toasts'))
+	$('toasts').append(el)
+	setTimeout(() => el.remove(), undo ? 9000 : 5000)
+}
+async function run(fn) { try { await fn() } catch (e) { toast(e.message, { err: true }) } }
+async function load() {
+	movies = await api('GET', 'movies')
+	for (const m of movies) {
+		m.last = m.viewings[0]?.day ?? m.watchlistAt?.slice(0, 10) ?? ''
+		m.mine = m.viewings.find((v) => v.rating)?.rating ?? null
+		m.text = [m.title, m.originalTitle, ...m.directors, ...m.cast].join('\n').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+	}
+	draw()
+	if (current && $('detail').open) { const m = movies.find((x) => x.tmdb === current); m ? detail(m) : $('detail').close() }
+}
+
+// ── filtros y orden ──
+const SORTS = [['date', 'Vistas hace poco'], ['title', 'Título'], ['releaseDate', 'Estreno'], ['mine', 'Mi nota'], ['imdbRating', 'Nota IMDb'], ['tmdbRating', 'Nota TMDb'], ['runtime', 'Duración'], ['times', 'Veces vista']]
+const inRange = (v, a, b) => (a === undefined && b === undefined) || (v != null && (a === undefined || v >= a) && (b === undefined || v <= b))
+const onTab = (m) => (S.tab === 'seen' ? m.viewings.length > 0 : m.watchlist)
+const valueOf = (m) => (S.sort === 'date' ? m.last : S.sort === 'times' ? m.viewings.length : m[S.sort])
+function list() {
+	const q = $('q').value.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+	const has = (k, a) => !F[k] || a.includes(F[k])
+	return movies.filter((m) => onTab(m) && (!q || m.text.includes(q)) && (F.genres ?? []).every((g) => m.genres.includes(g)) &&
+		(!F.director || m.directors.includes(F.director)) && (!F.actor || m.cast.includes(F.actor)) && has('country', m.countries) && (!F.language || m.language === F.language) &&
+		(!F.seenYear || m.viewings.some((v) => v.day.startsWith(F.seenYear))) && (!F.rewatched || m.viewings.length > 1) &&
+		(!F.rated || (F.rated === 'yes') === (m.mine != null)) &&
+		inRange(m.year, F.year0, F.year1) && inRange(m.imdbRating, F.imdb0, F.imdb1) && inRange(m.runtime, F.run0, F.run1) && inRange(m.mine, F.mine0, F.mine1))
+		.sort((a, b) => {
+			const x = valueOf(a), y = valueOf(b)
+			if (x == null || x === '') return y == null || y === '' ? 0 : 1
+			if (y == null || y === '') return -1
+			const r = typeof x === 'string' ? x.localeCompare(y, 'es', { numeric: true }) : x - y
+			return (S.desc ? -r : r) || a.title.localeCompare(b.title, 'es')
+		})
+}
+const tally = (a) => { const o = new Map(); for (const k of a) if (k != null && k !== '') o.set(k, (o.get(k) ?? 0) + 1); return [...o] }
+const byCount = (a) => tally(a).sort((x, y) => y[1] - x[1] || String(x[0]).localeCompare(String(y[0]), 'es'))
+function drawFilters() {
+	const all = movies.filter(onTab)
+	const sel = (k, label, opts, name = (x) => x) => `<label>${label}<select data-f="${k}"><option value="">Todos</option>${opts.map(([v, n]) => `<option value="${E(v)}"${F[k] === v ? ' selected' : ''}>${E(name(v))}${n ? ` (${n})` : ''}</option>`).join('')}</select></label>`
+	const pair = (k, label, step) => `<div class="lab">${label}<div class="pair">${['0', '1'].map((i) => `<input type="number" step="${step}" min="0" data-f="${k + i}" data-num aria-label="${label}, ${i === '0' ? 'desde' : 'hasta'}" placeholder="${i === '0' ? 'Desde' : 'Hasta'}" value="${F[k + i] ?? ''}">`).join('')}</div></div>`
+	const text = (k, label, a) => `<label>${label}<input type="text" list="dl-${k}" data-f="${k}" value="${E(F[k])}" placeholder="Nombre completo"><datalist id="dl-${k}">${byCount(a).slice(0, 400).map(([v]) => `<option value="${E(v)}">`).join('')}</datalist></label>`
+	$('filters').innerHTML = `<div class="lab full">Géneros<div class="chips">${byCount(all.flatMap((m) => m.genres)).map(([g, n]) => `<button type="button" class="chip${F.genres?.includes(g) ? ' on' : ''}" aria-pressed="${!!F.genres?.includes(g)}" data-genre="${E(g)}">${E(g)} <span class="n">${n}</span></button>`).join('')}</div></div>` +
+		text('director', 'Dirección', all.flatMap((m) => m.directors)) + text('actor', 'Reparto', all.flatMap((m) => m.cast)) +
+		sel('seenYear', 'Año en que la vi', tally(all.flatMap((m) => [...new Set(m.viewings.map((v) => v.day.slice(0, 4)))])).sort((a, b) => b[0] - a[0])) +
+		sel('country', 'País', byCount(all.flatMap((m) => m.countries)), region) + sel('language', 'Idioma original', byCount(all.map((m) => m.language)), lang) +
+		sel('rated', 'Mi nota', [['yes'], ['no']], (v) => (v === 'yes' ? 'Con nota' : 'Sin nota')) + sel('rewatched', 'Repetidas', [['yes']], () => 'Solo repetidas') +
+		pair('year', 'Año de estreno', 1) + pair('imdb', 'Nota IMDb', 0.1) + pair('mine', 'Mi nota, en estrellas', 0.5) + pair('run', 'Duración en minutos', 1)
+}
+
+// ── páginas ──
+const countF = () => Object.values(F).filter((v) => (Array.isArray(v) ? v.length : v !== undefined && v !== '')).length
+function poster(m, size = 'w342') { return m.poster ? `<img loading="lazy" alt="" src="${E(img(m.poster, size))}">` : `<span class="ph">${E(m.title)}</span>` }
+function card(m) {
+	const w = S.show, sub = [w.year && m.year, w.runtime && m.runtime && dur(m.runtime)].filter(Boolean).join(' · '), mine = w.mine && m.mine ? `<span class="st" title="Mi nota">★${String(m.mine).replace('.', ',')}</span>` : ''
+	return `<button class="c" data-id="${m.tmdb}" aria-label="${E(m.title)}"><div class="im">${poster(m)}${w.imdb && m.imdbRating ? `<span class="imdb" title="Nota de IMDb"><i>IMDb</i>${num(m.imdbRating)}</span>` : ''}</div>${w.title ? `<div class="t">${E(m.title)}</div>` : ''}${w.year || w.runtime || mine ? `<div class="s"><span>${sub}</span>${mine}</div>` : ''}</button>`
+}
+function diary(L) {
+	const ev = L.flatMap((m) => (m.viewings.length ? m.viewings.filter((v) => !F.seenYear || v.day.startsWith(F.seenYear)).map((v) => ({ m, ...v })) : [{ m, day: m.last }])).filter((e) => e.day)
+	ev.sort((a, b) => b.day.localeCompare(a.day))
+	let month = '', h = ''
+	for (const e of ev) {
+		if (e.day.slice(0, 7) !== month) { month = e.day.slice(0, 7); h += `<h2 class="mon">${E(new Date(month + '-15T12:00').toLocaleDateString('es', { month: 'long', year: 'numeric' }))}</h2>` }
+		h += `<button class="row" data-id="${e.m.tmdb}"><span class="day">${+e.day.slice(8)}</span>${e.m.poster ? `<img loading="lazy" alt="" src="${E(img(e.m.poster, 'w342'))}">` : '<span class="noimg"></span>'}<span class="tt">${E(e.m.title)}<small>${[e.m.year, e.m.imdbRating && 'IMDb ' + num(e.m.imdbRating), e.rewatch && 'otra vez'].filter(Boolean).join(' · ')}</small></span>${starText(e.rating)}</button>`
+	}
+	return h
+}
+function stats(L) {
+	const views = L.flatMap((m) => m.viewings.map((v) => ({ m, v }))).filter((x) => !F.seenYear || x.v.day.startsWith(F.seenYear)), mins = views.reduce((n, x) => n + (x.m.runtime ?? 0), 0), im = L.filter((m) => m.imdbRating)
+	const bars = (title, a, f) => { const mx = Math.max(1, ...a.map((x) => x[1])); return a.length ? `<section><h3>${title}</h3>${a.map(([k, v]) => { const tag = f ? 'button' : 'div'; return `<${tag} class="br"${f ? ` data-go="${f}" data-v="${E(k)}"` : ''}><span>${E(f === 'country' ? region(k) : k)}</span><i style="width:${(v / mx) * 100}%"></i><span class="n">${v}</span></${tag}>` }).join('')}</section>` : '' }
+	const dec = tally(L.map((m) => m.year && Math.floor(m.year / 10) * 10)).sort((a, b) => a[0] - b[0])
+	return `<div class="stats"><div class="totals"><div><b>${L.length}</b><span>películas</span></div><div><b>${views.length}</b><span>visionados</span></div><div><b>${Math.round(mins / 60).toLocaleString('es')} h</b><span>de cine</span></div>${im.length ? `<div><b>${num(im.reduce((n, m) => n + m.imdbRating, 0) / im.length)}</b><span>media de IMDb</span></div>` : ''}</div>` +
+		bars('Vistas por año', tally(views.map((x) => x.v.day.slice(0, 4))).sort((a, b) => a[0] - b[0]), 'seenYear') + bars('Géneros', byCount(L.flatMap((m) => m.genres)).slice(0, 10), 'genre') + bars('Dirección', byCount(L.flatMap((m) => m.directors)).slice(0, 10), 'director') +
+		bars('Reparto', byCount(L.flatMap((m) => m.cast)).slice(0, 10), 'actor') + bars('Países', byCount(L.flatMap((m) => m.countries)).slice(0, 10), 'country') + bars('Décadas de estreno', dec, 'decade') + '</div>'
+}
+function size() {
+	const n = S.sizes[S.view] ?? 4
+	$('size').hidden = S.view === 'stats'
+	$('size').value = n
+	$('out').style.setProperty('--w', 60 + n * 20 + 'px')
+	$('out').style.setProperty('--d', 16 + n * 9 + 'px')
+	$('out').classList.toggle('narrow', n < 4)
+}
+function draw() {
+	for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === S.tab)
+	for (const b of $('views').children) b.classList.toggle('on', b.dataset.view === S.view)
+	$('nSeen').textContent = movies.filter((m) => m.viewings.length).length
+	$('nPending').textContent = movies.filter((m) => m.watchlist).length
+	$('sort').innerHTML = SORTS.map(([k, l]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${k === 'date' && S.tab === 'pending' ? 'Añadidas hace poco' : l}</option>`).join('')
+	$('dir').textContent = S.desc ? '↓' : '↑'
+	$('dir').title = S.desc ? 'De mayor a menor' : 'De menor a mayor'
+	const n = countF(), L = list()
+	$('nFilters').textContent = n || ''
+	$('toggleFilters').classList.toggle('on', n > 0)
+	$('clear').hidden = !n && !$('q').value
+	$('count').textContent = `${L.length} ${L.length === 1 ? 'película' : 'películas'}`
+	$('openShow').hidden = S.view !== 'grid'
+	$('sort').hidden = $('dir').hidden = S.view !== 'grid'
+	$('out').innerHTML = !L.length ? `<p class="empty">${n || $('q').value ? 'Ninguna película con esos filtros.' : S.tab === 'pending' ? 'No hay pendientes. Con «Añadir» puedes apuntar las que quieras ver.' : 'Todavía no hay películas.'}</p>`
+		: S.view === 'grid' ? `<div class="grid">${L.map(card).join('')}</div>` : S.view === 'diary' ? diary(L) : stats(L)
+	size()
+}
+
+// ── estrellas (medias) ──
+function starInput(value) {
+	const el = document.createElement('div')
+	el.className = 'stars'
+	el.value = value ?? null
+	const paint = (v) => [...el.children].forEach((b, i) => b.classList?.toggle('on', (i + 1) / 2 <= (v ?? 0)))
+	for (let i = 1; i <= 10; i++) {
+		const b = document.createElement('button')
+		b.type = 'button'
+		b.innerHTML = '<span>★</span>'
+		b.title = String(i / 2).replace('.', ',')
+		b.setAttribute('aria-label', b.title + ' estrellas')
+		b.onclick = () => { el.value = el.value === i / 2 ? null : i / 2; paint(el.value) }
+		b.onmouseenter = () => paint(i / 2)
+		el.append(b)
+	}
+	el.onmouseleave = () => paint(el.value)
+	paint(el.value)
+	return el
+}
+
+// ── ficha ──
+function detail(m) {
+	current = m.tmdb
+	const d = $('detail')
+	d.innerHTML = `<button class="x" data-close aria-label="Cerrar">×</button><div class="hero"${m.backdrop ? ` style="background-image:url('${E(img(m.backdrop, 'w780'))}')"` : ''}><div></div></div><div class="dt"><div class="im">${poster(m)}</div><div><h2>${E(m.title)}</h2><div class="n">${[m.year, m.directors.join(', '), m.runtime && dur(m.runtime), m.imdbRating && 'IMDb ' + num(m.imdbRating)].filter(Boolean).map(E).join(' · ')}</div>
+	<p>${E(m.overview)}</p>${m.cast.length ? `<p class="n">${E(m.cast.slice(0, 6).join(', '))}</p>` : ''}
+	${m.viewings.length ? '<h3>Mis visionados</h3>' + m.viewings.map((v) => `<div class="lg"><span class="w">${fday(v.day)}${v.rewatch ? ' · otra vez' : ''} <small>${E(SOURCES[v.source] ?? v.source)}</small></span>${starText(v.rating)}<button class="link" data-edit="${v.uid}">Editar</button><button class="link danger" data-del="${v.uid}">Borrar</button></div>`).join('') : ''}
+	<div class="acts"><button class="primary" data-watch>${m.viewings.length ? 'La he vuelto a ver' : 'La he visto'}</button><button class="ghost" data-pend>${m.watchlist ? 'Quitar de Pendientes' : 'A Pendientes'}</button>${m.imdb ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.imdb.com/title/${E(m.imdb)}/">IMDb</a>` : ''}<button class="ghost danger" data-remove>Quitar película</button></div></div></div>`
+	if (!d.open) d.showModal()
+}
+function box(html) {
+	const b = $('box')
+	if (b.contains($('toasts'))) document.body.append($('toasts'))
+	b.innerHTML = `<button class="x" data-close aria-label="Cerrar">×</button><div class="pad">${html}</div>`
+	if (!b.open) b.showModal()
+	return b.querySelector('.pad')
+}
+function askViewing(title, v, save) {
+	const p = box(`<h2>${E(title)}</h2><form><div class="fl"><input type="date" required max="${today()}" value="${v.day}" aria-label="Fecha"><span data-stars></span></div><button class="primary">Guardar</button></form>`)
+	const stars = starInput(v.rating)
+	p.querySelector('[data-stars]').replaceWith(stars)
+	p.querySelector('form').onsubmit = (e) => {
+		e.preventDefault()
+		const b = e.submitter
+		b.disabled = true
+		run(async () => { try { await save({ day: p.querySelector('input').value, rating: stars.value }); $('box').close(); await load() } finally { b.disabled = false } })
+	}
+}
+function confirmBox(title, text, label, fn) {
+	const p = box(`<h2>${E(title)}</h2><p>${E(text)}</p><div class="acts"><button class="primary">${E(label)}</button><button class="ghost" data-close>Cancelar</button></div>`)
+	p.querySelector('.primary').onclick = () => { $('box').close(); run(fn) }
+}
+$('detail').addEventListener('click', (e) => {
+	const m = movies.find((x) => x.tmdb === current), b = e.target.closest('button')
+	if (!b || !m) return
+	const v = m.viewings.find((x) => x.uid === (b.dataset.edit ?? b.dataset.del))
+	if (b.dataset.edit) askViewing(m.title, v, (c) => api('PATCH', 'viewings/' + v.uid, c))
+	else if (b.dataset.del) confirmBox('¿Borrar este visionado?', `${m.title}, ${fday(v.day)}.`, 'Borrar', async () => {
+		await api('DELETE', 'viewings/' + v.uid)
+		await load()
+		toast('Visionado borrado', { undo: async () => { await api('POST', 'viewings/' + v.uid); await load() } })
+	})
+	else if ('watch' in b.dataset) askViewing(m.title, { day: today(), rating: null }, (c) => api('POST', 'movies', { tmdb: m.tmdb, ...c }))
+	else if ('pend' in b.dataset) run(async () => { await api('PATCH', 'movies/' + m.tmdb, { watchlist: !m.watchlist }); await load() })
+	else if ('remove' in b.dataset) confirmBox('¿Quitar la película?', `Se quitan «${m.title}» y todos sus visionados.`, 'Quitar', async () => {
+		const r = await api('DELETE', 'movies/' + m.tmdb)
+		await load()
+		toast('Película quitada', { undo: async () => {
+			for (const u of r.uids) await api('POST', 'viewings/' + u)
+			if (r.watchlist) await api('PATCH', 'movies/' + m.tmdb, { watchlist: true })
+			await load()
+		} })
+	})
+})
+
+// ── añadir ──
+$('openAdd').onclick = () => {
+	const p = box('<h2>Añadir película</h2><input type="search" placeholder="Título" aria-label="Título" style="width:100%" autocomplete="off"><div data-res style="margin-top:10px;min-height:120px"></div><p class="n" style="font-size:12px;margin:10px 0 0">Datos de TMDB. Este producto usa la API de TMDB, pero no está avalado ni certificado por TMDB.</p>')
+	const input = p.querySelector('input'), out = p.querySelector('[data-res]')
+	let t, turn = 0
+	input.focus()
+	input.oninput = () => {
+		clearTimeout(t)
+		const n = ++turn
+		t = setTimeout(() => run(async () => {
+			const r = await api('GET', 'search?q=' + encodeURIComponent(input.value))
+			if (n !== turn) return
+			out.innerHTML = r.map((m) => { const own = movies.find((x) => x.tmdb === m.tmdb); return `<button class="res" data-n="${m.tmdb}">${m.poster ? `<img alt="" src="${E(img(m.poster, 'w92'))}">` : '<span class="noimg"></span>'}<span>${E(m.title)}<small>${[m.year, own && (own.viewings.length ? 'vista' : 'pendiente')].filter(Boolean).join(' · ')}</small></span></button>` }).join('') || (input.value.trim() ? '<p>No hay resultados.</p>' : '')
+			for (const b of out.querySelectorAll('button')) b.onclick = () => pick(r.find((m) => m.tmdb === +b.dataset.n))
+		}), 300)
+	}
+}
+function pick(m) {
+	const own = movies.find((x) => x.tmdb === m.tmdb)
+	if (own) { $('box').close(); return detail(own) }
+	const p = box(`<h2>${E(m.title)} <span class="n">${m.year ?? ''}</span></h2><p>${E((m.overview ?? '').slice(0, 260))}</p><div class="acts"><button class="primary" data-a>La he visto</button><button class="ghost" data-b>A Pendientes</button></div>`)
+	p.querySelector('[data-a]').onclick = () => askViewing(m.title, { day: today(), rating: null }, (c) => api('POST', 'movies', { tmdb: m.tmdb, ...c }))
+	p.querySelector('[data-b]').onclick = (e) => { e.target.disabled = true; run(async () => { try { await api('POST', 'movies', { tmdb: m.tmdb, watchlist: true }); $('box').close(); await load(); toast('Añadida a Pendientes') } finally { e.target.disabled = false } }) }
+}
+
+// ── copias y exportar ──
+function download(name, text, type) {
+	const a = document.createElement('a')
+	a.href = URL.createObjectURL(new Blob([text], { type }))
+	a.download = name
+	a.click()
+	setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+$('openTools').onclick = () => {
+	const p = box(`<h2>Copias y exportar</h2><h3 style="margin:0 0 4px;font-size:15px">Letterboxd</h3><p>CSV para su importador. «Solo lo nuevo» deja fuera lo que ya exportaste o vino de allí.</p><div class="acts"><button class="primary" data-new>Solo lo nuevo</button><button class="ghost" data-all>Todo</button></div>
+	<div class="sect"><h3 style="margin:0 0 4px;font-size:15px">Copia de seguridad</h3><p>Todo lo que hay aquí, en un archivo. Al restaurarla se sustituye todo (antes se guarda en el servidor una copia de lo actual).</p><div class="acts"><button class="primary" data-backup>Descargar copia</button><button class="ghost" data-restore>Restaurar…</button><input type="file" accept=".json,application/json" hidden></div></div>`)
+	const letterboxd = (onlyNew) => run(async () => {
+		const r = await api('POST', 'export', { onlyNew })
+		if (!r.uids.length) return toast('No hay nada nuevo que exportar')
+		download(`letterboxd-${today()}.csv`, r.csv, 'text/csv')
+		await api('POST', 'exported', { uids: r.uids })
+		toast(`${r.uids.length} visionados exportados`)
+	})
+	p.querySelector('[data-new]').onclick = () => letterboxd(true)
+	p.querySelector('[data-all]').onclick = () => letterboxd(false)
+	p.querySelector('[data-backup]').onclick = () => run(async () => download(`k-log-${today()}.json`, JSON.stringify(await api('GET', 'backup')), 'application/json'))
+	const file = p.querySelector('input')
+	p.querySelector('[data-restore]').onclick = () => file.click()
+	file.onchange = () => run(async () => {
+		let data
+		try { data = JSON.parse(await file.files[0].text()) } catch { throw new Error('Ese archivo no es una copia de K-Log') }
+		confirmBox('¿Restaurar la copia?', `Se sustituye todo por la copia${data.date ? ' del ' + fday(data.date.slice(0, 10)) : ''}.`, 'Restaurar', async () => { const r = await api('POST', 'restore', data); await load(); toast(`Restauradas ${r.movies} películas`) })
+	})
+}
+$('openShow').onclick = () => {
+	const L = { imdb: 'Nota de IMDb', title: 'Título', year: 'Año', runtime: 'Duración', mine: 'Mi nota' }
+	const p = box(`<h2>Qué se ve en el póster</h2>${Object.entries(L).map(([k, l]) => `<label class="check"><input type="checkbox" data-k="${k}"${S.show[k] ? ' checked' : ''}>${l}</label>`).join('')}`)
+	p.onchange = (e) => { S.show[e.target.dataset.k] = e.target.checked; keep(); draw() }
+}
+
+// ── controles ──
+let typing
+$('q').oninput = () => { clearTimeout(typing); typing = setTimeout(draw, 120) }
+$('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.tab; F = {}; keep(); drawFilters(); draw() } }
+$('views').onclick = (e) => { const b = e.target.closest('button'); if (b) { S.view = b.dataset.view; keep(); draw() } }
+$('sort').onchange = (e) => { S.sort = e.target.value; S.desc = S.sort !== 'title'; keep(); draw() }
+$('dir').onclick = () => { S.desc = !S.desc; keep(); draw() }
+$('size').oninput = (e) => { S.sizes[S.view] = +e.target.value; keep(); size() }
+$('toggleFilters').onclick = () => { const f = $('filters'); f.hidden = !f.hidden; $('toggleFilters').setAttribute('aria-expanded', String(!f.hidden)); if (!f.hidden) drawFilters() }
+$('clear').onclick = () => { F = {}; $('q').value = ''; drawFilters(); draw() }
+$('filters').onsubmit = (e) => e.preventDefault()
+$('filters').onchange = (e) => {
+	const { f } = e.target.dataset
+	if (!f) return
+	const v = e.target.value.trim()
+	F[f] = v === '' ? undefined : 'num' in e.target.dataset ? Number(v) : v
+	draw()
+}
+$('filters').onclick = (e) => {
+	const g = e.target.closest('[data-genre]')?.dataset.genre
+	if (!g) return
+	F.genres = F.genres?.includes(g) ? F.genres.filter((x) => x !== g) : [...(F.genres ?? []), g]
+	drawFilters()
+	draw()
+}
+$('out').onclick = (e) => {
+	const go = e.target.closest('[data-go]'), c = e.target.closest('[data-id]')
+	if (c) detail(movies.find((m) => m.tmdb === +c.dataset.id))
+	else if (go) {
+		const { go: k, v } = go.dataset
+		if (k === 'genre') F.genres = [v]
+		else if (k === 'decade') { F.year0 = +v; F.year1 = +v + 9 }
+		else F[k] = v
+		S.view = 'grid'
+		keep()
+		drawFilters()
+		draw()
+		scrollTo(0, 0)
+	}
+}
+for (const id of ['detail', 'box']) {
+	$(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) $(id).close() })
+	$(id).addEventListener('close', () => { if ($(id).contains($('toasts'))) (document.querySelector('dialog[open]') ?? document.body).append($('toasts')) })
+}
+// Al volver a la pestaña, lo que haya cambiado en otro sitio.
+let seenAt = Date.now()
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - seenAt > 60000) { seenAt = Date.now(); run(load) } })
+run(async () => { await load(); drawFilters() })
