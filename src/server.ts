@@ -325,5 +325,27 @@ http.createServer(async (req, res) => {
         json(known ? 400 : 502, { error: (e as Error).message })
     }
 }).listen(port, '127.0.0.1', () => console.log(`K-Log en http://localhost:${port}`))
-setTimeout(() => { imdbIfOld(); void fillGames() }, 5000).unref()
+// -- Los pósters y portadas de la lista, descargados de antemano: así nadie espera a TMDb o IGDB al verlos.
+let warming = false
+async function warmImages() {
+    if (warming) return
+    warming = true
+    try {
+        const want = [
+            ...(store.db.prepare('SELECT poster p FROM movies WHERE poster IS NOT NULL').all() as any[]).map((r) => ['w342', r.p.slice(1)]),
+            ...(store.db.prepare('SELECT cover p FROM games WHERE cover IS NOT NULL AND deleted=0').all() as any[]).map((r) => ['t_cover_big', r.p + '.jpg']),
+        ].filter(([s, f]) => /^[A-Za-z0-9_-]+\.(jpg|png)$/.test(f) && !existsSync(join(images, `${s}-${f}`)))
+        let done = 0
+        const next = async (): Promise<void> => {
+            const job = want.shift()
+            if (!job) return
+            try { await image(job[0], job[1]); done++ } catch { /* la próxima vez */ }
+            return next()
+        }
+        await Promise.all([next(), next(), next(), next()])
+        if (done) console.log(`Images: ${done} downloaded`)
+    } finally { warming = false }
+}
+setTimeout(() => { imdbIfOld(); void fillGames().then(warmImages) }, 5000).unref()
+setInterval(() => void warmImages(), 10 * 60000).unref()
 setInterval(imdbIfOld, 6 * 36e5).unref()
