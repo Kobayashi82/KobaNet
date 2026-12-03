@@ -62,7 +62,21 @@ había en `/var/lib/klog/before-restore-….json`).
 | Estado | `rc-service klog status` |
 | Reiniciar | `doas rc-service klog restart` |
 | Registro | `doas tail -f /var/log/klog.log` |
-| Actualizar el programa | `git pull` en KobaNet y `doas ./install.sh` (descarga la última versión de K-Log) |
+| Actualizar el programa | Lo de abajo (solo K-Log), o el instalador entero ([INSTALAR](INSTALAR.md), *Día a día*), que también descarga la última versión |
+
+**Actualizar solo K-Log.** Haz push en el Gitea de casa; el espejo lo copia al del VPS al momento ([GITEA](GITEA.md)).
+Después, en el VPS (no hace falta tener KobaNet allí; son los mismos pasos que hace `install.sh`, y no toca
+`/var/lib/klog`):
+
+```sh
+t=$(mktemp -d) && git clone -q --depth 1 https://gitea.tudominio.net/Kobayashi82/K-Log.git "$t/k" && git -C "$t/k" log -1 --format=%h
+doas sh -c "rm -rf /opt/klog.new && install -d -m 755 /opt/klog.new && cp -R '$t/k/src' '$t/k/public' '$t/k/package.json' /opt/klog.new/ \
+  && chown -R root:root /opt/klog.new && chmod -R a+rX,go-w /opt/klog.new && rm -rf /opt/klog && mv /opt/klog.new /opt/klog \
+  && rc-service klog restart"
+rm -rf "$t"
+```
+
+Luego recarga la página con Ctrl+F5 para que el navegador coja el JavaScript nuevo.
 
 ## 8. Problemas
 
