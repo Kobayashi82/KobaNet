@@ -641,7 +641,7 @@ function sectionCardHTML(sec, n) {
   return `<div class="kn-sw" data-drag data-sec="${esc(sec.name)}" style="--n:${n}">
     <a class="kn-sec" href="${secHref(sec.name)}" style="--acc:${sec.color}" draggable="false">
       <span class="kn-sec-art">${art}</span>
-      <span class="kn-sec-tx"><b>${esc(secLabel(sec))}<small>${count}</small></b>${secSub(sec) ? `<span>${esc(secSub(sec))}</span>` : ''}</span>
+      <span class="kn-sec-tx"><b>${esc(secLabel(sec))}<small>${count}</small></b><span>${esc(secSub(sec)) || '&nbsp;'}</span></span>
     </a>
     <button class="kn-pen" type="button" data-sec-edit="${esc(sec.name)}" aria-label="${t('Editar sección')}" title="${t('Editar sección')}">${icon('edit')}</button>
   </div>`
