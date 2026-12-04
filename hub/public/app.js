@@ -1521,7 +1521,7 @@ function editSection(name) {
         <label class="field"><span>Description</span><input name="subEn" maxlength="80" value="${esc(old?.subEn ?? '')}" placeholder="${t('Igual')}"></label>
       </div>
       ${groups.length ? `<div class="field"><span>Categorías · Categories</span><div class="kn-grp-en">${groups.map((g) => `
-        <label><em>${esc(g)}</em><input data-grp-en="${esc(g)}" maxlength="40" value="${esc(old?.groupsEn?.[g] ?? '')}" placeholder="${t('Igual')}"></label>`).join('')}</div></div>` : ''}
+        <div class="kn-grp-row"><input data-grp="${esc(g)}" maxlength="40" value="${esc(g)}" placeholder="${esc(g)}" aria-label="Categoría"><input data-grp-en="${esc(g)}" maxlength="40" value="${esc(old?.groupsEn?.[g] ?? '')}" placeholder="${t('Igual')}" aria-label="Category"></div>`).join('')}</div></div>` : ''}
       <div class="field"><span>${t('Color')}</span><div class="kn-swatches">${ACCENT_ORDER.map((a) => `<button type="button" data-accent="${a}" style="--c:${ACCENTS[a]}" title="${a}"></button>`).join('')}</div></div>
       <div class="field"><span>${t('Imagen')}</span>
         <div class="kn-pic-field"><div class="kn-pic-prev" data-prev></div>
@@ -1558,8 +1558,19 @@ function editSection(name) {
     const clash = sections().find((x) => norm(x.name) === norm(newName) && (!old || norm(x.name) !== norm(old.name)))
     if (clash) return void ($('.form-error', el).textContent = t('Ya hay una sección «{0}»', clash.name))
     const L = fullLayout()
+    // -- Its categories, maybe renamed (empty: as they were; the same name as another one: they merge).
+    const ren = new Map()
+    for (const input of el.querySelectorAll('[data-grp]')) {
+      const g = input.dataset.grp
+      let to = input.value.trim().replace(/\s+/g, ' ').slice(0, 40) || g
+      to = [...ren.values()].find((x) => norm(x) === norm(to)) ?? to
+      ren.set(g, to)
+    }
     const groupsEn = {}
-    for (const input of el.querySelectorAll('[data-grp-en]')) if (input.value.trim()) groupsEn[input.dataset.grpEn] = input.value.trim()
+    for (const input of el.querySelectorAll('[data-grp-en]')) {
+      const to = ren.get(input.dataset.grpEn) ?? input.dataset.grpEn
+      if (input.value.trim() && !groupsEn[to]) groupsEn[to] = input.value.trim()
+    }
     const entry = {
       name: newName, sub: form.elements.namedItem('sub').value.trim(), image, accent: accent || ACCENT_ORDER.find((k) => ACCENTS[k] === color()) || '',
       nameEn: form.elements.namedItem('nameEn').value.trim(), subEn: form.elements.namedItem('subEn').value.trim(), groupsEn,
@@ -1567,10 +1578,17 @@ function editSection(name) {
     if (old) L.sections = L.sections.map((x) => (norm(x.name) === norm(old.name) ? entry : x))
     else L.sections.push(entry)
     close()
-    // -- Renamed: its cards move with it (first the layout, so the section keeps its place and look).
-    if (await saveLayoutData(L, old ? t('Sección guardada') : t('Sección creada')) && old && newName !== old.name) {
-      saveOrder(state.services.map((s) => (norm(catOf(s)) === norm(old.name) ? { ...s, category: newName } : s)))
-      if (route().sec) location.hash = secHref(newName)
+    // -- Renamed (it or its categories): its cards move with it (first the layout, so the section keeps its place and look).
+    const renamed = old && newName !== old.name
+    const grpRenamed = [...ren].some(([a, b]) => a !== b)
+    if (await saveLayoutData(L, old ? t('Sección guardada') : t('Sección creada')) && (renamed || grpRenamed)) {
+      const fresh = newGroups.get(norm(old.name))
+      if (fresh) {
+        newGroups.delete(norm(old.name))
+        newGroups.set(norm(newName), [...new Set(fresh.map((g) => ren.get(g) ?? g))])
+      }
+      saveOrder(state.services.map((s) => (norm(catOf(s)) === norm(old.name) ? { ...s, category: newName, group: ren.get(groupOf(s)) ?? s.group } : s)))
+      if (renamed && route().sec) location.hash = secHref(newName)
     }
   }
   $('[data-delete]', el)?.addEventListener('click', async () => {

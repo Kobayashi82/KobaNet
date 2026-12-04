@@ -422,6 +422,8 @@ button.kn-mach:hover { border-color: var(--kn-line-2); background: var(--kn-pane
 /* a section's categories in English: one row each, its Spanish name on the left */
 .kn-grp-en { display: flex; flex-direction: column; gap: 8px; }
 .kn-grp-en label { display: grid; grid-template-columns: 38% 1fr; align-items: center; gap: 12px; margin: 0; }
+.kn-grp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kn-grp-row input { min-width: 0; }
 .kn-grp-en em { font-style: normal; font-size: 13.5px; color: var(--kw-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* the right side of the bar: only the icons and the content, no frames (a soft background when pointed at) */
