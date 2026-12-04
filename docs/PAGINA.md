@@ -11,12 +11,15 @@
 - **Las tarjetas:** su imagen (o, sin imagen, su icono sobre su propio color), el nombre y una línea. Una tarjeta en
   gris con «Apagado» está caída (el servicio no responde, o está en el PC y el PC está apagado).
 - **Arriba a la derecha:**
-  - el **PC** y la **Raspberry**, con un punto de su estado (verde encendido o conectada, rojo apagado o sin conexión,
-    amarillo si hay algo raro, dorado mientras se enciende; el detalle, pasando el ratón). Pulsando el PC: **Encender**
-    (por la Raspberry) o, encendido, **Apagar**, **Reiniciar**, **Suspender** y **Bloquear** (por K-Desktop: hace
-    falta el hub emparejado y, en K-Desktop, *Ajustes → Web*, permitir apagar desde la web);
-  - **K-Desktop**: abre su página (por la red de casa o por el dominio, como lo demás);
+  - el **PC**, de color según el PC y la Raspberry: **verde** los dos encendidos, **amarillo** el PC encendido y la
+    Raspberry no, **rojo** los dos apagados, **normal** el PC apagado y la Raspberry lista para encenderlo (dorado
+    mientras se enciende). Su menú: **PC | Raspberry** con su luz (el detalle, pasando el ratón), **K-Desktop** (abre
+    su página, por la red de casa o por el dominio como lo demás) y **Encender** (por la Raspberry) o, encendido,
+    **Apagar** y **Reiniciar** (por K-Desktop: hace falta el hub emparejado y, en K-Desktop, *Ajustes → Web*,
+    permitir apagar desde la web);
   - **Local / Remote** (ver abajo), el **lápiz** y la **rueda** de ajustes.
+- **Tus textos en dos idiomas:** en el editor de una tarjeta, su nombre y su descripción **en inglés**; en el de una
+  sección, su nombre, su línea y sus categorías. Con la página en inglés se ven esos (vacíos, los de siempre).
 - Si se pierde la conexión con el VPS, sale un aviso rojo arriba hasta que vuelve.
 
 Pulsar una tarjeta abre su web en una pestaña nueva, o **dentro de KobaNet** si tiene marcado «Abrir dentro de
@@ -104,7 +107,7 @@ no lo acepta, no se guarda y ves el error.
 
 ## K-Desktop
 
-1. **Lápiz → «+» de K-Desktop** (arriba a la derecha). Queda en `tudominio.net/kdesktop/`, **sin Authelia** (K-Desktop tiene
+1. **Lápiz → menú del PC → Añadir K-Desktop** (arriba a la derecha). Queda en `tudominio.net/kdesktop/`, **sin Authelia** (K-Desktop tiene
    su propio emparejamiento, y con Authelia su app de Android no podría entrar). No es una tarjeta: es el botón de
    arriba.
 2. En K-Desktop, **Ajustes → Web**: activa el acceso desde Internet con la dirección `https://tudominio.net/kdesktop/`.
