@@ -680,7 +680,7 @@ function homeHTML() {
     body += `<section class="kn-block kn-grp" data-cat="" data-group=""><div class="kn-cards" data-zone="cards">${loose.map((s) => cardHTML(s, n++)).join('')}${editing ? addCardHTML('', '') : ''}</div></section>`
   }
   const secs = sections()
-  body += `<section class="kn-block">${label(t('Secciones'), secs.length)}<div class="kn-sections" data-zone="sections">${secs.map((s) => sectionCardHTML(s, n++)).join('')}</div>
+  body += `<section class="kn-block"><div class="kn-sections" data-zone="sections">${secs.map((s) => sectionCardHTML(s, n++)).join('')}</div>
     ${editing ? `<button class="kn-new" type="button" data-new-section>${icon('plus')}${t('Nueva sección')}</button>` : ''}</section>`
   if (!secs.length && !loose.length && !editing) body += `<p class="kn-empty">${t('Todavía no hay servicios. Pulsa el lápiz para añadir uno.')}</p>`
   return heroHomeHTML() + `<main class="kn-main">${body}</main>`
