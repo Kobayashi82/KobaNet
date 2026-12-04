@@ -519,3 +519,7 @@ button.kn-mach:hover, .kn-where:hover, .kn-ibtn:hover { background: rgba(255, 25
 }
 .kn-pic-search input:focus { border-color: var(--kw-accent-line); box-shadow: 0 0 0 4px var(--kw-accent-soft); }
 .kn-pic-search .btn { flex: none; }
+
+/* the line on the left of the cards and the sections: thin and soft */
+.kn-tx { border-left: 2px solid color-mix(in srgb, var(--acc, var(--kn-amber)) 55%, transparent); }
+.kn-sec-tx { border-left: 2px solid color-mix(in srgb, var(--acc) 55%, transparent); }
