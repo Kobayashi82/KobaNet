@@ -80,8 +80,8 @@ carpetas propias (Koba, Gmail…, ver «Separar en carpetas» en CORREO.md) de c
 En una carpeta propia, el aviso lleva su nombre: «📩 Correo para Gmail». No usa IA: código, enlace y resumen salen con reglas fijas, así que es al momento
 y no se inventa nada; si un correo no trae código o enlace claro, el aviso va sin ellos. «Para quién» sale de la
 dirección a la que te escribieron (`koba@`, `victor@`…); con copia oculta o listas de correo, es el nombre del buzón.
-Los avisos del propio VPS (de `vps@`) no se repiten, ni los correos que solo cambian de carpeta (sacar uno de la
-papelera no avisa de nuevo) o que ya están leídos.
+Los avisos del propio VPS (de `vps@`) no se repiten por Telegram (ya llegan por ahí), pero sí avisan en K-Mail. Tampoco
+avisan los correos que solo cambian de carpeta (sacar uno de la papelera no avisa de nuevo) o que ya están leídos.
 
 ## Día a día
 

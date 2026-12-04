@@ -8,8 +8,8 @@
 #   projectai-mailwatch              runs forever (what the service does)
 #   projectai-mailwatch --test [N]   prints what it would send for the last N messages of each mailbox (5), sends nothing
 #
-# The first time it only notes where each mailbox is: no flood of old mail. Mail from vps@<DOMAIN> is skipped, since
-# those notices already come by Telegram on their own. So is mail that only moved (dragged back from the trash, say):
+# The first time it only notes where each mailbox is: no flood of old mail. Mail from vps@<DOMAIN> gets the phone
+# notice but not the Telegram one, since those notices already come by Telegram on their own. Mail that only moved is skipped (dragged back from the trash, say):
 # moving gives it a new number and date in maddy, but the Received line maddy wrote when it arrived stays the same.
 import email
 import email.header
@@ -321,9 +321,8 @@ def main():
                 except Exception as err:  # one odd mail must not stop the rest
                     log(f"message {folder}/{uid}: {err}")
                     continue
-                if skip and sender == skip:
-                    continue
-                if telegram_on():
+                # -- The VPS's own notices (vps@) already come by Telegram: here only the phone notice
+                if telegram_on() and not (skip and sender == skip):
                     send(body)
                 try:
                     push(kind, msg, folder, uid)
