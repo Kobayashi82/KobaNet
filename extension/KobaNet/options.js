@@ -84,6 +84,15 @@ async function testVps(ask = true) {
 	else line('✗ Orange: ' + router.reason.message, 'bad')
 	if (state.status === 'fulfilled') line(`✓ VPS: ${state.value.services.length} servicios, ${state.value.problems.length ? state.value.problems.length + ' problemas' : 'sin problemas'}`, 'good')
 	else line('✗ VPS: ' + state.reason.message, 'bad')
+	// -- If the token works, it is kept at once: «Probar» green and then closing without «Guardar» left the old one.
+	if (mail.status === 'fulfilled' || state.status === 'fulfilled') {
+		const saved = await loadVps()
+		if (saved.server !== vps.server || saved.token !== vps.token) {
+			await chrome.storage.local.set({ [VPS_KEY]: vps })
+			chrome.runtime.sendMessage({ type: 'correo:check' }).catch(() => {})
+			line('✓ Conexión guardada: la extensión ya usa este token', 'good')
+		}
+	}
 }
 
 // ---- Correo -------------------------------------------------------------
