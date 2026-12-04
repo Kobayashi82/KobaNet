@@ -43,12 +43,13 @@ y un solo inicio de sesión. Y si quieres, tu correo, tus repos, tus contraseña
 | [VPS](docs/VPS.md) | **Empieza aquí:** cómo está organizado el VPS, dónde está cada cosa y cómo se conecta |
 | [INSTALAR](docs/INSTALAR.md) | Montar el VPS desde cero, paso a paso |
 | [RASPBERRY](docs/RASPBERRY.md) | Preparar la Raspberry para que encienda el PC |
-| [PAGINA](docs/PAGINA.md) | Usar la página: servicios, categorías, K-Desktop |
+| [PAGINA](docs/PAGINA.md) | Usar la página: secciones, tarjetas, imágenes, en casa o fuera, K-Desktop |
 | [CORREO](docs/CORREO.md) | Tu correo `tú@tudominio.net` (maddy + Brevo), el webmail, la extensión, K-Mail y los accesos |
 | [GITEA](docs/GITEA.md) | Una copia de tus repos del Gitea de casa |
 | [VAULTWARDEN](docs/VAULTWARDEN.md) | Tus contraseñas, con las apps de Bitwarden |
 | [FILEBROWSER](docs/FILEBROWSER.md) | Una carpeta de archivos en `drive.tudominio.net` |
 | [KLOG](docs/KLOG.md) | Tus películas y juegos en `log.tudominio.net`, sincronizado con K-Movies |
+| [KOBAWEB](docs/KOBAWEB.md) | Las guías y mapas de juegos de KobaWeb, con tu progreso, en `kobaweb.tudominio.net` |
 | [COPIAS](docs/COPIAS.md) | Las copias de seguridad diarias y cómo restaurar en un VPS nuevo |
 | [AVISOS](docs/AVISOS.md) | Avisos por correo y Telegram, y actualizaciones automáticas |
 

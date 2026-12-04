@@ -1,0 +1,31 @@
+#!/sbin/openrc-run
+# KobaNet: KobaWeb's game guides and maps at https://kobaweb.<DOMAIN> (a service of the hub, behind Authelia), with
+# your progress on the VPS. The map tiles it doesn't have yet come from the PC's KobaWeb through the tunnel and stay
+# here, up to KOBAWEB_CACHE_MB. Code in /opt/kobaweb (a clone of KOBAWEB_REPO), data in /var/lib/kobaweb.
+# Installed as /etc/init.d/kobaweb by install.sh (docs/KOBAWEB.md).
+
+name="kobaweb"
+description="KobaWeb (kobaweb.<domain>)"
+supervisor=supervise-daemon
+command=/usr/bin/python3
+command_user="kobaweb:kobaweb"
+directory=/opt/kobaweb
+output_log=/var/log/kobaweb.log
+error_log=/var/log/kobaweb.log
+respawn_delay=5
+respawn_max=0
+
+PC_IP=$(sed -n 's/^PC_IP=//p' /etc/projectai/projectai.conf 2>/dev/null)
+CACHE_MB=$(sed -n 's/^KOBAWEB_CACHE_MB=//p' /etc/projectai/projectai.conf 2>/dev/null)
+command_args="-u /opt/kobaweb/server.py --host 127.0.0.1 --port 8081 --data /var/lib/kobaweb --mapdata /var/lib/kobaweb/mapdata
+	--mapdata-upstream http://${PC_IP:-10.0.0.2}:8080 --mapdata-cache-mb ${CACHE_MB:-1024}"
+
+depend() {
+	need net
+	after projectai-wg projectai-caddy
+}
+
+start_pre() {
+	checkpath -d -o kobaweb:kobaweb -m 0700 /var/lib/kobaweb
+	checkpath -f -o kobaweb:kobaweb -m 0640 /var/log/kobaweb.log
+}

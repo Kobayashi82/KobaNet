@@ -30,7 +30,7 @@ casa (`projectai-homeip` la apunta cada minuto). La pastilla **En casa / Fuera**
 cambia a mano en ese navegador; en **Ajustes** se vuelve a **Automático**.
 
 - La IP del PC en casa es `PC_LAN` en `/etc/projectai/projectai.conf`. Vacía, todo se abre siempre por el dominio.
-- Un enlace a una página de un servicio del PC (`kobaweb.tudominio.net/atomfall`) también se abre desde el PC.
+- Un enlace a una página de un servicio del PC (`jellyfin.tudominio.net/web/`) también se abre desde el PC.
 - Para cualquier otro, en el editor: **Dirección desde casa**.
 - Lo que se abre **dentro de KobaNet** va siempre por el dominio: una página `https` no puede meter otra `http`.
 

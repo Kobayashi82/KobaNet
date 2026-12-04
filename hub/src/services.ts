@@ -123,7 +123,7 @@ export function checkRaw(raw: string): string | null {
 // -- Paths the hub itself uses, and subdomains that are already something else (the base Caddyfile has them:
 // -- a second block with the same name would make Caddy refuse the whole config). For those, a «link».
 const RESERVED_PATHS = new Set(['api', 'wake', 'icons', 'health', 'kdesktop', 'extension'])
-const RESERVED_SUBDOMAINS = new Set(['www', 'auth', 'mail', 'gitea', 'vault', 'drive', 'log'])
+const RESERVED_SUBDOMAINS = new Set(['www', 'auth', 'mail', 'gitea', 'vault', 'drive', 'log', 'kobaweb'])
 
 export function hostOf(s: Service): string {
     if (s.target === 'pc') return config.pcIp

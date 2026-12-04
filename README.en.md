@@ -46,12 +46,13 @@ The guides are in Spanish.
 | [VPS](docs/VPS.md) | **Start here:** how the VPS is organised, where everything is and how it connects |
 | [INSTALAR](docs/INSTALAR.md) | Setting up the VPS from scratch, step by step |
 | [RASPBERRY](docs/RASPBERRY.md) | Preparing the Raspberry to turn on the PC |
-| [PAGINA](docs/PAGINA.md) | Using the page: services, categories, K-Desktop |
+| [PAGINA](docs/PAGINA.md) | Using the page: sections, cards, pictures, home or away, K-Desktop |
 | [CORREO](docs/CORREO.md) | Your email `you@yourdomain.net` (maddy + Brevo), webmail, the extension, K-Mail and access |
 | [GITEA](docs/GITEA.md) | A copy of your repos from the Gitea at home |
 | [VAULTWARDEN](docs/VAULTWARDEN.md) | Your passwords, with the Bitwarden apps |
 | [FILEBROWSER](docs/FILEBROWSER.md) | A files folder at `drive.yourdomain.net` |
 | [KLOG](docs/KLOG.md) | Your films and games at `log.yourdomain.net`, synced with K-Movies |
+| [KOBAWEB](docs/KOBAWEB.md) | KobaWeb's game guides and maps, with your progress, at `kobaweb.yourdomain.net` |
 | [COPIAS](docs/COPIAS.md) | Daily backups and how to restore on a new VPS |
 | [AVISOS](docs/AVISOS.md) | Notices by email and Telegram, and automatic updates |
 

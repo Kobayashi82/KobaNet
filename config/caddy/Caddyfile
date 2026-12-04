@@ -189,5 +189,17 @@ log.{$DOMAIN} {
 }
 # @klog:end
 
+# @kobaweb:begin  (install.sh leaves this block out when KOBAWEB isn't yes)
+# KobaWeb: the game guides and maps with their progress, behind Authelia. Its map tiles never change: compressed
+# answers only for the pages and their data (the tiles are already WebP).
+kobaweb.{$DOMAIN} {
+	import security_headers
+	import authelia
+	@kobaweb_text not path *.webp *.jpg *.png
+	encode @kobaweb_text zstd gzip
+	reverse_proxy 127.0.0.1:8081
+}
+# @kobaweb:end
+
 # Services at <subdominio>.mydomain.net (added from the page):
 # @hub:sites

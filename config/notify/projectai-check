@@ -28,6 +28,7 @@ services="projectai-wg projectai-authelia projectai-caddy projectai-hub sshd fai
 [ "${VAULTWARDEN:-}" = yes ] && services="$services vaultwarden"
 [ "${FILEBROWSER:-}" = yes ] && services="$services filebrowser"
 [ "${KLOG:-}" = yes ] && services="$services klog"
+[ "${KOBAWEB:-}" = yes ] && services="$services kobaweb"
 for svc in $services; do
     if rc-service -q "$svc" status 2>/dev/null; then
         svc_json="$svc_json{\"name\":\"$svc\",\"ok\":true},"
