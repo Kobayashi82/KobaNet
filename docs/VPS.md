@@ -70,6 +70,7 @@ Cada servicio corre con **su propio usuario**: si uno tuviera un fallo de seguri
 | `/usr/local/bin/kobanet-token` | Los accesos del correo desde la consola (lo mismo que *Accesos* en la página). |
 | `/var/lib/…` | **Los datos**, cada servicio en la suya: `maddy` (todos los correos), `projectai` (los servicios de la página, sus iconos), `projectai-mailapi` (móviles y navegadores con acceso), `gitea`, `vaultwarden`, `klog`, `authelia`, `snappymail`… |
 | `/var/www/k-mail/` | La descarga de K-Mail (`mail.…/app`). |
+| `/var/www/kobanet-extension/` | La descarga de la extensión de Chrome (`tudominio.net/extension`). |
 | `/var/log/projectai/` | Los registros de nuestros servicios (hub, Caddy, Authelia, API del correo…). El resto, en `/var/log/messages`. |
 | `/var/backups/projectai/` | Las copias diarias (las 3 últimas; el PC se baja una cada día). |
 | `/etc/periodic/` | Las **tareas automáticas** (abajo). |

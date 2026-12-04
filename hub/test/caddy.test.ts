@@ -24,14 +24,14 @@ test('a subdomain can have several parts (gitea.pc)', () => {
 })
 
 test('path service keeps the prefix and tells the app (X-Forwarded-Prefix)', () => {
-    const s = svc({ name: 'K-Desktop', kind: 'kdesktop', port: 2502, mode: 'path', slug: 'kdesktop', auth: false })
+    const s = svc({ name: 'K-Desktop', kind: 'kdesktop', port: 2502, mode: 'path', slug: 'kd', auth: false })
     const out = render(base, [s])
-    assert.match(out, /\tredir \/kdesktop \/kdesktop\/ 308/)
-    assert.match(out, new RegExp(`\\t@hub_${s.id} path /kdesktop/\\*`))
-    assert.match(out, /header_up X-Forwarded-Prefix \/kdesktop/)
+    assert.match(out, /\tredir \/kd \/kd\/ 308/)
+    assert.match(out, new RegExp(`\\t@hub_${s.id} path /kd/\\*`))
+    assert.match(out, /header_up X-Forwarded-Prefix \/kd$/m)
     assert.ok(!/import authelia\n\t\treverse_proxy 10\.0\.0\.2:2502/.test(out), 'no Authelia')
     // -- the paths go inside the main domain block, before the hub's catch-all
-    assert.ok(out.indexOf('/kdesktop/*') < out.indexOf("# The hub's page and API."))
+    assert.ok(out.indexOf('/kd/*') < out.indexOf("# The hub's page and API."))
 })
 
 test('path service with strip and HTTPS upstream', () => {
@@ -170,6 +170,12 @@ test('links: only a tile, nothing for Caddy, and their address has to be http(s)
 test('subdomains of the base Caddyfile are reserved (a second block would break Caddy)', () => {
     for (const slug of ['mail', 'gitea', 'vault', 'drive']) {
         assert.throws(() => svc({ slug }), (e: unknown) => e instanceof ValidationError && e.field === 'slug', slug)
+    }
+})
+
+test('paths of the base Caddyfile are reserved (they would hide K-Desktop updates or the extension download)', () => {
+    for (const slug of ['api', 'wake', 'kdesktop', 'extension']) {
+        assert.throws(() => svc({ slug, mode: 'path' }), (e: unknown) => e instanceof ValidationError && e.field === 'slug', slug)
     }
 })
 

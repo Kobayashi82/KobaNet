@@ -830,6 +830,29 @@ EOF
     # -- https://mail.<domain>/app: K-Mail's download page (the APK itself: app/compilar.ps1 -Publicar from the PC)
     install -d -m 755 /var/www/k-mail
     install -m 644 config/k-mail/index.html config/k-mail/icon.svg /var/www/k-mail/
+    # -- https://<domain>/extension: the Chrome extension to download (a page and a .zip of extension/KobaNet)
+    install -d -m 755 /var/www/kobanet-extension
+    install -m 644 config/extension/index.html /var/www/kobanet-extension/
+    install -m 644 extension/KobaNet/icons/icon128.png /var/www/kobanet-extension/icon.png
+    python3 - extension/KobaNet /var/www/kobanet-extension <<'PY' || warn "No se pudo hacer el .zip de la extensión"
+import json, os, sys, zipfile, datetime
+src, out = sys.argv[1], sys.argv[2]
+tmp = os.path.join(out, "KobaNet.zip.new")
+with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, dirs, files in os.walk(src):
+        dirs.sort()
+        for f in sorted(files):
+            p = os.path.join(root, f)
+            z.write(p, os.path.join("KobaNet", os.path.relpath(p, src)))
+os.chmod(tmp, 0o644)
+os.replace(tmp, os.path.join(out, "KobaNet.zip"))
+version = json.load(open(os.path.join(src, "manifest.json"), encoding="utf-8"))["version"]
+info = {"version": version, "size": os.path.getsize(os.path.join(out, "KobaNet.zip")),
+        "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}
+with open(os.path.join(out, "version.json"), "w") as f:
+    json.dump(info, f)
+os.chmod(os.path.join(out, "version.json"), 0o644)
+PY
     rc-update add projectai-mailapi default >/dev/null 2>&1 || true
     if rc-service projectai-mailapi restart >/dev/null 2>&1 || rc-service projectai-mailapi start >/dev/null 2>&1; then
         ok "API del correo para la extensión y K-Mail (accesos: página de KobaNet → modo edición → Accesos)"

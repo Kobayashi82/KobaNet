@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- KobaNet: la página de descarga de la extensión de Chrome en https://<dominio>/extension (Caddy, bloque del dominio
+     principal; /var/www/kobanet-extension). El .zip y version.json los hace install.sh con extension/KobaNet. -->
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="dark">
+	<meta name="robots" content="noindex">
+	<title>Extensión KobaNet · descargar</title>
+	<link rel="icon" href="icon.png" type="image/png">
+	<style>
+		:root { --bg: #16181c; --panel: #1f2228; --line: #2c3038; --text: #e6e6e6; --muted: #9aa0a6; --accent: #3d9bff; --code: #f5b942; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Roboto, sans-serif; padding: 24px 18px; }
+		main { width: 100%; max-width: 480px; text-align: center; }
+		img { width: 96px; height: 96px; }
+		h1 { margin: 10px 0 2px; font-size: 30px; }
+		.sub { margin: 0 0 24px; color: var(--muted); }
+		.dl { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 16px; border-radius: 14px;
+			background: var(--accent); color: #fff; text-decoration: none; font-weight: 650; font-size: 18px; }
+		.dl svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+		.meta { margin: 10px 0 28px; color: var(--muted); font-size: 14px; min-height: 1.5em; }
+		h2 { margin: 22px 0 8px; font-size: 16px; text-align: left; color: var(--muted); font-weight: 600; }
+		ol { text-align: left; margin: 0; padding: 18px 18px 18px 38px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+		li { margin: 6px 0; color: var(--muted); font-size: 15px; }
+		li b { color: var(--text); }
+		code { font-family: ui-monospace, monospace; color: var(--code); font-size: 14px; }
+	</style>
+</head>
+<body>
+	<main>
+		<img src="icon.png" alt="">
+		<h1>KobaNet</h1>
+		<p class="sub">La extensión de Chrome: accesos, tu correo, los datos de Orange y cómo está el VPS</p>
+		<a class="dl" href="KobaNet.zip" download="KobaNet.zip">
+			<svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Descargar la extensión
+		</a>
+		<p class="meta" id="meta"></p>
+		<h2>Instalarla</h2>
+		<ol>
+			<li>Descomprime el .zip en una carpeta que no vayas a borrar (Chrome la usa desde ahí).</li>
+			<li>En Chrome abre <code>chrome://extensions</code> y activa <b>Modo de desarrollador</b> (arriba a la derecha).</li>
+			<li><b>Cargar descomprimida</b> y elige la carpeta <b>KobaNet</b> que sale del .zip.</li>
+			<li>En la página de KobaNet: lápiz → <b>Accesos</b> (la llave) → <b>Nuevo token</b>. Pégalo en las opciones de la extensión, <b>Probar conexión</b> y <b>Guardar</b>.</li>
+		</ol>
+		<h2>Actualizarla</h2>
+		<ol>
+			<li>Descarga el .zip otra vez y sustituye con él lo que hay en la carpeta.</li>
+			<li>En <code>chrome://extensions</code>, pulsa el botón de recargar de la extensión. El token y los ajustes se mantienen.</li>
+		</ol>
+	</main>
+	<script>
+		// -- La versión publicada (version.json lo escribe install.sh con la del manifest)
+		fetch('version.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((v) => {
+			if (!v) return
+			const kb = Math.round(v.size / 1024)
+			const day = new Date(v.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
+			document.getElementById('meta').textContent = `Versión ${v.version} · ${kb} KB · ${day}`
+		}).catch(() => {})
+	</script>
+</body>
+</html>

@@ -125,8 +125,10 @@ tarjeta del Inicio y la vista completa): tu correo de un vistazo, para leer (no 
 un botón para abrirlo en el webmail. Cada correo tiene su botón de borrar (a la papelera; en la papelera, para
 siempre) y el icono de la papelera, junto al de actualizar, muestra lo que hay en ella. Habla con `https://mail.tudominio.net/api/`, que solo responde con su token.
 
-1. Chrome → `chrome://extensions` → activa **Modo de desarrollador** → **Cargar descomprimida** → elige la carpeta
-   `extension/KobaNet`.
+1. Descárgala de `https://tudominio.net/extension` (un .zip; la página explica los pasos) y descomprímela en una
+   carpeta fija, o usa la carpeta `extension/KobaNet` del repositorio. Chrome → `chrome://extensions` → activa
+   **Modo de desarrollador** → **Cargar descomprimida** → elige esa carpeta. Para actualizarla, sustituye lo que hay en
+   la carpeta y pulsa recargar en `chrome://extensions` (el token y los ajustes se quedan).
 2. Crea su token: en la página de KobaNet, **lápiz → Accesos (la llave) → Nuevo token**. Se ve solo esa vez.
 3. En las opciones de la extensión (⚙ en su ventana, o clic derecho en su icono → *Opciones*), apartado
    *Conexión con el VPS* (la usan el Correo, Orange y el VPS): pega el token, **Probar conexión** y **Guardar**. En el

@@ -52,6 +52,16 @@ www.{$DOMAIN} {
 		file_server
 	}
 
+	# The Chrome extension to download, without Authelia: a page, KobaNet.zip and version.json in
+	# /var/www/kobanet-extension (install.sh makes them from extension/KobaNet). Without its token it can't open anything.
+	redir /extension /extension/
+	handle_path /extension/* {
+		root * /var/www/kobanet-extension
+		header /version.json Cache-Control "no-cache"
+		header /KobaNet.zip Cache-Control "no-cache"
+		file_server
+	}
+
 	# Services under mydomain.net/<ruta>/ (added from the page):
 	# @hub:paths
 
