@@ -35,7 +35,9 @@ const MAX_STORE = 1024 * 1024
 const MAP_ID = /^[a-z0-9][a-z0-9_-]{0,40}$/
 // -- One line at the start of every page: inside another page (KobaNet) it's marked, and its «← Inicio» hides.
 // -- And KobaNet's background from the very first moment (before its CSS arrives, the browser would paint its own grey).
-const FRAMED = Buffer.from("<style>html{background:#0b0f14}</style><script>if(window.top!==window.self)document.documentElement.classList.add('framed')</script>")
+const FONTS = ['plex-sans', 'plex-mono-500', 'plex-mono-600'].map((f) => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join('')
+// -- And its type asked for first of all (with the background, before its CSS), so it never shows the fallback.
+const FRAMED = Buffer.from(FONTS + "<style>html{background:#0b0f14}</style><script>if(window.top!==window.self)document.documentElement.classList.add('framed')</script>")
 
 export class GuideError extends Error {
     status: number

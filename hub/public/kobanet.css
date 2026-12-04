@@ -333,14 +333,14 @@ body.framed { overflow: hidden; }
 .kn-back:hover { color: var(--kn-text); border-color: var(--acc, var(--kn-line-2)); transform: translateX(-2px); }
 .kn-back svg, .kn-chev { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .kn-back svg { width: 16px; height: 16px; }
-/* the section: as the guides' chosen tab (Ocarina of Time…), with the line underneath in the section's colour */
+/* the section: a pill with its dot, in the colours of the guides' chosen tab (slate, a light on top) */
 .kn-seg {
-  display: inline-flex; align-items: center; flex: none; height: 32px; padding: 0 14px; border-radius: 9px;
+  display: inline-flex; align-items: center; gap: 8px; flex: none; height: 32px; padding: 0 14px 0 12px; border-radius: 99px;
   background: #232d3a; color: var(--kn-text); font-size: 13.5px; font-weight: 600; text-decoration: none;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 -2px 0 -1px var(--acc);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .07);
   transition: background .2s;
 }
-.kn-seg i { display: none; }
+.kn-seg i { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 10px var(--acc); }
 a.kn-seg:hover { background: #2a3544; }
 .kn-chev { flex: none; width: 16px; height: 16px; color: var(--kn-faint); }
 .kn-page { min-width: 0; font-size: 14.5px; font-weight: 600; color: var(--kn-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -425,3 +425,8 @@ button.kn-mach:hover { border-color: var(--kn-line-2); background: var(--kn-pane
 .kn-grp-en { display: flex; flex-direction: column; gap: 8px; }
 .kn-grp-en label { display: grid; grid-template-columns: 38% 1fr; align-items: center; gap: 12px; margin: 0; }
 .kn-grp-en em { font-style: normal; font-size: 13.5px; color: var(--kw-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* the right side of the bar: only the icons and the content, no frames (a soft background when pointed at) */
+.kn-mach, .kn-where, .kn-ibtn { border-color: transparent !important; background: transparent; }
+button.kn-mach:hover, .kn-where:hover, .kn-ibtn:hover { background: rgba(255, 255, 255, .06); }
+.kn-where { padding: 0 10px; }

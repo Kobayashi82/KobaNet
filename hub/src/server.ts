@@ -274,8 +274,9 @@ async function file(req: http.IncomingMessage, res: http.ServerResponse, path: s
     res.writeHead(200, {
         'Content-Type': TYPES[extname(full)] ?? 'application/octet-stream',
         'Content-Length': info.size,
-        // -- Small files: always ask, the browser keeps them while they don't change.
-        'Cache-Control': 'no-cache',
+        // -- Small files: always ask, the browser keeps them while they don't change. The fonts, a year without asking:
+        // -- asking on every page (the guides' list ↔ map) showed the fallback type for a moment. A new font, a new name.
+        'Cache-Control': rel.replace(/\\/g, '/').startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : 'no-cache',
         'Last-Modified': info.mtime.toUTCString(),
     })
     if (req.method === 'HEAD') return void res.end()
