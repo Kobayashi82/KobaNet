@@ -37,7 +37,16 @@ const MAP_ID = /^[a-z0-9][a-z0-9_-]{0,40}$/
 // -- And KobaNet's background from the very first moment (before its CSS arrives, the browser would paint its own grey).
 const FONTS = ['plex-sans', 'plex-mono-500', 'plex-mono-600'].map((f) => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join('')
 // -- And its type asked for first of all (with the background, before its CSS), so it never shows the fallback.
-const FRAMED = Buffer.from(FONTS + "<style>html{background:#0b0f14}</style><script>if(window.top!==window.self)document.documentElement.classList.add('framed')</script>")
+// -- A guide opened from outside (KobaNet, a bookmark) goes to the mode last used, List or Map, before anything is
+// -- drawn: the same rule as followMode() in tracker.js, which did it once the page was already on screen (a flash of
+// -- the list). Its key: kw-mode-/guias/<guide>/; the map is always /guias/<guide>/mapa/.
+const MODE = `(function(){try{var m=location.pathname.match(/^\\/guias\\/([^\\/]+)\\/(mapa\\/)?$/);if(!m)return;`
+    + `var base='/guias/'+m[1]+'/',last=localStorage.getItem('kw-mode-'+base),cur=m[2]?'map':'list';`
+    + `var nav=((performance.getEntriesByType&&performance.getEntriesByType('navigation')[0])||{}).type||'navigate';`
+    + `var ref='';try{ref=document.referrer?new URL(document.referrer).pathname:''}catch(e){}`
+    + `if(nav==='navigate'&&ref!==base&&ref!==base+'mapa/'&&(last==='map'||last==='list')&&last!==cur)`
+    + `{document.documentElement.style.visibility='hidden';location.replace(base+(last==='map'?'mapa/':'')+location.search+location.hash)}}catch(e){}})();`
+const FRAMED = Buffer.from(FONTS + `<style>html{background:#0b0f14}</style><script>if(window.top!==window.self)document.documentElement.classList.add('framed');${MODE}</script>`)
 
 export class GuideError extends Error {
     status: number
