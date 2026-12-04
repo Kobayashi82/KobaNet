@@ -523,3 +523,9 @@ button.kn-mach:hover, .kn-where:hover, .kn-ibtn:hover { background: rgba(255, 25
 /* the line on the left of the cards and the sections: thin and soft */
 .kn-tx { border-left: 2px solid color-mix(in srgb, var(--acc, var(--kn-amber)) 55%, transparent); }
 .kn-sec-tx { border-left: 2px solid color-mix(in srgb, var(--acc) 55%, transparent); }
+
+/* the status dots: softer (less glow, a little less colour) */
+.kn-seg i { width: 7px; height: 7px; box-shadow: 0 0 4px color-mix(in srgb, var(--acc) 45%, transparent); opacity: .85; }
+.kn-where .kn-dot { width: 7px; height: 7px; box-shadow: 0 0 4px rgba(74, 222, 128, .35); opacity: .85; }
+.kn-where.away .kn-dot { box-shadow: 0 0 4px rgba(91, 157, 255, .35); }
+.ctx-dot, .kn-pchead i { width: 8px; height: 8px; box-shadow: 0 0 4px color-mix(in srgb, var(--c) 40%, transparent); opacity: .85; }
