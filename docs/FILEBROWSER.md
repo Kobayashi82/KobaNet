@@ -2,7 +2,9 @@
 
 Una carpeta tuya en `https://drive.tudominio.net`, desde el navegador y con tu login de Authelia (no pide otro).
 
-- **Disco propio de 1 GB:** si se llena, FileBrowser dice «no hay espacio» y el resto del VPS ni se entera.
+- **Disco propio de 1 GB:** si se llena, FileBrowser dice «no hay espacio» y el resto del VPS ni se entera. Es un
+  archivo (`/var/lib/archivos.img`) que en el disco del VPS solo ocupa lo que hay dentro: crece al subir y, al borrar,
+  devuelve ese sitio en el momento (está montado con `discard`).
 - **Sin copia de seguridad, a propósito:** ocuparía hasta 1 GB por día. Si se pierde el VPS, se pierden estos
   archivos. Úsalo para pasar cosas entre equipos o para lo que también tengas en otro sitio.
 - **El proyecto está abandonado** desde septiembre de 2026: no habrá más arreglos. Los fallos conocidos necesitan
@@ -33,7 +35,7 @@ Una carpeta tuya en `https://drive.tudominio.net`, desde el navegador y con tu l
 ```sh
 doas rc-service filebrowser stop
 doas umount /srv/archivos
-doas dd if=/dev/zero bs=1M count=1024 >> /var/lib/archivos.img
+doas truncate -s +1G /var/lib/archivos.img
 doas e2fsck -f /var/lib/archivos.img
 doas resize2fs /var/lib/archivos.img
 doas mount /srv/archivos && doas rc-service filebrowser start

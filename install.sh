@@ -1121,9 +1121,13 @@ if [ "$FILEBROWSER" = yes ]; then
         ok "Disco de $fb_mb MB para los archivos ($img)"
     fi
     install -d -m 755 "$mnt"
+    # -- discard: what is deleted in it goes back to the VPS disk at once (the image only takes what it holds).
     if ! grep -q "^$img " /etc/fstab; then
         [ -z "$(tail -c1 /etc/fstab)" ] || echo >> /etc/fstab
-        echo "$img $mnt ext4 loop,nodev,nosuid,noexec,noatime 0 0" >> /etc/fstab
+        echo "$img $mnt ext4 loop,nodev,nosuid,noexec,noatime,discard 0 0" >> /etc/fstab
+    elif ! grep -q "^$img .*discard" /etc/fstab; then
+        sed -i "s#^($img $mnt ext4 [^ ]*)#,discard#" /etc/fstab
+        ! mountpoint -q "$mnt" || mount -o remount,discard "$mnt" || true
     fi
     mountpoint -q "$mnt" || mount "$mnt" || die "No se pudo montar $mnt"
     rmdir "$mnt/lost+found" 2>/dev/null || true
