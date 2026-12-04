@@ -890,9 +890,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         log(f"wrong {what} from {ip}")
 
     def allowed(self, conf):
-        """("ok", device id) / ("busy", None) / ("no", None). Every phone and browser has its own token (Accesos)."""
-        if self.busy():
-            return "busy", None
+        """("ok", device id) / ("busy", None) / ("no", None). Every phone and browser has its own token (Accesos).
+        A good token always gets in: the limit on wrong tokens (FAIL_MAX in FAIL_WINDOW per address) only stops the
+        wrong ones, so a forgotten old browser at home can't lock out the ones that are right."""
         sent = self.headers.get("Authorization", "")
         sent = sent[7:].strip() if sent.startswith("Bearer ") else ""
         if re.fullmatch(r"[0-9a-f]{64}", sent):
@@ -903,6 +903,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 device = None
             if device:
                 return "ok", device
+        if self.busy():
+            return "busy", None
         self.failed("token")
         return "no", None
 
