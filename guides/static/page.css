@@ -73,5 +73,6 @@ pre code { padding: 0; border: 0; background: none; }
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
 }
 
-/* Dentro de otra web (KobaNet, que tiene su propio «‹» para volver): sin «← Inicio». server.py marca la página. */
-html.framed .back { display: none !important; }
+/* Inside KobaNet (it has its own back button and shows where you are): no «← Inicio» and no name of the game in the
+   bar. The hub marks the page «framed». */
+html.framed .back, html.framed .tb-title { display: none !important; }

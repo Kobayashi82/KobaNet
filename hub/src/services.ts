@@ -34,6 +34,9 @@ export interface Service {
     group: string
     /** A short line under the name. Never reaches Caddy. */
     desc: string
+    /** The name and the line in English, for the page in English ('' = the same as in Spanish). */
+    nameEn: string
+    descEn: string
     /** '' or a picture of the card (ICON_RE, same store as the icons). Never reaches Caddy. */
     image: string
     /** Opened inside KobaNet (a page under the top bar, with «‹» back) instead of in a new tab. */
@@ -135,8 +138,13 @@ const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 
 /** The fields of the card itself (shared by every kind), checked. */
 function cardFields(raw: Record<string, unknown>) {
-    const desc = text(raw.desc).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ')
+    const line = (v: unknown) => text(v).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ')
+    const desc = line(raw.desc)
     if (desc.length > 80) throw new ValidationError('desc', 'Máximo 80 caracteres')
+    const nameEn = line(raw.nameEn)
+    if (nameEn.length > 40) throw new ValidationError('nameEn', 'Máximo 40 caracteres')
+    const descEn = line(raw.descEn)
+    if (descEn.length > 80) throw new ValidationError('descEn', 'Máximo 80 caracteres')
     const image = text(raw.image)
     if (image && !ICON_RE.test(image)) throw new ValidationError('image', 'Imagen no válida')
     const localUrl = text(raw.localUrl)
@@ -150,7 +158,7 @@ function cardFields(raw: Record<string, unknown>) {
         }
         if (!ok) throw new ValidationError('localUrl', 'Una dirección completa (ej. http://192.168.1.150:8096)')
     }
-    return { group: cleanCategory(raw.group), desc, image, embed: bool(raw.embed, false), localUrl: localUrl ? new URL(localUrl).href : '' }
+    return { group: cleanCategory(raw.group), desc, nameEn, descEn, image, embed: bool(raw.embed, false), localUrl: localUrl ? new URL(localUrl).href : '' }
 }
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback)
 

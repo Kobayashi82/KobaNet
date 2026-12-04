@@ -15,6 +15,10 @@ export interface Section {
     image: string
     /** Its colour: one of the page's (ACCENTS). */
     accent: string
+    /** Its name and line in English, and its categories' (the Spanish name → the English one). '' = the same. */
+    nameEn: string
+    subEn: string
+    groupsEn: Record<string, string>
 }
 
 export interface Layout {
@@ -46,7 +50,14 @@ export function cleanLayout(input: unknown): Layout {
         const image = text(s.image, 60)
         if (image && !ICON_RE.test(image)) throw new LayoutError(`Imagen no válida en «${name}»`)
         const accent = ACCENTS.includes(String(s.accent)) ? String(s.accent) : ''
-        sections.push({ name, sub: text(s.sub, 80), image, accent })
+        const groupsEn: Record<string, string> = {}
+        const g = (s.groupsEn && typeof s.groupsEn === 'object' ? s.groupsEn : {}) as Record<string, unknown>
+        for (const [k, v] of Object.entries(g).slice(0, 40)) {
+            const key = cleanCategory(k)
+            const value = text(v, 40)
+            if (key && value) groupsEn[key] = value
+        }
+        sections.push({ name, sub: text(s.sub, 80), image, accent, nameEn: text(s.nameEn, 40), subEn: text(s.subEn, 80), groupsEn })
     }
     const pinned = [...new Set((Array.isArray(raw.pinned) ? raw.pinned : []).map(String).filter((id) => /^[a-f0-9]{8}$/.test(id)))].slice(0, 24)
     const home = (raw.home && typeof raw.home === 'object' ? raw.home : {}) as Record<string, unknown>

@@ -405,4 +405,9 @@ export const EN = {
   [`Encender desde fuera`]: `Wake from outside`,
   [`Para K-Desktop`]: `For K-Desktop`,
   [`Español · English`]: `Español · English`,
+
+  // ── your texts in English ──
+  [`En inglés`]: `In English`,
+  [`Igual`]: `The same`,
+  [`Sus categorías, en inglés`]: `Its categories, in English`,
 }

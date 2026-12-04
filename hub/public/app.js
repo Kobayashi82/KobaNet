@@ -50,6 +50,14 @@ function t(text, ...args) {
   return s.replace(/\{(\d)\}/g, (_, i) => args[i] ?? '')
 }
 
+/** A text of yours in the page's language: the English one when the page is in English and it has one. */
+const L = (es, en) => (lang === 'en' && en ? en : es)
+const nameOf = (s) => L(s.name, s.nameEn)
+const descOf = (s) => L(s.desc, s.descEn)
+const secLabel = (sec) => L(sec.name, sec.nameEn)
+const secSub = (sec) => L(sec.sub, sec.subEn)
+const grpLabel = (sec, g) => L(g, sec?.groupsEn?.[g])
+
 let me = {}
 let state = null
 let editing = false
@@ -330,7 +338,7 @@ function catOf(s, cats = categories()) {
 /** The sections: those of the layout in its order (even empty), then any other category of the services. */
 function sections() {
   const list = (state.layout?.sections ?? []).map((x) => ({ ...x }))
-  for (const c of categories()) if (!list.some((x) => norm(x.name) === norm(c))) list.push({ name: c, sub: '', image: '', accent: '' })
+  for (const c of categories()) if (!list.some((x) => norm(x.name) === norm(c))) list.push({ name: c, sub: '', image: '', accent: '', nameEn: '', subEn: '', groupsEn: {} })
   return list.map((x, i) => ({ ...x, color: ACCENTS[x.accent] || ACCENTS[ACCENT_ORDER[i % ACCENT_ORDER.length]] }))
 }
 const sectionNamed = (name) => sections().find((x) => norm(x.name) === norm(name))
@@ -479,65 +487,87 @@ function rpiStatus() {
   return { kind: 'down', text: t('Sin conexión'), detail: t('Sin túnel o k-wake parado: no se puede encender el PC desde fuera') }
 }
 
-/** The machines in the bar: only their icon, with a dot of its state (the state in words is in the tooltip). */
-function renderStatus() {
-  const pc = $('#pcBtn'), rpi = $('#rpiBtn')
-  if (pc) {
-    const st = pcStatus()
-    pc.className = `kn-mach ${st.kind}`
-    pc.title = `PC: ${st.text}. ${st.detail}`
-  }
-  if (rpi) {
-    const st = rpiStatus()
-    rpi.className = `kn-mach ${st.kind}`
-    rpi.title = `Raspberry: ${st.text}. ${st.detail}`
-  }
+/**
+ * The PC's icon in the bar, in the colour of the PC and the Raspberry together: green both on, yellow the PC on but the
+ * Raspberry not, red both off, plain the PC off with the Raspberry ready to wake it; amber while it wakes.
+ */
+function pcLook() {
+  const { pc, rpi } = state
+  if (pc.waking) return 'busy'
+  if (pc.online) return rpi.online ? 'ok' : 'warn'
+  return rpi.online ? '' : 'bad'
 }
 
-/** The PC's menu: wake it (through the Raspberry) or, while it's on, shut it down, restart, sleep or lock (K-Desktop). */
+function renderStatus() {
+  const pc = $('#pcBtn')
+  if (!pc) return
+  const st = pcStatus(), rs = rpiStatus()
+  pc.className = `kn-mach ${pcLook()}`
+  pc.title = `PC: ${st.text} · Raspberry: ${rs.text}`
+}
+
+const LIGHT = { on: '#4ade80', warn: '#fbbf24', down: '#ef6b6b', off: '#596372', busy: '#f5b335' }
+
+/**
+ * The PC's menu: PC | Raspberry with a light each (their state in words in the tooltip), K-Desktop (its page; editing,
+ * its editor) and wake / shut down / restart.
+ */
 function pcMenu() {
-  const st = pcStatus()
+  const st = pcStatus(), rs = rpiStatus()
+  const kd = kdesktop()
   const paired = !!state.kdesktop?.paired
+  const head = `<div class="kn-pchead">
+      <span title="${esc(`${st.text}. ${st.detail}`)}"><i style="--c:${LIGHT[st.kind] ?? LIGHT.off}"></i>PC</span>
+      <em></em>
+      <span title="${esc(`${rs.text}. ${rs.detail}`)}"><i style="--c:${LIGHT[rs.kind] ?? LIGHT.off}"></i>Raspberry</span>
+    </div>`
   const items = []
-  if (state.pc.online) {
+  if (kd) {
+    items.push(editing
+      ? { go: () => editService(kd), img: iconSrc(kd), label: t('Editar K-Desktop') }
+      : { go: () => window.open(openUrl(kd), '_blank', 'noopener'), img: iconSrc(kd), label: 'K-Desktop', sub: whereLine(kd) })
+  } else if (editing) {
+    items.push({ go: () => editService(null, KDESKTOP_DEFAULTS), icon: 'plus', label: t('Añadir K-Desktop') })
+  }
+  if (items.length) items.push({ sep: true })
+  if (state.pc.waking) {
+    items.push({ go: () => {}, icon: 'power', label: st.text, disabled: true })
+  } else if (state.pc.online) {
     const why = paired ? '' : t('Falta emparejar el hub con K-Desktop')
     items.push({ go: () => power('shutdown'), icon: 'power', label: t('Apagar'), cls: 'danger', disabled: !paired, sub: why })
     items.push({ go: () => power('restart'), icon: 'refresh', label: t('Reiniciar'), disabled: !paired })
-    items.push({ go: () => power('sleep'), icon: 'moon', label: t('Suspender'), disabled: !paired })
-    items.push({ go: () => power('lock'), icon: 'lock', label: t('Bloquear'), disabled: !paired })
-  } else if (!state.pc.waking) {
-    items.push({ go: wake, icon: 'power', label: t('Encender'), cls: 'accent', disabled: !canWake() })
+  } else {
+    items.push({ go: wake, icon: 'power', label: t('Encender'), cls: 'accent', disabled: !canWake(), sub: canWake() ? '' : st.detail })
   }
   const r = $('#pcBtn').getBoundingClientRect()
-  const note = !state.pc.online && !state.pc.waking && !canWake() ? `<span>${esc(st.detail)}</span>` : ''
-  popMenu(r.right, r.bottom + 8, `<b>PC</b><span>${esc(st.text)}</span>${note}`, items, { alignRight: true, anchor: '#pcBtn' })
+  popMenu(r.right, r.bottom + 8, head, items, { alignRight: true, anchor: '#pcBtn' })
 }
 
 async function power(action) {
-  if (action === 'shutdown' || action === 'restart') {
-    const yes = await confirmSheet({
-      title: action === 'shutdown' ? t('¿Apagar el PC?') : t('¿Reiniciar el PC?'),
-      text: t('Lo que tengas abierto en el PC se cerrará.'),
-      ok: action === 'shutdown' ? t('Apagar') : t('Reiniciar'), danger: true,
-    })
-    if (!yes) return
-  }
+  const yes = await confirmSheet({
+    title: action === 'shutdown' ? t('¿Apagar el PC?') : t('¿Reiniciar el PC?'),
+    text: t('Lo que tengas abierto en el PC se cerrará.'),
+    ok: action === 'shutdown' ? t('Apagar') : t('Reiniciar'), danger: true,
+  })
+  if (!yes) return
   try {
     await api('api/power', { method: 'POST', body: { action } })
-    toast('info', { shutdown: t('Apagando el PC'), restart: t('Reiniciando el PC'), sleep: t('Suspendiendo el PC'), lock: t('PC bloqueado') }[action])
+    toast('info', action === 'shutdown' ? t('Apagando el PC') : t('Reiniciando el PC'))
   } catch (err) {
     toast('error', t('No se pudo'), err.message)
   }
 }
 
-/** Local / Remote / Auto: a small menu under its button. */
+/** Local (green) / Remote (blue) / Auto (the colour of what it chose): a small menu under its button. */
+const WHERE_COLOR = { home: '#4ade80', away: '#5b9dff' }
 function whereMenu() {
-  const opt = (mode, label, sub) => ({ go: () => setWhere(mode), icon: whereMode === mode ? 'check' : 'blank', label, sub })
+  const auto = detectedHome ? 'home' : 'away'
   const r = $('#where').getBoundingClientRect()
-  popMenu(r.right, r.bottom + 8, `<b>${t('Abrir los servicios del PC')}</b><span>${t('Ahora: {0}', atHome() ? t('Local') : t('Remote'))}</span>`, [
-    opt('auto', t('Auto'), detectedHome ? t('Local: estás en casa') : t('Remote: estás fuera')),
-    opt('home', t('Local'), state.pcLan),
-    opt('away', t('Remote'), location.hostname),
+  popMenu(r.right, r.bottom + 8, '', [
+    { go: () => setWhere('home'), dot: WHERE_COLOR.home, label: t('Local'), sub: state.pcLan, on: whereMode === 'home' },
+    { go: () => setWhere('away'), dot: WHERE_COLOR.away, label: t('Remote'), sub: location.hostname, on: whereMode === 'away' },
+    { sep: true },
+    { go: () => setWhere('auto'), dot: WHERE_COLOR[auto], label: t('Auto'), sub: detectedHome ? t('Local: estás en casa') : t('Remote: estás fuera'), on: whereMode === 'auto' },
   ], { alignRight: true, anchor: '#where' })
 }
 
@@ -579,7 +609,7 @@ function cardHTML(s, n) {
   return `<div class="kn-cw" data-drag data-id="${s.id}" style="--n:${n}">
     <a class="${cardClass(s)}" href="${esc(cardHref(s))}"${ext} data-id="${s.id}" title="${esc(s.embed ? s.name : whereLine(s))}" draggable="false" style="--acc:${sectionNamed(catOf(s))?.color ?? 'var(--kn-amber)'}">
       <span class="kn-art">${art}</span>
-      <span class="kn-tx"><b>${esc(s.name)}</b>${s.desc ? `<small>${esc(s.desc)}</small>` : ''}${line}</span>
+      <span class="kn-tx"><b>${esc(nameOf(s))}</b>${descOf(s) ? `<small>${esc(descOf(s))}</small>` : ''}${line}</span>
     </a>
     <button class="kn-pen" type="button" data-edit="${s.id}" aria-label="${t('Editar')}" title="${t('Editar')}">${icon('edit')}</button>
   </div>`
@@ -610,7 +640,7 @@ function sectionCardHTML(sec, n) {
   return `<div class="kn-sw" data-drag data-sec="${esc(sec.name)}" style="--n:${n}">
     <a class="kn-sec" href="${secHref(sec.name)}" style="--acc:${sec.color}" draggable="false">
       <span class="kn-sec-art">${art}</span>
-      <span class="kn-sec-tx"><b>${esc(sec.name)}<small>${count}</small></b>${sec.sub ? `<span>${esc(sec.sub)}</span>` : ''}</span>
+      <span class="kn-sec-tx"><b>${esc(secLabel(sec))}<small>${count}</small></b>${secSub(sec) ? `<span>${esc(secSub(sec))}</span>` : ''}</span>
     </a>
     <button class="kn-pen" type="button" data-sec-edit="${esc(sec.name)}" aria-label="${t('Editar sección')}" title="${t('Editar sección')}">${icon('edit')}</button>
   </div>`
@@ -627,7 +657,7 @@ function homeHTML() {
     </label>`
   let n = 0
   if (q && !editing) {
-    const hits = state.services.filter((s) => isCard(s) && [s.name, s.desc, serviceWhere(s), s.category, s.group].some((v) => norm(v).includes(q)))
+    const hits = state.services.filter((s) => isCard(s) && [s.name, s.desc, s.nameEn, s.descEn, serviceWhere(s), s.category, s.group].some((v) => norm(v).includes(q)))
     body += hits.length
       ? `<div class="kn-cards">${hits.map((s) => cardHTML(s, n++)).join('')}</div>`
       : `<p class="kn-empty">${t('Nada coincide con «{0}».', query.trim())}</p>`
@@ -639,7 +669,7 @@ function homeHTML() {
     body += `<section class="kn-block">${label(t('Fijados'), pins.length)}<div class="kn-pins" data-zone="pins">${pins.map((s) => `
       <div class="kn-pw" data-drag data-id="${s.id}">
         <a class="kn-pin ${s.up ? 'up' : 'down'}" href="${esc(cardHref(s))}"${s.embed ? '' : ' target="_blank" rel="noopener"'} data-id="${s.id}" draggable="false" style="--acc:${sectionNamed(catOf(s))?.color ?? 'var(--kw-accent)'}">
-          <span class="tile-icon kn-pin-ico" style="--h:${hue(s.name)}">${iconHTML(s)}</span><span class="kn-pin-name">${esc(s.name)}</span><i></i></a>
+          <span class="tile-icon kn-pin-ico" style="--h:${hue(s.name)}">${iconHTML(s)}</span><span class="kn-pin-name">${esc(nameOf(s))}</span><i></i></a>
         <button class="kn-unpin" type="button" data-unpin="${s.id}" aria-label="${t('Quitar de fijados')}" title="${t('Quitar de fijados')}">${icon('x')}</button>
       </div>`).join('')}</div></section>`
   }
@@ -671,14 +701,14 @@ function sectionHTML(sec) {
         <button type="button" data-grp-move="1" title="${t('Bajar')}" aria-label="${t('Bajar')}"${gi === named.length - 1 ? ' disabled' : ''}>${icon('down')}</button>
         <button type="button" data-grp-del title="${t('Quitar categoría')}" aria-label="${t('Quitar categoría')}">${icon('x')}</button></span>` : ''
     const head = g
-      ? `<div class="kn-lbl"><span class="kn-lbl-name"${editing ? ` contenteditable="plaintext-only" spellcheck="false" title="${t('Clic para renombrar')}"` : ''}>${esc(g)}</span><em>${items.length}</em><i></i>${tools}</div>`
+      ? `<div class="kn-lbl"><span class="kn-lbl-name"${editing ? ` contenteditable="plaintext-only" spellcheck="false" title="${t('Clic para renombrar')}"` : ''}>${esc(editing ? g : grpLabel(sec, g))}</span><em>${items.length}</em><i></i>${tools}</div>`
       : ''
     return `<section class="kn-block kn-grp" data-cat="${esc(sec.name)}" data-group="${esc(g)}">${head}
       <div class="kn-cards" data-zone="cards">${items.map((s) => cardHTML(s, n++)).join('')}${editing ? addCardHTML(sec.name, g) : ''}</div></section>`
   }).join('')
   const art = sec.image ? pictureHTML(sec.image, 'kn-hero-img') : `<div class="kn-hero-img">${collageHTML(sec.name, sec.color)}</div>`
   return `<section class="kn-hero kn-page" style="--acc:${sec.color}">${art}
-      <div class="kn-hero-in"><h1>${esc(sec.name)}</h1>${sec.sub ? `<p class="kn-sub">${esc(sec.sub)}</p>` : ''}
+      <div class="kn-hero-in"><h1>${esc(secLabel(sec))}</h1>${secSub(sec) ? `<p class="kn-sub">${esc(secSub(sec))}</p>` : ''}
         <button class="kn-hero-edit" type="button" data-sec-edit="${esc(sec.name)}">${icon('edit')}${t('Editar sección')}</button></div>
     </section>
     <main class="kn-main" style="--acc:${sec.color}">${blocks || `<p class="kn-empty">${t('Esta sección está vacía. Pulsa el lápiz para añadir algo.')}</p>`}
@@ -686,7 +716,7 @@ function sectionHTML(sec) {
 }
 
 function frameHTML(s) {
-  return `<iframe class="kn-frame" src="${esc(serviceUrl(s))}" title="${esc(s.name)}" allow="clipboard-read; clipboard-write; fullscreen"></iframe>`
+  return `<iframe class="kn-frame" src="${esc(serviceUrl(s))}" title="${esc(nameOf(s))}" allow="clipboard-read; clipboard-write; fullscreen"></iframe>`
 }
 
 /**
@@ -699,9 +729,9 @@ function renderCrumb(r, s) {
   if (r.sec) {
     const back = s ? secHref(r.sec.name) : '#/'
     const sec = s
-      ? `<a class="kn-seg" href="${secHref(r.sec.name)}"><i></i>${esc(r.sec.name)}</a>`
-      : `<span class="kn-seg cur"><i></i>${esc(r.sec.name)}</span>`
-    const page = s ? `<svg class="kn-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="kn-page">${esc(s.name)}</span>` : ''
+      ? `<a class="kn-seg" href="${secHref(r.sec.name)}"><i></i>${esc(secLabel(r.sec))}</a>`
+      : `<span class="kn-seg cur"><i></i>${esc(secLabel(r.sec))}</span>`
+    const page = s ? `<svg class="kn-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="kn-page">${esc(nameOf(s))}</span>` : ''
     html = `<a class="kn-back" href="${back}" title="${t('Volver')}" aria-label="${t('Volver')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>${sec}${page}`
     el.style.setProperty('--acc', r.sec.color)
   }
@@ -763,13 +793,9 @@ const kdesktop = () => state?.services.find((s) => s.kind === 'kdesktop')
  * (opens its page: local or remote as the rest), Local / Remote, edit and settings.
  */
 function renderTop() {
-  const kd = kdesktop()
   const box = $('#machines')
-  const kdHtml = kd
-    ? `<a class="kn-mach kd" id="kdBtn" href="${esc(openUrl(kd))}" target="_blank" rel="noopener" title="${esc(editing ? t('Editar K-Desktop') : t('Abrir K-Desktop'))}"><img src="${esc(iconSrc(kd))}" alt="K-Desktop"></a>`
-    : editing ? `<button class="kn-mach kd add" type="button" data-add-kd title="${t('Añadir K-Desktop')}">${icon('plus')}</button>` : ''
-  const html = `<button class="kn-mach" id="pcBtn" type="button" aria-haspopup="menu" aria-label="PC">${icon('pc')}<i></i></button>` +
-    (state.rpi.configured ? `<span class="kn-mach" id="rpiBtn" role="img" aria-label="Raspberry">${icon('rpi')}<i></i></span>` : '') + kdHtml
+  // -- Only the PC: the Raspberry and K-Desktop are in its menu.
+  const html = `<button class="kn-mach" id="pcBtn" type="button" aria-haspopup="menu" aria-label="PC">${icon('pc')}</button>`
   if (box.dataset.html !== html) {
     box.innerHTML = html
     box.dataset.html = html
@@ -822,7 +848,7 @@ async function saveLayoutData(next, okText = '') {
 }
 /** The layout with every section listed (in the order on screen), ready to change and save. */
 const fullLayout = () => ({
-  sections: sections().map(({ name, sub, image, accent }) => ({ name, sub, image, accent })),
+  sections: sections().map(({ name, sub, image, accent, nameEn, subEn, groupsEn }) => ({ name, sub, image, accent, nameEn: nameEn ?? '', subEn: subEn ?? '', groupsEn: groupsEn ?? {} })),
   pinned: [...(state.layout?.pinned ?? [])],
   home: { image: state.layout?.home?.image ?? '' },
 })
@@ -860,6 +886,14 @@ function renameGroup(sec, old, name) {
   name = groupsOf(list, sec).find((g) => g !== old && norm(g) === norm(name)) ?? name
   if (!list.some((s) => groupOf(s) === old)) return (viewKey = '', render())
   saveOrder(state.services.map((s) => (norm(catOf(s)) === norm(sec) && groupOf(s) === old ? { ...s, group: name } : s)), t('Categoría renombrada'))
+  // -- Its name in English goes with it.
+  const lay = fullLayout()
+  const entry = lay.sections.find((x) => norm(x.name) === norm(sec))
+  if (entry?.groupsEn?.[old] !== undefined) {
+    entry.groupsEn = { ...entry.groupsEn, [name]: entry.groupsEn[old] }
+    delete entry.groupsEn[old]
+    saveLayoutData(lay)
+  }
 }
 
 async function removeGroup(sec, group) {
@@ -1136,7 +1170,7 @@ function menuSheet(s) {
       <span class="row-icon">${icon(i.icon)}</span>
       <span class="row-label">${esc(i.label)}${i.sub ? `<span class="row-sub">${esc(i.sub)}</span>` : ''}</span></button>`)
   const { el, close } = openSheet(`
-    <h2>${esc(s.name)}</h2>
+    <h2>${esc(nameOf(s))}</h2>
     <p>${esc(stateText(s))}</p>
     <div class="group">${rows.join('')}</div>
     <div class="sheet-buttons"><button class="btn" type="button" data-cancel>${t('Cerrar')}</button></div>`)
@@ -1158,9 +1192,11 @@ function popMenu(x, y, head, items, { alignRight = false, anchor = null } = {}) 
   const menu = document.createElement('div')
   menu.className = 'ctx'
   menu.setAttribute('role', 'menu')
-  menu.innerHTML = `<div class="ctx-head">${head}</div>` +
-    items.map((i, n) => `<button class="ctx-item ${i.cls ?? ''}" type="button" role="menuitem" data-n="${n}" ${i.disabled ? 'disabled' : ''}>
-      ${icon(i.icon)}<span>${esc(i.label)}${i.sub ? `<small>${esc(i.sub)}</small>` : ''}</span></button>`).join('')
+  // -- An item: { sep } a line; { img } a picture instead of an icon; { dot } a coloured dot; { on } the chosen one.
+  const lead = (i) => (i.img ? `<img class="ctx-img" src="${esc(i.img)}" alt="">` : i.dot ? `<i class="ctx-dot" style="--c:${i.dot}"></i>` : icon(i.icon))
+  menu.innerHTML = (head ? `<div class="ctx-head">${head}</div>` : '') +
+    items.map((i, n) => i.sep ? '<div class="ctx-sep"></div>' : `<button class="ctx-item ${i.cls ?? ''}${i.on ? ' on' : ''}" type="button" role="menuitem" data-n="${n}" ${i.disabled ? 'disabled' : ''}>
+      ${lead(i)}<span>${esc(i.label)}${i.sub ? `<small>${esc(i.sub)}</small>` : ''}</span>${i.on ? icon('check') : ''}</button>`).join('')
   ctxAnchor = anchor
   document.body.append(menu)
   const { width, height } = menu.getBoundingClientRect()
@@ -1193,7 +1229,7 @@ function popMenu(x, y, head, items, { alignRight = false, anchor = null } = {}) 
 }
 
 function menuAt(s, x, y) {
-  popMenu(x, y, `<b>${esc(s.name)}</b><span>${esc(stateText(s))}</span>`, menuItems(s).map((i) => ({ ...i, go: () => doMenu(s, i.go) })))
+  popMenu(x, y, `<b>${esc(nameOf(s))}</b><span>${esc(stateText(s))}</span>`, menuItems(s).map((i) => ({ ...i, go: () => doMenu(s, i.go) })))
 }
 
 // -- Long press on a phone (iOS doesn't send «contextmenu» for it): 500 ms without moving.
@@ -1295,11 +1331,6 @@ document.addEventListener('click', (e) => {
   // -- The click that ends a long press or a drag doesn't open the link.
   if ((justPressed() || Date.now() - dragEndedAt < 400) && cardAt(e.target)) return void e.preventDefault()
   if ((Date.now() - dragEndedAt < 400) && e.target.closest('#view a.kn-sec')) return void e.preventDefault()
-  // -- K-Desktop's icon opens its page; editing, its editor.
-  if (editing && e.target.closest('#kdBtn')) {
-    e.preventDefault()
-    return void editService(kdesktop())
-  }
   const b = e.target.closest('[data-wake], [data-add], [data-add-kd], [data-edit], [data-unpin], [data-sec-edit], [data-new-section], [data-new-group], [data-grp-move], [data-grp-del], [data-home-image], #pcBtn, #where')
   if (b) {
     e.preventDefault()
@@ -1457,11 +1488,21 @@ function editSection(name) {
   let image = old?.image ?? ''
   let accent = old?.accent || ''
   const count = old ? inSection(old.name).length : 0
+  // -- Its categories, to give each one its name in English.
+  const groups = old ? groupsOf(inSection(old.name), old.name).filter(Boolean) : []
   const { el, close } = openSheet(`
     <h2>${old ? t('Editar {0}', esc(old.name)) : t('Nueva sección')}</h2>
     <form novalidate autocomplete="off">
-      <label class="field" data-field="name"><span>${t('Nombre')}</span><input name="name" maxlength="40" value="${esc(old?.name ?? '')}" placeholder="${t('Juegos')}" required></label>
-      <label class="field"><span>${t('Descripción')}</span><input name="sub" maxlength="80" value="${esc(old?.sub ?? '')}" placeholder="${t('Guías, mapas y herramientas')}"></label>
+      <div class="field-row">
+        <label class="field" data-field="name"><span>${t('Nombre')}</span><input name="name" maxlength="40" value="${esc(old?.name ?? '')}" placeholder="${t('Juegos')}" required></label>
+        <label class="field"><span>${t('En inglés')}</span><input name="nameEn" maxlength="40" value="${esc(old?.nameEn ?? '')}" placeholder="${t('Igual')}"></label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>${t('Descripción')}</span><input name="sub" maxlength="80" value="${esc(old?.sub ?? '')}" placeholder="${t('Guías, mapas y herramientas')}"></label>
+        <label class="field"><span>${t('En inglés')}</span><input name="subEn" maxlength="80" value="${esc(old?.subEn ?? '')}" placeholder="${t('Igual')}"></label>
+      </div>
+      ${groups.length ? `<div class="field"><span>${t('Sus categorías, en inglés')}</span><div class="kn-grp-en">${groups.map((g) => `
+        <label><em>${esc(g)}</em><input data-grp-en="${esc(g)}" maxlength="40" value="${esc(old?.groupsEn?.[g] ?? '')}" placeholder="${t('Igual')}"></label>`).join('')}</div></div>` : ''}
       <div class="field"><span>${t('Color')}</span><div class="kn-swatches">${ACCENT_ORDER.map((a) => `<button type="button" data-accent="${a}" style="--c:${ACCENTS[a]}" title="${a}"></button>`).join('')}</div></div>
       <div class="field"><span>${t('Imagen')}</span>
         <div class="kn-pic-field"><div class="kn-pic-prev" data-prev></div>
@@ -1498,7 +1539,12 @@ function editSection(name) {
     const clash = sections().find((x) => norm(x.name) === norm(newName) && (!old || norm(x.name) !== norm(old.name)))
     if (clash) return void ($('.form-error', el).textContent = t('Ya hay una sección «{0}»', clash.name))
     const L = fullLayout()
-    const entry = { name: newName, sub: form.elements.namedItem('sub').value.trim(), image, accent: accent || ACCENT_ORDER.find((k) => ACCENTS[k] === color()) || '' }
+    const groupsEn = {}
+    for (const input of el.querySelectorAll('[data-grp-en]')) if (input.value.trim()) groupsEn[input.dataset.grpEn] = input.value.trim()
+    const entry = {
+      name: newName, sub: form.elements.namedItem('sub').value.trim(), image, accent: accent || ACCENT_ORDER.find((k) => ACCENTS[k] === color()) || '',
+      nameEn: form.elements.namedItem('nameEn').value.trim(), subEn: form.elements.namedItem('subEn').value.trim(), groupsEn,
+    }
     if (old) L.sections = L.sections.map((x) => (norm(x.name) === norm(old.name) ? entry : x))
     else L.sections.push(entry)
     close()
@@ -1660,7 +1706,10 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     ${isKd ? `<div class="note">${t('En K-Desktop: <b>Ajustes → Web</b>, activa el acceso desde Internet y pon como dirección pública <b class="kd-url"></b>. Su emparejamiento ya protege el acceso: con Authelia delante, la app de Android no podría entrar.')}</div>` : ''}
     <form novalidate autocomplete="off">
       <div class="kn-ed-cols"><div class="kn-ed-col">
-      <label class="field" data-field="name"><span>${t('Nombre')}</span><input name="name" maxlength="40" value="${esc(s.name)}" placeholder="Navidrome" required></label>
+      <div class="field-row">
+        <label class="field" data-field="name"><span>${t('Nombre')}</span><input name="name" maxlength="40" value="${esc(s.name)}" placeholder="Navidrome" required></label>
+        ${isKd ? '' : `<label class="field" data-field="nameEn"><span>${t('En inglés')}</span><input name="nameEn" maxlength="40" value="${esc(s.nameEn ?? '')}" placeholder="${t('Igual')}"></label>`}
+      </div>
 
       <div class="field" data-field="icon"><span>${t('Icono')}</span>
         <div class="icon-pick">
@@ -1682,8 +1731,12 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       </div>
 
       ${isKd ? '' : `
-      <label class="field" data-field="desc"><span>${t('Descripción')}</span>
-        <input name="desc" maxlength="80" value="${esc(s.desc ?? '')}" placeholder="${t('Opcional: una línea bajo el nombre')}"></label>
+      <div class="field-row">
+        <label class="field" data-field="desc"><span>${t('Descripción')}</span>
+          <input name="desc" maxlength="80" value="${esc(s.desc ?? '')}" placeholder="${t('Opcional: una línea bajo el nombre')}"></label>
+        <label class="field" data-field="descEn"><span>${t('En inglés')}</span>
+          <input name="descEn" maxlength="80" value="${esc(s.descEn ?? '')}" placeholder="${t('Igual')}"></label>
+      </div>
 
       <div class="field-row">
         <label class="field" data-field="category"><span>${t('Sección')}</span>
@@ -1990,6 +2043,8 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     category: F.category ? sections().map((x) => x.name).find((c) => norm(c) === norm(F.category.value)) ?? F.category.value : (s.category ?? ''),
     group: F.group ? groupsOf(inSection(F.category.value), F.category.value).find((g) => g && norm(g) === norm(F.group.value)) ?? F.group.value : (s.group ?? ''),
     desc: F.desc?.value ?? s.desc ?? '',
+    nameEn: F.nameEn?.value ?? s.nameEn ?? '',
+    descEn: F.descEn?.value ?? s.descEn ?? '',
     image: isKd ? '' : dlgImage,
     embed: F.embed?.checked ?? false,
     localUrl: F.localUrl?.value ?? s.localUrl ?? '',
@@ -2409,7 +2464,7 @@ async function accessPanel(el) {
 
 // -- Export / import the services (a JSON file), as KobaWeb's Exportar / Importar.
 const EXPORT_KEYS = ['id', 'name', 'kind', 'icon', 'category', 'url', 'target', 'host', 'port', 'tls', 'mode', 'slug', 'strip', 'auth', 'open',
-  'startPath', 'openWs', 'stream', 'compress', 'manual', 'caddy', 'openCmd', 'closeCmd', 'group', 'desc', 'image', 'embed', 'localUrl']
+  'startPath', 'openWs', 'stream', 'compress', 'manual', 'caddy', 'openCmd', 'closeCmd', 'group', 'desc', 'nameEn', 'descEn', 'image', 'embed', 'localUrl']
 
 function exportServices() {
   const services = state.services.map((s) => Object.fromEntries(EXPORT_KEYS.map((k) => [k, s[k]])))

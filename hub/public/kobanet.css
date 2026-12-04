@@ -57,7 +57,7 @@ body.framed { overflow: hidden; }
 }
 .kn-where:hover { border-color: var(--kn-line-2); }
 .kn-where .kn-dot { background: var(--kn-on); box-shadow: 0 0 10px rgba(74, 222, 128, .7); }
-.kn-where.away .kn-dot { background: #3cc6d6; box-shadow: 0 0 10px rgba(60, 198, 214, .7); }
+.kn-where.away .kn-dot { background: #5b9dff; box-shadow: 0 0 10px rgba(91, 157, 255, .7); }
 .kn-where small { color: var(--kn-faint); font-size: 11px; }
 
 .kn-lost {
@@ -333,13 +333,15 @@ body.framed { overflow: hidden; }
 .kn-back:hover { color: var(--kn-text); border-color: var(--acc, var(--kn-line-2)); transform: translateX(-2px); }
 .kn-back svg, .kn-chev { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .kn-back svg { width: 16px; height: 16px; }
+/* the section: as the guides' chosen tab (Ocarina of Time…), with the line underneath in the section's colour */
 .kn-seg {
-  display: inline-flex; align-items: center; gap: 8px; flex: none; height: 32px; padding: 0 13px 0 11px; border-radius: 99px;
-  border: 1px solid color-mix(in srgb, var(--acc) 32%, transparent); background: color-mix(in srgb, var(--acc) 12%, transparent);
-  color: var(--kn-text); font-size: 13.5px; font-weight: 600; text-decoration: none; transition: background .2s;
+  display: inline-flex; align-items: center; flex: none; height: 32px; padding: 0 14px; border-radius: 9px;
+  background: #232d3a; color: var(--kn-text); font-size: 13.5px; font-weight: 600; text-decoration: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 -2px 0 -1px var(--acc);
+  transition: background .2s;
 }
-.kn-seg i { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 10px var(--acc); }
-a.kn-seg:hover { background: color-mix(in srgb, var(--acc) 22%, transparent); }
+.kn-seg i { display: none; }
+a.kn-seg:hover { background: #2a3544; }
 .kn-chev { flex: none; width: 16px; height: 16px; color: var(--kn-faint); }
 .kn-page { min-width: 0; font-size: 14.5px; font-weight: 600; color: var(--kn-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -351,19 +353,11 @@ a.kn-seg:hover { background: color-mix(in srgb, var(--acc) 22%, transparent); }
   border: 1px solid var(--kn-line); background: var(--kn-panel); color: var(--kn-faint); transition: color .2s, border-color .2s;
 }
 .kn-mach svg { width: 18px; height: 18px; stroke-width: 1.7; }
-.kn-mach > i { position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px; border-radius: 50%; background: #596372; box-shadow: 0 0 0 2px var(--kn-panel); }
-.kn-mach.on { color: var(--kn-text); }
-.kn-mach.on > i { background: var(--kn-on); }
-.kn-mach.warn > i { background: #fbbf24; }
-.kn-mach.down > i { background: var(--kn-off); }
-.kn-mach.busy > i { background: var(--kn-amber); animation: pulse 1s infinite; }
-.kn-mach.busy { color: var(--kn-amber); }
-button.kn-mach:hover, a.kn-mach:hover { color: var(--kn-text); border-color: var(--kn-line-2); }
-.kn-mach.kd { background: transparent; border-color: transparent; }
-.kn-mach.kd img { width: 30px; height: 30px; border-radius: 9px; transition: transform .25s var(--spring); }
-.kn-mach.kd:hover img { transform: scale(1.08); }
-.kn-mach.kd.add { border: 1px dashed var(--kn-line-2); }
-.editing .kn-mach.kd { outline: 1px dashed rgba(245, 179, 53, .5); outline-offset: 2px; }
+.kn-mach.ok { color: var(--kn-on); border-color: rgba(74, 222, 128, .35); }
+.kn-mach.warn { color: #fbbf24; border-color: rgba(251, 191, 36, .35); }
+.kn-mach.bad { color: var(--kn-off); border-color: rgba(239, 107, 107, .35); }
+.kn-mach.busy { color: var(--kn-amber); border-color: rgba(245, 179, 53, .45); animation: pulse 1.2s infinite; }
+button.kn-mach:hover { border-color: var(--kn-line-2); background: var(--kn-panel-2); }
 .kn-machines + .kn-where { margin-left: 4px; }
 
 /* Local / Remote, with «Auto» when it's chosen by itself */
@@ -414,3 +408,20 @@ button.kn-mach:hover, a.kn-mach:hover { color: var(--kn-text); border-color: var
   .kn-ed-cols { grid-template-columns: 1fr; }
   .kn-seg { padding: 0 10px 0 9px; }
 }
+
+/* the menus: lines, pictures, dots and the chosen one */
+.ctx-sep { height: 1px; margin: 5px 4px; background: var(--line); }
+.ctx-img { flex: none; width: 20px; height: 20px; border-radius: 6px; }
+.ctx-dot { flex: none; width: 9px; height: 9px; margin: 0 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.ctx-item.on { background: rgba(255, 255, 255, .05); }
+.ctx-item.on > svg:last-child { margin-left: auto; width: 15px; height: 15px; color: var(--kw-accent); }
+/* the PC's menu: PC | Raspberry, each with its light */
+.kn-pchead { display: flex; align-items: center; gap: 12px; padding: 4px 6px 2px; font-size: 13.5px; font-weight: 600; color: var(--kw-text); }
+.kn-pchead span { display: inline-flex; align-items: center; gap: 8px; cursor: default; }
+.kn-pchead i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.kn-pchead em { width: 1px; height: 14px; background: var(--line-strong); }
+
+/* a section's categories in English: one row each, its Spanish name on the left */
+.kn-grp-en { display: flex; flex-direction: column; gap: 8px; }
+.kn-grp-en label { display: grid; grid-template-columns: 38% 1fr; align-items: center; gap: 12px; margin: 0; }
+.kn-grp-en em { font-style: normal; font-size: 13.5px; color: var(--kw-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
