@@ -93,6 +93,8 @@ body.framed { overflow: hidden; }
 /* the picture ends where the panels end (not at the window's edge) */
 @media (min-width: 761px) {
   .kn-hero-img:not(.plain) { right: max(40px, calc((100% - var(--kn-w)) / 2 + 40px)); }
+  /* and its right edge fades into the page, as the left one does */
+  .kn-hero-img:not(.plain) { -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent); mask-image: linear-gradient(90deg, #000 78%, transparent); }
 }
 .kn-hero-img .kn-collage { position: absolute; inset: 0; }
 .kn-hero-in { position: relative; z-index: 2; max-width: var(--kn-w); margin: 0 auto; padding: 54px 40px 0; }
