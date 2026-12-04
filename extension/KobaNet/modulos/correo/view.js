@@ -1,6 +1,7 @@
 // KobaNet · Correo, en la ventana: la tarjeta del Inicio y la vista completa (pestañas de carpetas, lista y el correo
 // abierto). Abrir un correo lo marca como leído si así está en las opciones.
 import { ICONS, el, icon, status } from '../../lib.js'
+import { hasRemoteImages, hostOf, messageFrame, plainText, size } from '../../compartido/correo.js'
 import { api, countsInBadge, folderLabel, getSettings, sender, sortFolders, when } from './core.js'
 
 const PAGE = 40
@@ -256,7 +257,7 @@ async function openMessage(folder, uid) {
 		}, 'Copiar')))
 	}
 	if (settings.showCode && m.link) {
-		const host = (() => { try { return new URL(m.link.url).hostname } catch { return '' } })()
+		const host = hostOf(m.link.url)
 		extras.push(el('a', { class: 'link', href: m.link.url, target: '_blank', title: m.link.url },
 			'🔗 ' + (m.link.text && m.link.text.length <= 40 ? m.link.text : 'Abrir enlace'), el('small', {}, host)))
 	}
@@ -272,46 +273,16 @@ async function openMessage(folder, uid) {
 	$('correo-message').hidden = false
 }
 
-function size(bytes) {
-	return bytes > 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB'
-}
-
 function renderBody(m, images) {
 	const body = $('m-body')
 	$('m-images').hidden = true
 	if (m.html) {
 		body.className = 'm-body'
-		const remote = /<img[^>]+src=["']?https?:|url\(\s*["']?https?:/i.test(m.html)
-		$('m-images').hidden = images || !remote
-		// -- El correo va en un marco aislado: sin scripts (sandbox), y lo de internet solo si se permite (CSP).
-		// -- Los enlaces se abren en una pestaña nueva.
-		const net = images ? ' https: http:' : ''
-		const csp = `default-src 'none'; img-src data:${net}; style-src 'unsafe-inline'${net}; font-src data:${net}; media-src data:${net}`
-		const frame = el('iframe', { sandbox: 'allow-popups allow-popups-to-escape-sandbox allow-same-origin', referrerpolicy: 'no-referrer' })
-		frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8">` +
-			`<meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank">` +
-			`<style>html{background:#fff;color:#222}body{margin:12px;font:14px/1.45 system-ui,sans-serif;overflow-wrap:break-word}` +
-			`img{max-width:100%;height:auto}a{color:#0b57d0}</style></head><body>` +
-			m.html.replace(/<meta[^>]+http-equiv\s*=\s*["']?refresh[^>]*>/gi, '') + '</body></html>'
-		// -- Los correos de 600-700 px de ancho se encogen para caber sin barra horizontal
-		frame.addEventListener('load', () => {
-			const doc = frame.contentDocument
-			if (!doc) return
-			const root = doc.documentElement, wide = root.scrollWidth, room = root.clientWidth
-			if (wide > room + 1) root.style.zoom = String((room - 2) / wide)
-		})
-		body.replaceChildren(frame)
+		$('m-images').hidden = images || !hasRemoteImages(m.html)
+		body.replaceChildren(messageFrame(m.html, images))
 	} else {
 		body.className = 'm-body plain'
-		const pre = el('pre')
-		const text = m.text || '(sin texto)'
-		let at = 0
-		for (const match of text.matchAll(/https?:\/\/[^\s<>"')\]]+/g)) {
-			pre.append(text.slice(at, match.index), el('a', { href: match[0], target: '_blank' }, match[0]))
-			at = match.index + match[0].length
-		}
-		pre.append(text.slice(at))
-		body.replaceChildren(pre)
+		body.replaceChildren(plainText(m.text || '(sin texto)'))
 	}
 }
 
