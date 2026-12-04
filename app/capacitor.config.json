@@ -1,0 +1,20 @@
+{
+  "appId": "net.kobayashi82.mail",
+  "appName": "K-Mail",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#16181c"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    },
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

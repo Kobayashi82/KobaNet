@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="color-scheme" content="dark">
+	<title>K-Mail</title>
+	<link rel="stylesheet" href="app.css">
+</head>
+<body>
+	<!-- Emparejar: la primera vez (o tras desemparejar) -->
+	<section id="pair" class="screen pair" hidden>
+		<div class="pair-box">
+			<img src="icon.svg" alt="" class="pair-logo">
+			<h1>K-Mail</h1>
+			<p class="muted">En el VPS: <code>kobanet-token emparejar Móvil</code> y escribe aquí el código de 6 cifras (vale 10 minutos).</p>
+			<label>Servidor<input id="pair-server" type="url" autocomplete="off" spellcheck="false"></label>
+			<label>Código<input id="pair-code" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="123456"></label>
+			<label>Nombre de este dispositivo<input id="pair-name" autocomplete="off" value="Móvil"></label>
+			<button id="pair-go" class="primary">Emparejar</button>
+			<p id="pair-error" class="error-text" hidden></p>
+		</div>
+	</section>
+
+	<!-- La lista -->
+	<section id="list-view" class="screen" hidden>
+		<header class="bar">
+			<div id="title-row" class="bar-row">
+				<img src="icon.svg" alt="" class="logo">
+				<h1 class="grow">K-Mail</h1>
+				<button id="search-open" class="icon" aria-label="Buscar"></button>
+				<button id="refresh" class="icon" aria-label="Actualizar"></button>
+				<button id="settings-open" class="icon" aria-label="Ajustes"></button>
+			</div>
+			<div id="search-row" class="bar-row" hidden>
+				<button id="search-close" class="icon" aria-label="Cerrar búsqueda"></button>
+				<input id="search" type="search" placeholder="Buscar por remitente o asunto" enterkeyhint="search" autocomplete="off">
+			</div>
+			<nav id="tabs" class="tabs"></nav>
+		</header>
+		<div id="scroller" class="scroller">
+			<div id="pull" class="pull"></div>
+			<div id="trash-bar" class="trash-bar" hidden>
+				<span id="trash-count"></span>
+				<button id="empty-trash" class="danger-text">Vaciar papelera</button>
+			</div>
+			<div id="list"></div>
+			<button id="more" class="more" hidden>Cargar más</button>
+		</div>
+	</section>
+
+	<!-- Un correo -->
+	<section id="msg-view" class="screen" hidden>
+		<header class="bar">
+			<div class="bar-row">
+				<button id="back" class="icon" aria-label="Volver"></button>
+				<span id="m-folder" class="grow m-folder"></span>
+				<button id="m-unread" class="icon" aria-label="Marcar como no leído"></button>
+				<button id="m-move" class="icon" aria-label="Mover"></button>
+				<button id="m-delete" class="icon" aria-label="Borrar"></button>
+				<button id="m-webmail" class="icon" aria-label="Abrir en SnappyMail"></button>
+			</div>
+		</header>
+		<div id="m-scroller" class="scroller">
+			<div class="m-head">
+				<h2 id="m-subject"></h2>
+				<div class="m-meta"><b id="m-from"></b><span id="m-addr"></span></div>
+				<div class="m-sub"><span id="m-date"></span> <span id="m-to"></span></div>
+				<div id="m-extras" class="m-extras"></div>
+				<button id="m-images" class="soft" hidden>Cargar imágenes</button>
+			</div>
+			<div id="m-body" class="m-body"></div>
+		</div>
+	</section>
+
+	<!-- Ajustes -->
+	<section id="settings" class="screen" hidden>
+		<header class="bar">
+			<div class="bar-row">
+				<button id="settings-back" class="icon" aria-label="Volver"></button>
+				<h1 class="grow">Ajustes</h1>
+			</div>
+		</header>
+		<div class="scroller settings-body">
+			<div class="group">
+				<h3>Este dispositivo</h3>
+				<p id="s-device" class="muted"></p>
+				<p id="s-push" class="muted"></p>
+			</div>
+			<div class="group">
+				<h3>Correo</h3>
+				<label class="switch"><span>Abrir un correo lo marca como leído</span><input type="checkbox" id="s-markRead"></label>
+				<label class="switch"><span>Destacar el código y el enlace importante</span><input type="checkbox" id="s-showCode"></label>
+				<label class="switch"><span>Cargar las imágenes de internet</span><input type="checkbox" id="s-remoteImages"></label>
+				<label class="field"><span>Al abrir la app</span>
+					<select id="s-startView">
+						<option value="unread">Sin leer</option>
+						<option value="all">Todo</option>
+						<option value="last">La última pestaña</option>
+					</select>
+				</label>
+				<label class="field"><span>Orden de las carpetas</span><input id="s-order" autocomplete="off" spellcheck="false"></label>
+			</div>
+			<div class="group">
+				<h3>Avisos en un Xiaomi</h3>
+				<p class="muted">Para que lleguen con la app cerrada: Ajustes → Aplicaciones → K-Mail → <b>Inicio automático</b> activado y
+					<b>Ahorro de batería: Sin restricciones</b>. Y en Notificaciones, deja permitidas las de K-Mail.</p>
+				<button id="s-appinfo" class="soft">Abrir los ajustes de K-Mail</button>
+			</div>
+			<div class="group">
+				<button id="s-unpair" class="danger-text">Desemparejar este dispositivo</button>
+				<p class="muted small">Borra el token de este móvil. Para quitarlo también del VPS: <code>kobanet-token quitar N</code>.</p>
+			</div>
+			<p id="s-version" class="muted small center"></p>
+		</div>
+	</section>
+
+	<!-- Mover a… -->
+	<div id="sheet" class="sheet-back" hidden>
+		<div class="sheet">
+			<h3>Mover a</h3>
+			<div id="sheet-list"></div>
+		</div>
+	</div>
+
+	<div id="status" class="status" hidden></div>
+	<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -201,6 +201,130 @@ def send(body):
         log(f"could not send by Telegram: {err}")
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Push to the K-Mail app (Android), through Firebase Cloud Messaging (HTTP v1)
+# ---------------------------------------------------------------------------------------------------------------------
+# The devices paired with projectai-mailapi (kobanet-token emparejar) leave their FCM token in its DEVICES database.
+# Each new mail goes to every one of them as a «notification» message with high priority: Android shows it by itself
+# even with the app closed and swiped away, and tapping it opens that mail (data: folder, uid). Tokens Firebase calls
+# dead (UNREGISTERED, or not valid) are removed. The service account key (Firebase console → Service accounts) is
+# FCM_KEY, root only; without it there is no push, the rest works as always. Needs py3-cryptography (JWT RS256).
+
+FCM_KEY = "/etc/projectai/fcm.json"
+DEVICES = "/var/lib/projectai-mailapi/devices.db"
+FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
+_fcm = {"key": None, "token": None, "until": 0}
+
+
+def fcm_access():
+    """An OAuth access token for FCM (kept until 5 minutes before it expires), or None without the key."""
+    if _fcm["token"] and time.time() < _fcm["until"]:
+        return _fcm["token"]
+    if not os.path.exists(FCM_KEY):
+        return None
+    import base64
+    import urllib.request
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+
+    with open(FCM_KEY, encoding="utf-8") as f:
+        key = json.load(f)
+    b64 = lambda raw: base64.urlsafe_b64encode(raw).rstrip(b"=")
+    now = int(time.time())
+    head = b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+    claims = b64(json.dumps({"iss": key["client_email"], "scope": FCM_SCOPE, "aud": key["token_uri"],
+                             "iat": now, "exp": now + 3600}).encode())
+    private = serialization.load_pem_private_key(key["private_key"].encode(), password=None)
+    signature = b64(private.sign(head + b"." + claims, padding.PKCS1v15(), hashes.SHA256()))
+    body = urllib.parse.urlencode({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                                   "assertion": (head + b"." + claims + b"." + signature).decode()}).encode()
+    with urllib.request.urlopen(urllib.request.Request(key["token_uri"], data=body), timeout=20) as answer:
+        got = json.load(answer)
+    _fcm.update(key=key, token=got["access_token"], until=time.time() + int(got.get("expires_in", 3600)) - 300)
+    return _fcm["token"]
+
+
+def push_targets():
+    """[(device id, FCM token)] of the paired devices that want notices."""
+    if not os.path.exists(DEVICES):
+        return []
+    try:
+        con = sqlite3.connect(f"file:{DEVICES}?mode=ro", uri=True, timeout=10)
+        try:
+            return con.execute("SELECT id, fcm FROM devices WHERE token IS NOT NULL AND fcm IS NOT NULL").fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error as err:
+        log(f"push devices: {err}")
+        return []
+
+
+def forget_push(device):
+    try:
+        con = sqlite3.connect(DEVICES, timeout=10)
+        try:
+            con.execute("UPDATE devices SET fcm = NULL WHERE id = ?", (device,))
+            con.commit()
+        finally:
+            con.close()
+        log(f"push: device {device} has a dead FCM token, removed")
+    except sqlite3.Error as err:
+        log(f"push devices: {err}")
+
+
+def push_text(kind, msg, folder):
+    """(title, body) of the notice: who it's from; the subject, with the code first when there is one."""
+    name, addr = email.utils.parseaddr(text(msg, "From"))
+    subject = text(msg, "Subject") or "(sin asunto)"
+    lines, _ = body_of(msg)
+    code = find_code(subject, lines)
+    title = name or addr or "Correo nuevo"
+    if kind == "spam":
+        title = "⚠️ Spam · " + title
+    elif folder and folder != "INBOX":
+        title = f"{title} · {folder}"
+    return title[:120], (f"🔑 {code} · {subject}" if code else subject)[:300]
+
+
+def push(kind, msg, folder, uid):
+    targets = push_targets()
+    if not targets:
+        return
+    import urllib.error
+    import urllib.request
+    try:
+        access = fcm_access()
+    except Exception as err:  # bad key, no network: no push this time
+        log(f"push: no access token: {err}")
+        return
+    if not access:
+        return
+    title, body = push_text(kind, msg, folder)
+    url = f"https://fcm.googleapis.com/v1/projects/{_fcm['key']['project_id']}/messages:send"
+    for device, token in targets:
+        message = {"message": {
+            "token": token,
+            "notification": {"title": title, "body": body},
+            "data": {"folder": folder, "uid": str(uid)},
+            "android": {"priority": "high", "notification": {
+                "channel_id": "correo", "tag": f"{folder}/{uid}", "icon": "ic_stat_mail", "color": "#3d9bff",
+                "notification_priority": "PRIORITY_HIGH", "default_sound": True, "default_vibrate_timings": True}},
+        }}
+        req = urllib.request.Request(url, data=json.dumps(message).encode(), method="POST", headers={
+            "Authorization": f"Bearer {access}", "Content-Type": "application/json; charset=utf-8"})
+        try:
+            with urllib.request.urlopen(req, timeout=20):
+                pass
+        except urllib.error.HTTPError as err:
+            detail = err.read().decode(errors="replace")[:400]
+            if err.code == 404 or "UNREGISTERED" in detail or (err.code == 400 and "registration token" in detail):
+                forget_push(device)
+            else:
+                log(f"push to device {device}: HTTP {err.code} {detail}")
+        except OSError as err:
+            log(f"push to device {device}: {err}")
+
+
 def test():
     count = int(sys.argv[sys.argv.index("--test") + 1]) if sys.argv[-1].isdigit() else 5
     db = sqlite3.connect(DB, uri=True, timeout=10)
@@ -243,6 +367,10 @@ def main():
                 if skip and sender == skip:
                     continue
                 send(body)
+                try:
+                    push(kind, msg, folder, uid)
+                except Exception as err:  # the push must never stop the Telegram notices
+                    log(f"push {folder}/{uid}: {err}")
             write_state(state)
         except sqlite3.Error as err:  # maddy busy or restarting: try again on the next round
             log(f"database: {err}")
