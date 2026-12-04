@@ -9,9 +9,21 @@
 #   GET /api/folders                                  folders with unread/total and the newest UID of each
 #   GET /api/messages?folder=Koba&limit=40&before=N   newest first; after=N only newer ones; unseen=1 only unread
 #   GET /api/messages?folder=*                        the same across every folder where mail lands
+#   GET /api/messages?folder=*&q=text                 only those whose sender or subject has that text
 #   GET /api/message?folder=Koba&uid=N&peek=1         one message: text, HTML, code, link…; marks it read unless peek
+#   POST /api/seen?folder=Koba&uid=N&seen=0           marks it unread (seen=1: read)
+#   POST /api/move?folder=Koba&uid=N&to=Gmail         to another folder (answers its new uid there when it can)
 #   POST /api/delete?folder=Koba&uid=N                to the trash; in the trash itself, deleted for good
 #   POST /api/empty-trash                             everything in the trash, deleted for good
+#   POST /api/pair  {"code": "123456", "name": "…"}   no token needed: swaps a pairing code for a device token
+#   POST /api/push  {"token": "<FCM token>"}          where this device gets its push notices ("" = none)
+#   GET /api/device                                   this device: name, whether it gets push notices
+#
+# Tokens: TOKEN in mailapi.conf (the browser extension's) or a device token (the Android app's). A device is paired
+# with a short code made on the VPS («kobanet-token emparejar Móvil», valid 10 minutes, one use): the app swaps it for
+# its own token, which can be taken away alone («kobanet-token quitar N»). Devices live in DEVICES (only token hashes);
+# projectai-mailwatch reads their FCM tokens to send the push notices and drops the ones Firebase says are dead.
+#   projectai-mailapi device pair NAME | list | remove ID    what kobanet-token runs (as root)
 #   GET /api/orange                                   the home router's mobile data (Orange module), see below
 #   GET /api/orange/history                           the router's last reading of each day (for the daily chart)
 #   GET /api/vps                                      how the VPS is doing (VPS module), see below
@@ -32,7 +44,10 @@ import email
 import email.header
 import email.policy
 import email.utils
+import hashlib
 import hmac
+import pwd
+import secrets
 import http.server
 import json
 import os
@@ -53,7 +68,7 @@ from projectai_mailtext import body_of, find_code, find_link, find_summary  # no
 CONF = "/etc/maddy/mailapi.conf"
 DB = "file:/var/lib/maddy/imapsql.db?mode=ro"
 MESSAGES = "/var/lib/maddy/messages"
-LISTEN = ("127.0.0.1", 4010)
+LISTEN = ("127.0.0.1", int(os.environ.get("MAILAPI_PORT", "4010")))  # another port only to try a copy
 DOMAIN = os.environ.get("DOMAIN", "")
 WEBMAIL = os.environ.get("WEBMAIL", "") == "yes"
 # -- Folders mail doesn't land in: left out of folder=* (they're still listed and can be opened one by one).
@@ -68,6 +83,9 @@ ORANGE_EVERY = 15 * 60  # seconds between readings of its own
 ORANGE_DAYS = 70  # days kept (a bit more than two cycles)
 STATUS = "/var/lib/projectai-status/status.json"
 OPENRC_STARTED = "/run/openrc/started"
+DEVICES = os.environ.get("MAILAPI_DEVICES", "/var/lib/projectai-mailapi/devices.db")
+PAIR_MINUTES = 10  # a pairing code works this long, once
+SEARCH_SCAN = 5000  # a search looks through at most this many messages, newest first
 
 
 def log(text):
@@ -166,11 +184,24 @@ def messages(con, account, query):
             args.append(int(query["after"]))
     if query.get("unseen") == "1":
         where.append("m.seen = 0")
+    words = query.get("q", "").casefold().split()
     rows = con.execute(
         "SELECT b.name, m.msgId, m.date, m.seen, m.bodyLen, m.cachedHeader FROM msgs m "
         "JOIN mboxes b ON b.id = m.mboxId JOIN users u ON u.id = b.uid "
-        f"WHERE {' AND '.join(where)} ORDER BY {order} LIMIT ?", args + [limit])
-    return {"messages": [summary_row(*row) for row in rows]}
+        f"WHERE {' AND '.join(where)} ORDER BY {order} LIMIT ?", args + [SEARCH_SCAN if words else limit])
+    if not words:
+        return {"messages": [summary_row(*row) for row in rows]}
+    # -- Searching: the headers are stored encoded (=?UTF-8?…), so they are decoded here and compared in Python.
+    # -- Every word must be in the sender's name, address or the subject. Paging works the same (before=).
+    found = []
+    for row in rows:
+        item = summary_row(*row)
+        hay = f"{item['from']['name']} {item['from']['address']} {item['subject']}".casefold()
+        if all(w in hay for w in words):
+            found.append(item)
+            if len(found) >= limit:
+                break
+    return {"messages": found}
 
 
 def inline_html(msg, rich):
@@ -262,6 +293,155 @@ def maddy(*args):
 
 def mark_read(account, folder, uid):
     return maddy("add-flags", "--uid", account, folder, str(uid), "\\Seen")
+
+
+def exists(con, account, folder, uid):
+    return con.execute("SELECT 1 FROM msgs m JOIN mboxes b ON b.id = m.mboxId JOIN users u ON u.id = b.uid "
+                       "WHERE u.username = ? AND b.name = ? AND m.msgId = ?", (account, folder, uid)).fetchone()
+
+
+def set_seen(con, account, query):
+    folder, uid = query.get("folder", ""), int(query.get("uid", 0))
+    if not exists(con, account, folder, uid):
+        return None
+    seen = query.get("seen", "1") != "0"
+    done = maddy("add-flags" if seen else "rem-flags", "--uid", account, folder, str(uid), "\\Seen")
+    return {"done": done, "seen": seen}
+
+
+def move(con, account, query):
+    """To another folder of the same account. maddy gives it a new uid there: it is looked for (the newest one in
+    that folder with the same stored body), so the app can keep showing it."""
+    folder, uid, to = query.get("folder", ""), int(query.get("uid", 0)), query.get("to", "")
+    row = con.execute("SELECT m.extBodyKey FROM msgs m JOIN mboxes b ON b.id = m.mboxId JOIN users u ON u.id = b.uid "
+                      "WHERE u.username = ? AND b.name = ? AND m.msgId = ?", (account, folder, uid)).fetchone()
+    if not row:
+        return None
+    target = con.execute("SELECT 1 FROM mboxes b JOIN users u ON u.id = b.uid WHERE u.username = ? AND b.name = ?",
+                         (account, to)).fetchone()
+    if not target or to == folder:
+        raise LookupError("No existe esa carpeta.")
+    if not maddy("move", "--uid", account, folder, str(uid), to):
+        return {"moved": False}
+    # -- The API reads a snapshot: a fresh connection sees the move.
+    fresh = db()
+    try:
+        new = fresh.execute("SELECT MAX(m.msgId) FROM msgs m JOIN mboxes b ON b.id = m.mboxId JOIN users u ON "
+                            "u.id = b.uid WHERE u.username = ? AND b.name = ? AND m.extBodyKey = ?",
+                            (account, to, row[0])).fetchone()[0] if row[0] else None
+    finally:
+        fresh.close()
+    return {"moved": True, "folder": to, "uid": new}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Devices: the Android app's own tokens and where its push notices go
+# ---------------------------------------------------------------------------------------------------------------------
+
+def sha(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def devices_db():
+    os.makedirs(os.path.dirname(DEVICES), exist_ok=True)
+    con = sqlite3.connect(DEVICES, timeout=10)
+    con.execute("CREATE TABLE IF NOT EXISTS devices (id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
+                "token TEXT UNIQUE, pair TEXT, pair_until INTEGER, created INTEGER NOT NULL, seen INTEGER, "
+                "fcm TEXT, fcm_at INTEGER)")
+    return con
+
+
+def device_by_token(token):
+    """The device whose token this is (its row id), or None. Updates «last seen» once a minute at most."""
+    con = devices_db()
+    try:
+        row = con.execute("SELECT id, seen FROM devices WHERE token = ?", (sha(token),)).fetchone()
+        if row and (row[1] or 0) < time.time() - 60:
+            con.execute("UPDATE devices SET seen = ? WHERE id = ?", (int(time.time()), row[0]))
+            con.commit()
+        return row[0] if row else None
+    finally:
+        con.close()
+
+
+def pair(body):
+    """A pairing code (still valid, unused) for a brand-new device token."""
+    code = re.sub(r"\D", "", str(body.get("code", "")))
+    if len(code) != 6:
+        return None
+    con = devices_db()
+    try:
+        row = con.execute("SELECT id, name FROM devices WHERE pair = ? AND pair_until >= ?",
+                          (sha(code), int(time.time()))).fetchone()
+        if not row:
+            return None
+        token = secrets.token_hex(32)
+        name = str(body.get("name") or "").strip()[:60] or row[1]
+        con.execute("UPDATE devices SET token = ?, pair = NULL, pair_until = NULL, name = ?, seen = ? WHERE id = ?",
+                    (sha(token), name, int(time.time()), row[0]))
+        con.commit()
+        log(f"device {row[0]} ({name}) paired")
+        return {"token": token, "id": row[0], "name": name}
+    finally:
+        con.close()
+
+
+def set_push(device, body):
+    fcm = str(body.get("token") or "").strip()
+    if fcm and not re.fullmatch(r"[\w:.-]{20,4096}", fcm):
+        raise ValueError("Ese token de Firebase no parece válido.")
+    con = devices_db()
+    try:
+        con.execute("UPDATE devices SET fcm = ?, fcm_at = ? WHERE id = ?", (fcm or None, int(time.time()), device))
+        con.commit()
+    finally:
+        con.close()
+    return {"push": bool(fcm)}
+
+
+def device_info(device):
+    con = devices_db()
+    try:
+        row = con.execute("SELECT id, name, created, fcm IS NOT NULL FROM devices WHERE id = ?", (device,)).fetchone()
+    finally:
+        con.close()
+    return {"id": row[0], "name": row[1], "created": row[2], "push": bool(row[3])} if row else None
+
+
+def device_cli(args):
+    """projectai-mailapi device pair NAME | list | remove ID — kobanet-token runs it as root; the file stays maddy's."""
+    con = devices_db()
+    try:
+        what = args[0] if args else "list"
+        if what == "pair" and len(args) > 1:
+            code = f"{secrets.randbelow(10 ** 6):06d}"
+            con.execute("INSERT INTO devices (name, pair, pair_until, created) VALUES (?, ?, ?, ?)",
+                        (" ".join(args[1:])[:60], sha(code), int(time.time()) + PAIR_MINUTES * 60, int(time.time())))
+            print(code)
+        elif what == "list":
+            # -- Pairings never used are cleared once expired.
+            con.execute("DELETE FROM devices WHERE token IS NULL AND pair_until < ?", (int(time.time()),))
+            for did, name, created, seen, fcm, token in con.execute(
+                    "SELECT id, name, created, seen, fcm IS NOT NULL, token IS NOT NULL FROM devices ORDER BY id"):
+                day = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t)) if t else "nunca"
+                state = ("avisos sí" if fcm else "avisos no") if token else "esperando código"
+                print(f"{did:>3}  {name:<24} alta {day(created)}  última vez {day(seen)}  {state}")
+        elif what == "remove" and len(args) > 1 and args[1].isdigit():
+            gone = con.execute("DELETE FROM devices WHERE id = ?", (int(args[1]),)).rowcount
+            print("Quitado." if gone else "No existe ese dispositivo.")
+        else:
+            print("uso: projectai-mailapi device pair NOMBRE | list | remove ID", file=sys.stderr)
+            return 2
+        con.commit()
+    finally:
+        con.close()
+    if os.getuid() == 0:
+        maddy_user = pwd.getpwnam("maddy")
+        for path in (os.path.dirname(DEVICES), DEVICES):
+            os.chown(path, maddy_user.pw_uid, maddy_user.pw_gid)
+        os.chmod(os.path.dirname(DEVICES), 0o750)
+        os.chmod(DEVICES, 0o640)
+    return 0
 
 
 def trash_of(con, account):
@@ -473,22 +653,46 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def allowed(self, conf):
+    def busy(self):
         ip, now = self.client(), time.time()
         with FAILS_LOCK:
             recent = [t for t in FAILS.get(ip, []) if now - t < FAIL_WINDOW]
             FAILS[ip] = recent
-            if len(recent) >= FAIL_MAX:
-                return "busy"
+            return len(recent) >= FAIL_MAX
+
+    def failed(self, what):
+        ip = self.client()
+        with FAILS_LOCK:
+            FAILS.setdefault(ip, []).append(time.time())
+        log(f"wrong {what} from {ip}")
+
+    def allowed(self, conf):
+        """("ok", device id or None for the extension's TOKEN) / ("busy", None) / ("no", None)."""
+        if self.busy():
+            return "busy", None
         token = conf.get("TOKEN", "")
         sent = self.headers.get("Authorization", "")
         sent = sent[7:].strip() if sent.startswith("Bearer ") else ""
         if token and sent and hmac.compare_digest(sent.encode(), token.encode()):
-            return "ok"
-        with FAILS_LOCK:
-            FAILS.setdefault(ip, []).append(now)
-        log(f"wrong token from {ip}")
-        return "no"
+            return "ok", None
+        if re.fullmatch(r"[0-9a-f]{64}", sent):
+            try:
+                device = device_by_token(sent)
+            except sqlite3.Error as err:
+                log(f"devices: {err}")
+                device = None
+            if device:
+                return "ok", device
+        self.failed("token")
+        return "no", None
+
+    def body(self):
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+            data = json.loads(self.rfile.read(size).decode() or "{}") if 0 < size <= 16384 else {}
+            return data if isinstance(data, dict) else {}
+        except (ValueError, UnicodeDecodeError):
+            return {}
 
     def do_POST(self):
         self.do_GET(post=True)
@@ -499,13 +703,40 @@ class Handler(http.server.BaseHTTPRequestHandler):
         query = dict(urllib.parse.parse_qsl(url.query))
         conf = settings()
         account = conf.get("ACCOUNT", "")
-        state = self.allowed(conf)
+        # -- Pairing is the only thing without a token: a wrong code counts like a wrong token.
+        if path == "/api/pair" and post:
+            if self.busy():
+                return self.reply(429, {"error": "Demasiados intentos: espera unos minutos."})
+            try:
+                paired = pair(self.body())
+            except sqlite3.Error as err:
+                log(f"{path}: {err}")
+                return self.reply(500, {"error": str(err)})
+            if not paired:
+                self.failed("pairing code")
+                return self.reply(401, {"error": "Código incorrecto o caducado (dura 10 minutos)."})
+            return self.reply(200, paired)
+        state, device = self.allowed(conf)
         if state == "busy":
             return self.reply(429, {"error": "Demasiados intentos con un token incorrecto: espera unos minutos."})
         if state != "ok":
             return self.reply(401, {"error": "Token incorrecto."})
         if not account:
             return self.reply(500, {"error": f"Falta ACCOUNT en {CONF}."})
+        if path in ("/api/push", "/api/device"):
+            if not device:
+                return self.reply(400, {"error": "Esto es solo para dispositivos emparejados."})
+            try:
+                if path == "/api/push" and post:
+                    return self.reply(200, set_push(device, self.body()))
+                if path == "/api/device" and not post:
+                    return self.reply(200, device_info(device))
+            except ValueError as err:
+                return self.reply(400, {"error": str(err)})
+            except sqlite3.Error as err:
+                log(f"{path}: {err}")
+                return self.reply(500, {"error": str(err)})
+            return self.reply(404, {"error": "No existe."})
         if path == "/api/vps" and not post:
             try:
                 return self.reply(200, vps_status())
@@ -529,6 +760,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
                             return self.reply(404, {"error": "No hay papelera."})
                         return self.reply(200 if gone["deleted"] else 500,
                                           gone if gone["deleted"] else {"error": "No se pudo vaciar la papelera."})
+                    if path == "/api/seen":
+                        done = set_seen(con, account, query)
+                        if done is None:
+                            return self.reply(404, {"error": "Ese correo ya no está."})
+                        return self.reply(200 if done["done"] else 500,
+                                          done if done["done"] else {"error": "No se pudo cambiar."})
+                    if path == "/api/move":
+                        try:
+                            moved = move(con, account, query)
+                        except LookupError as err:
+                            return self.reply(400, {"error": str(err)})
+                        if moved is None:
+                            return self.reply(404, {"error": "Ese correo ya no está."})
+                        return self.reply(200 if moved["moved"] else 500,
+                                          moved if moved["moved"] else {"error": "No se pudo mover."})
                     if path != "/api/delete":
                         return self.reply(404, {"error": "No existe."})
                     gone = delete(con, account, query)
@@ -558,6 +804,8 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 def main():
+    if sys.argv[1:2] == ["device"]:
+        sys.exit(device_cli(sys.argv[2:]))
     syslog.openlog("projectai-mailapi")
     log(f"listening on {LISTEN[0]}:{LISTEN[1]}")
     threading.Thread(target=orange_watch, daemon=True).start()
