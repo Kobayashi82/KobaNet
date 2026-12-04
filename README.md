@@ -31,10 +31,11 @@ tus contraseñas y una carpeta de archivos, todo en el mismo VPS.
 
 | Guía | Para qué |
 |---|---|
+| [VPS](docs/VPS.md) | **Empieza aquí:** cómo está organizado el VPS, dónde está cada cosa y cómo se conecta |
 | [INSTALAR](docs/INSTALAR.md) | Montar el VPS desde cero, paso a paso |
 | [RASPBERRY](docs/RASPBERRY.md) | Preparar la Raspberry para que encienda el PC |
 | [PAGINA](docs/PAGINA.md) | Usar la página: servicios, categorías, K-Desktop |
-| [CORREO](docs/CORREO.md) | Tu correo `tú@tudominio.net` (maddy + Brevo) y el webmail |
+| [CORREO](docs/CORREO.md) | Tu correo `tú@tudominio.net` (maddy + Brevo), el webmail, la extensión, K-Mail y los accesos |
 | [GITEA](docs/GITEA.md) | Una copia de tus repos del Gitea de casa |
 | [VAULTWARDEN](docs/VAULTWARDEN.md) | Tus contraseñas, con las apps de Bitwarden |
 | [FILEBROWSER](docs/FILEBROWSER.md) | Una carpeta de archivos en `drive.tudominio.net` |
