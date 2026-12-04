@@ -334,7 +334,7 @@ fi
 if [ "${KLOG:-}" != yes ] && [ "${KLOG:-}" != no ]; then
     interactive "Falta KLOG en $CONF (yes o no)"
     say "10/11 · K-Log (tus películas y juegos, sincronizado con K-Movies, en https://log.$DOMAIN)"
-    choose "¿Montar K-Log aquí? (unos 60 MB de RAM; el programa sale de tu Gitea: docs/KLOG.md)" "Sí" "No"
+    choose "¿Montar K-Log aquí? (unos 60 MB de RAM: docs/KLOG.md)" "Sí" "No"
     if [ "$choice" = 1 ]; then KLOG=yes; else KLOG=no; fi
     set_conf KLOG "$KLOG"
     asked=1
@@ -1129,25 +1129,15 @@ fi
 if [ "$KLOG" = yes ]; then
     say "K-Log"
     system_user klog /var/lib/klog
-    # -- The program is the K-Log repo, from the Gitea on this VPS (a mirror of the one at home) or KLOG_REPO.
-    klog_repo=${KLOG_REPO:-https://gitea.$DOMAIN/Kobayashi82/K-Log.git}
-    klog_tmp=$(mktemp -d)
-    if git clone -q --depth 1 "$klog_repo" "$klog_tmp/k" 2>/dev/null; then
-        rm -rf /opt/klog.new
-        install -d -m 755 /opt/klog.new
-        cp -R "$klog_tmp/k/src" "$klog_tmp/k/public" "$klog_tmp/k/package.json" /opt/klog.new/
-        chown -R root:root /opt/klog.new
-        chmod -R a+rX,go-w /opt/klog.new
-        rm -rf /opt/klog
-        mv /opt/klog.new /opt/klog
-        ok "K-Log $(git -C "$klog_tmp/k" log -1 --format=%h) en /opt/klog"
-    elif [ -f /opt/klog/src/server.ts ]; then
-        warn "No se pudo descargar K-Log de $klog_repo: sigue la versión instalada (docs/KLOG.md)"
-    else
-        rm -rf "$klog_tmp"
-        die "No se pudo descargar K-Log de $klog_repo (¿está en el Gitea del VPS y es público? docs/KLOG.md)"
-    fi
-    rm -rf "$klog_tmp"
+    # -- The program is in log/ of this repo, like the hub.
+    rm -rf /opt/klog.new
+    install -d -m 755 /opt/klog.new
+    cp -R log/src log/public log/package.json /opt/klog.new/
+    chown -R root:root /opt/klog.new
+    chmod -R a+rX,go-w /opt/klog.new
+    rm -rf /opt/klog
+    mv /opt/klog.new /opt/klog
+    ok "K-Log en /opt/klog"
     install -d -o klog -g klog -m 700 /var/lib/klog
     sed "s#^command=.*#command=$(command -v node)#" openrc/klog > /etc/init.d/klog
     chmod 755 /etc/init.d/klog

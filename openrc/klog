@@ -1,6 +1,6 @@
 #!/sbin/openrc-run
 # KobaNet: K-Log (your films and games, synced with K-Movies) at https://log.<DOMAIN>, behind Authelia except /sync/
-# (K-Movies comes in with its own key). Code in /opt/klog (from the K-Log repo), data in /var/lib/klog.
+# (K-Movies comes in with its own key). Code in /opt/klog (from log/ in this repo), data in /var/lib/klog.
 # Installed as /etc/init.d/klog by install.sh (docs/KLOG.md).
 
 name="klog"

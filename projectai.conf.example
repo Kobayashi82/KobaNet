@@ -73,9 +73,7 @@ FILEBROWSER=
 FILEBROWSER_MB=1024
 
 # K-Log: your films and games at https://log.<DOMAIN>, behind Authelia (docs/KLOG.md). yes or no.
-# The program comes from the K-Log repo on this VPS's Gitea; KLOG_REPO to take it from somewhere else.
 KLOG=
-KLOG_REPO=
 
 # Who gets the VPS's notices by email (problems, fixed, weekly updates; docs/AVISOS.md). Empty: install.sh puts your
 # mailbox. They go out through maddy with vps@DOMAIN; without own mail (MAIL=no), only to /var/log/messages.

@@ -5,16 +5,13 @@ resumen y filtros. Las películas se sincronizan con **K-Movies** en los dos sen
 
 - Detrás de **Authelia**, como la página. Sin Authelia solo van `/sync/` (por donde entra K-Movies, con su clave) y
   `/public/` (la vista pública, si la enciendes).
-- El programa es el repo **K-Log** de tu Gitea; aquí se instala en `/opt/klog` y sus datos van en `/var/lib/klog`.
+- El programa está en la carpeta [`log/`](../log) de este repo; se instala en `/opt/klog` y sus datos van en `/var/lib/klog`.
 - Gasta unos 60 MB de RAM. Los pósters y portadas se guardan en `/var/lib/klog/images` (unos 30–80 MB; no van en la
   copia: se vuelven a descargar).
 
 ## 1. Antes de instalar
 
-1. **DNS:** en Namecheap, un `CNAME` `log` → `tudominio.net` (si no tienes el comodín `*`).
-2. **El código:** el instalador lo descarga de `https://gitea.tudominio.net/Kobayashi82/K-Log.git`, así que el repo
-   tiene que estar en el Gitea del VPS (espejo del de casa, [GITEA](GITEA.md)) y ser **público**. Para usar otro sitio:
-   `KLOG_REPO=…` en `/etc/projectai/projectai.conf`. Si no puede descargarlo y ya estaba instalado, sigue con lo que hay.
+**DNS:** en Namecheap, un `CNAME` `log` → `tudominio.net` (si no tienes el comodín `*`).
 
 ## 2. El instalador
 
@@ -62,18 +59,16 @@ había en `/var/lib/klog/before-restore-….json`).
 | Estado | `rc-service klog status` |
 | Reiniciar | `doas rc-service klog restart` |
 | Registro | `doas tail -f /var/log/klog.log` |
-| Actualizar el programa | Lo de abajo (solo K-Log), o el instalador entero ([INSTALAR](INSTALAR.md), *Día a día*), que también descarga la última versión |
+| Actualizar el programa | Lo de abajo (solo K-Log), o el instalador entero ([INSTALAR](INSTALAR.md), *Día a día*), que también lo actualiza |
 
-**Actualizar solo K-Log.** Haz push en el Gitea de casa; el espejo lo copia al del VPS al momento ([GITEA](GITEA.md)).
-Después, en el VPS (no hace falta tener KobaNet allí; son los mismos pasos que hace `install.sh`, y no toca
-`/var/lib/klog`):
+**Actualizar solo K-Log.** Haz push de KobaNet en el Gitea de casa; el espejo lo copia al del VPS al momento
+([GITEA](GITEA.md)). Después, en el VPS (usa la copia de KobaNet de `/root/KobaNet`, hace lo mismo que `install.sh` y no
+toca `/var/lib/klog`):
 
 ```sh
-t=$(mktemp -d) && git clone -q --depth 1 https://gitea.tudominio.net/Kobayashi82/K-Log.git "$t/k" && git -C "$t/k" log -1 --format=%h
-doas sh -c "rm -rf /opt/klog.new && install -d -m 755 /opt/klog.new && cp -R '$t/k/src' '$t/k/public' '$t/k/package.json' /opt/klog.new/ \
-  && chown -R root:root /opt/klog.new && chmod -R a+rX,go-w /opt/klog.new && rm -rf /opt/klog && mv /opt/klog.new /opt/klog \
-  && rc-service klog restart"
-rm -rf "$t"
+doas sh -c "cd /root/KobaNet && git pull -q && rm -rf /opt/klog.new && install -d -m 755 /opt/klog.new \
+  && cp -R log/src log/public log/package.json /opt/klog.new/ && chown -R root:root /opt/klog.new \
+  && chmod -R a+rX,go-w /opt/klog.new && rm -rf /opt/klog && mv /opt/klog.new /opt/klog && rc-service klog restart"
 ```
 
 Luego recarga la página con Ctrl+F5 para que el navegador coja el JavaScript nuevo.

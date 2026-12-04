@@ -118,7 +118,6 @@ Si es una web, mejor añadirla como servicio en la página: así va con HTTPS y 
 ## Día a día
 
 Actualizar necesita la copia de KobaNet en `/root/KobaNet`; si ya no está, vuelve a ponerla como en el paso de arriba.
-Para actualizar solo K-Log no hace falta: [KLOG](KLOG.md), *Día a día*.
 
 ```sh
 doas sh -c 'cd /root/KobaNet && git pull && ./install.sh'   # actualizar
