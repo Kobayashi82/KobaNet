@@ -71,7 +71,7 @@ body.framed { overflow: hidden; }
 
 .kn-hero { position: relative; height: 220px; overflow: hidden; border-bottom: 1px solid var(--kn-line); }
 .kn-hero.kn-page { height: 240px; }
-.kn-hero-img { position: absolute; inset: 0 0 0 26%; background-size: cover; background-position: center 35%; overflow: hidden; }
+.kn-hero-img { position: absolute; inset: 0 0 0 26%; background-size: cover; background-position: center 58%; overflow: hidden; }
 .kn-hero-img.plain {
   inset: 0;
   background:
