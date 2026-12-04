@@ -26,8 +26,9 @@ Con el lápiz de arriba a la derecha las baldosas tiemblan y puedes:
 - **Moverlos** arrastrándolos, también de una categoría a otra.
 - **Renombrar una categoría** pulsando su nombre, y **ordenarlas** con sus flechas. Las categorías se crean al
   escribir una nueva en el editor de un servicio.
-- Usar las herramientas de la esquina: **K-Desktop** (emparejar), **Encender desde K-Desktop** (los datos para su
-  opción de encender por URL) y **Recargar Caddy**.
+- Usar las herramientas de la esquina: **Accesos** (la llave: K-Desktop, los móviles con K-Mail y los navegadores con
+  la extensión, ver [CORREO](CORREO.md)), **Encender desde K-Desktop** (los datos para su opción de encender por URL)
+  y **Recargar Caddy**.
 
 Se sale con «Hecho», con **Esc** o pulsando fuera de las baldosas.
 
@@ -70,7 +71,7 @@ no lo acepta, no se guarda y ves el error.
 2. En K-Desktop, **Ajustes → Web**: activa el acceso desde Internet con la dirección `https://tudominio.net/kdesktop/`.
 3. **Lápiz → Encender desde K-Desktop:** copia esos datos en la opción «Encender mediante URL» de K-Desktop. Así su
    app enciende el PC desde fuera de casa.
-4. **Lápiz → K-Desktop → Emparejar**, con el código de *Ajustes → Web*. Con esto la página puede abrir y cerrar
+4. **Lápiz → Accesos (la llave) → K-Desktop → Emparejar**, con el código de *Ajustes → Web*. Con esto la página puede abrir y cerrar
    programas del PC.
 
 Para **abrir y cerrar un programa** desde su baldosa, crea en K-Desktop los comandos de abrir y cerrar, y en el editor

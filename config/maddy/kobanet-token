@@ -1,21 +1,17 @@
 #!/bin/sh
-# KobaNet: the tokens of the connection with the VPS (projectai-mailapi). The browser extension uses TOKEN in
-# /etc/maddy/mailapi.conf; each Android app (Correo) gets its own token by pairing with a short code.
+# KobaNet: who can use the mail API (projectai-mailapi), from the VPS console. The same as the KobaNet page → Accesos
+# (edit mode, key button), where it is easier. Each phone (K-Mail) and each browser (extension) has its own token.
 # Installed as /usr/local/bin/kobanet-token (CORREO.md).
-#   kobanet-token                    the extension's token, to paste it in its options on another browser
-#   kobanet-token nuevo              makes a new extension token (the old one stops working everywhere) and prints it
-#   kobanet-token emparejar NOMBRE   a 6-digit code (10 minutes, one use) to pair the app on a phone
-#   kobanet-token dispositivos       the paired devices (number, name, last seen, push notices on/off)
+#   kobanet-token                    the paired devices (number, name, last seen, notices)
+#   kobanet-token emparejar NOMBRE   a 6-digit code (10 minutes, one use) to pair K-Mail on a phone
 #   kobanet-token quitar N           unpairs device N (its token stops working; no more notices there)
 set -eu
-CONF=/etc/maddy/mailapi.conf
 API=/usr/local/sbin/projectai-mailapi
 
-# -- The files are only readable by root and maddy: run again through doas when needed.
+# -- The devices are only readable by root and maddy: run again through doas when needed.
 if [ "$(id -u)" != 0 ]; then
     exec doas "$0" "$@"
 fi
-[ -f "$CONF" ] || { echo "No existe $CONF (¿está instalado el correo? doas ./install.sh)" >&2; exit 1; }
 
 case "${1:-}" in
     emparejar)
@@ -23,24 +19,14 @@ case "${1:-}" in
         [ $# -gt 0 ] || { echo "uso: kobanet-token emparejar NOMBRE   (por ejemplo: kobanet-token emparejar Móvil)" >&2; exit 2; }
         code=$(python3 "$API" device pair "$@")
         echo "Código para la app (vale 10 minutos, una sola vez):" >&2
-        echo "$code"
-        exit 0 ;;
-    dispositivos)
-        python3 "$API" device list
-        exit 0 ;;
+        echo "$code" ;;
     quitar)
-        [ -n "${2:-}" ] || { echo "uso: kobanet-token quitar N   (N: el número de kobanet-token dispositivos)" >&2; exit 2; }
-        python3 "$API" device remove "$2"
-        exit 0 ;;
-    nuevo)
-        sed -i "s/^TOKEN=.*/TOKEN=$(openssl rand -hex 32)/" "$CONF"
-        rc-service projectai-mailapi restart >/dev/null
-        echo "Token nuevo (el anterior ya no sirve; pégalo en las opciones de cada navegador):" >&2 ;;
-    "") ;;
+        [ -n "${2:-}" ] || { echo "uso: kobanet-token quitar N   (N: el número de la lista, kobanet-token)" >&2; exit 2; }
+        python3 "$API" device remove "$2" ;;
+    ""|dispositivos)
+        python3 "$API" device list ;;
     *)
-        sed -n '5,9s/^# *//p' "$0" >&2
+        sed -n '5,7s/^# *//p' "$0" >&2
+        echo "Un token para un navegador: página de KobaNet → Accesos → Nuevo token." >&2
         exit 2 ;;
 esac
-token=$(sed -n 's/^TOKEN=//p' "$CONF")
-[ -n "$token" ] || { echo "No hay TOKEN en $CONF" >&2; exit 1; }
-echo "$token"

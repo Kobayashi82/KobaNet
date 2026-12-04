@@ -684,8 +684,8 @@ body:not(.editing) .langsw { display: none; }
 .acc-code { font: 700 40px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .12em; color: var(--kw-accent); user-select: all; }
 .acc-code span { display: inline-block; width: .4em; }
 .acc-left { display: block; margin-top: 8px; font-size: 12.5px; color: var(--kw-muted); font-variant-numeric: tabular-nums; }
-.acc-legacy { padding: 14px; margin: 0 0 18px; border-radius: 16px; border: 1px solid var(--kw-line); background: var(--kw-card); }
-.acc-legacy small code { font-size: 11.5px; }
+.acc-switch { padding: 14px; margin: 0 0 18px; border-radius: 16px; border: 1px solid var(--kw-line); background: var(--kw-card); }
+.acc-switch small code { font-size: 11.5px; }
 .acc-dl {
   display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 16px; text-decoration: none;
   color: var(--kw-text); border: 1px solid var(--kw-line); transition: border-color .2s, background .2s;

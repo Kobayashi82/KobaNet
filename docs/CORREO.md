@@ -127,7 +127,7 @@ siempre) y el icono de la papelera, junto al de actualizar, muestra lo que hay e
 
 1. Chrome → `chrome://extensions` → activa **Modo de desarrollador** → **Cargar descomprimida** → elige la carpeta
    `extension/KobaNet`.
-2. Copia el token: en el VPS, `kobanet-token`.
+2. Crea su token: en la página de KobaNet, **lápiz → Accesos (la llave) → Nuevo token**. Se ve solo esa vez.
 3. En las opciones de la extensión (⚙ en su ventana, o clic derecho en su icono → *Opciones*), apartado
    *Conexión con el VPS* (la usan el Correo, Orange y el VPS): pega el token, **Probar conexión** y **Guardar**. En el
    apartado *Correo* eliges cada cuánto mira, qué carpetas cuentan en el número, el orden de las carpetas, si abrir un
@@ -148,18 +148,19 @@ aviso al momento por cada correo nuevo aunque la app esté cerrada. Se descarga 
 Android `net.kobayashi82.mail` y su clave de cuenta de servicio en el VPS como `/etc/projectai/fcm.json` (de root, grupo
 maddy, permisos 640; `install.sh` los corrige si ya existe). Sin ella todo funciona menos los avisos.
 
-**Los accesos** (quién puede usar `https://mail.tudominio.net/api/`): en la página de KobaNet, el botón de la llave
-(**Accesos al correo**). Cada móvil y cada navegador tiene su propio token: quitar uno no afecta a los demás.
+**Los accesos** (quién puede usar `https://mail.tudominio.net/api/`): en la página de KobaNet, en modo edición
+(lápiz), el botón de la llave: **Accesos**. Ahí también está K-Desktop. Cada móvil y cada navegador tiene su propio
+token: quitar uno no afecta a los demás.
 
 - **Emparejar un móvil:** *Emparejar móvil* → nombre → sale un código de 6 cifras (10 minutos, un solo uso) que se
   escribe en K-Mail. El panel avisa cuando el móvil lo ha usado. Con la campana se le manda un aviso de prueba.
 - **Un navegador nuevo:** *Nuevo token* → nombre → el token se ve solo esa vez: pégalo en las opciones de la extensión.
 - **Quitar:** la papelera de cada fila (pide confirmación). Ese móvil o navegador deja de entrar al momento.
-- **El token antiguo** (`TOKEN` en `/etc/maddy/mailapi.conf`, el que da `kobanet-token`): el que usaba la extensión
-  antes de que hubiera accesos. Cuando todos tus navegadores tengan el suyo, apágalo con su interruptor.
+- **Correo nuevo también por Telegram:** con él activado, cada correo llega también como mensaje de Telegram (con el
+  código y el enlace). Apagado, solo el aviso de K-Mail. Los demás avisos del VPS ([AVISOS](AVISOS.md)) no cambian.
 
-Lo mismo desde la consola del VPS: `kobanet-token emparejar Móvil` (código), `kobanet-token dispositivos` (lista),
-`kobanet-token quitar N`, y `kobanet-token nuevo` para cambiar el token antiguo.
+Lo mismo desde la consola del VPS: `kobanet-token` (la lista), `kobanet-token emparejar Móvil` (un código) y
+`kobanet-token quitar N`.
 
 ## 7. Comprobar
 

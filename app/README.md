@@ -33,13 +33,14 @@ en `android/app/build.gradle` y `version` en `package.json`.
 ## Instalar en el móvil
 
 1. Pasa el APK al móvil y ábrelo (Android pedirá permitir instalar apps de esa fuente).
-2. En el VPS: `kobanet-token emparejar Móvil` → código de 6 cifras (vale 10 minutos, una vez).
+2. En la página de KobaNet: lápiz → **Accesos** (la llave) → **Emparejar móvil** → código de 6 cifras (10 minutos,
+   una vez). Desde la consola del VPS también: `kobanet-token emparejar Móvil`.
 3. En la app: servidor `https://mail.kobayashi82.net`, el código y un nombre → **Emparejar**.
 4. **Xiaomi (MIUI)**: Ajustes → Aplicaciones → K-Mail → *Inicio automático* activado y *Ahorro de batería: Sin
    restricciones*. Sin eso, al quitarla de recientes MIUI no deja que lleguen los avisos. (En la app: Ajustes →
    *Abrir los ajustes de K-Mail*.)
 
-Dispositivos emparejados: `kobanet-token dispositivos`; quitar uno: `kobanet-token quitar N`.
+Los dispositivos emparejados se ven y se quitan en **Accesos** (o `kobanet-token`, `kobanet-token quitar N`).
 
 ## Avisos
 

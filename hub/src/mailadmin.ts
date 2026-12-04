@@ -1,6 +1,6 @@
-// The «Accesos» panel: the hub asks projectai-mailapi through its admin socket (a folder only maddy and the hub's
+// The «Accesos» panel (edit mode, key button): the hub asks projectai-mailapi through its admin socket (a folder only maddy and the hub's
 // user can enter; it is never published). What it manages: the K-Mail phones and the browsers (KobaNet extension)
-// that can use the mail API, the extension's old token, and a test notice to a phone. See docs/CORREO.md.
+// that can use the mail API, whether new mail also goes by Telegram, and a test notice to a phone. See docs/CORREO.md.
 
 import http from 'node:http'
 

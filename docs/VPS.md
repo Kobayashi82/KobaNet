@@ -62,12 +62,12 @@ Cada servicio corre con **su propio usuario**: si uno tuviera un fallo de seguri
 | Carpeta | Qué hay |
 |---|---|
 | `/etc/projectai/` | **La configuración general.** `projectai.conf` (las respuestas del instalador: dominio, qué está activado…), `Caddyfile` (la base de Caddy), `authelia.yml`, y secretos: `notify.conf`, `telegram.*`, `fcm.json` (Firebase). Los `Caddyfile.antes-de-…` y `.bak-…` son copias de antes de cada cambio a mano. |
-| `/etc/maddy/` | El correo: `maddy.conf`, `aliases`, `carpetas` (qué dirección va a qué carpeta), `relay.conf` (la clave de Brevo) y `mailapi.conf` (el token antiguo de la extensión). |
+| `/etc/maddy/` | El correo: `maddy.conf`, `aliases`, `carpetas` (qué dirección va a qué carpeta), `relay.conf` (la clave de Brevo) y `mailapi.conf` (qué buzón enseña la API del correo). |
 | `/opt/projectai/hub/` | El programa del hub (la página KobaNet): `src/` (el servidor) y `public/` (la página). |
 | `/opt/klog/` | El programa de K-Log. |
 | `/usr/local/sbin/projectai-*` | **Nuestros programas**: la API del correo, los avisos de correo, enviar avisos (`projectai-notify`, `projectai-telegram`), el reparto en carpetas… |
 | `/usr/local/lib/projectai/` | Código compartido en Python: encontrar códigos y enlaces en un correo, enviar avisos por Firebase. |
-| `/usr/local/bin/kobanet-token` | Los accesos del correo desde la consola. |
+| `/usr/local/bin/kobanet-token` | Los accesos del correo desde la consola (lo mismo que *Accesos* en la página). |
 | `/var/lib/…` | **Los datos**, cada servicio en la suya: `maddy` (todos los correos), `projectai` (los servicios de la página, sus iconos), `projectai-mailapi` (móviles y navegadores con acceso), `gitea`, `vaultwarden`, `klog`, `authelia`, `snappymail`… |
 | `/var/www/k-mail/` | La descarga de K-Mail (`mail.…/app`). |
 | `/var/log/projectai/` | Los registros de nuestros servicios (hub, Caddy, Authelia, API del correo…). El resto, en `/var/log/messages`. |
@@ -82,7 +82,7 @@ Cada servicio corre con **su propio usuario**: si uno tuviera un fallo de seguri
 | Cada 15 min | `projectai-check` | Revisa servicios, disco, memoria y copias; arranca lo que esté parado; avisa por correo y Telegram solo si algo cambia ([AVISOS](AVISOS.md)). |
 | Cada día, 02:00 | `projectai-backup` | La copia: configuración y bases de datos a `/var/backups/projectai` ([COPIAS](COPIAS.md)). |
 | Cada día | `maddy-certs` | Pasa a maddy el certificado que Caddy renueva solo. |
-| Sábados, 03:00 | `projectai-upgrade` | Actualiza Alpine y reinicia lo actualizado; si hay núcleo nuevo, reinicia el VPS. |
+| Sábados, 00:00 | `projectai-upgrade` | Actualiza Alpine y reinicia lo actualizado; si hay núcleo nuevo, reinicia el VPS. |
 | Cada 15 s (servicio) | `projectai-mailwatch` | Mira si ha llegado correo y avisa. |
 | Cada 15 min (servicio) | API del correo | Lee los datos del router de casa (Orange) por el túnel. |
 
@@ -105,7 +105,8 @@ Por eso el `Caddyfile` es especial: lo que añades a mano va en la base, y el hu
 2. **maddy** lo recibe, comprueba que es para una dirección tuya (o un alias) y **lo reparte**: `projectai-mailfolders`
    mira a qué dirección iba y lo guarda en su carpeta (Koba, Victor, Gmail, Outlook…) según `/etc/maddy/carpetas`.
 3. Queda en `/var/lib/maddy` (una base de datos con las carpetas y un archivo por correo).
-4. **projectai-mailwatch** lo ve en unos segundos y avisa: un **Telegram** y un aviso a **K-Mail** (por Firebase).
+4. **projectai-mailwatch** lo ve en unos segundos y avisa a **K-Mail** (por Firebase) y, si lo tienes activado en
+   *Accesos*, también por **Telegram**.
 5. Lo lees con quien quieras; todos miran la misma bandeja:
    - el **webmail** (SnappyMail, por IMAP),
    - la **extensión** del navegador y **K-Mail**, por la **API del correo** (`mail.…/api`, cada uno con su token),

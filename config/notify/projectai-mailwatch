@@ -240,6 +240,21 @@ def forget_push(device):
         log(f"push devices: {err}")
 
 
+def telegram_on():
+    """The KobaNet page → Accesos → «Avisos de correo por Telegram» (setting «telegram» in DEVICES; on by default)."""
+    if not os.path.exists(DEVICES):
+        return True
+    try:
+        con = sqlite3.connect(f"file:{DEVICES}?mode=ro", uri=True, timeout=10)
+        try:
+            row = con.execute("SELECT value FROM settings WHERE key = 'telegram'").fetchone()
+        finally:
+            con.close()
+        return not row or row[0] != "off"
+    except sqlite3.Error:  # no settings table yet (an old API): as before
+        return True
+
+
 def push_text(kind, msg, folder):
     """(title, body) of the notice: who it's from; the subject, with the code first when there is one."""
     name, addr = email.utils.parseaddr(text(msg, "From"))
@@ -308,7 +323,8 @@ def main():
                     continue
                 if skip and sender == skip:
                     continue
-                send(body)
+                if telegram_on():
+                    send(body)
                 try:
                     push(kind, msg, folder, uid)
                 except Exception as err:  # the push must never stop the Telegram notices

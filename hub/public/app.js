@@ -698,8 +698,6 @@ function render() {
   renderServices()
   document.body.classList.toggle('editing', editing)
   $('#editTools').hidden = !editing
-  const kdTitle = state.kdesktop?.paired ? t('K-Desktop (emparejado)') : t('Emparejar con K-Desktop')
-  if ($('#kdBtn').title !== kdTitle) { $('#kdBtn').title = kdTitle; $('#kdBtn').setAttribute('aria-label', kdTitle) }
 }
 
 // -- The «Encendiendo… 0:23» counter moves on its own.
@@ -1440,66 +1438,6 @@ async function showWakeLink() {
   }))
 }
 
-async function kdesktopSheet() {
-  let info
-  try {
-    info = await api('api/kdesktop')
-  } catch (err) {
-    return toast('error', t('No disponible'), err.message)
-  }
-  if (info.paired) {
-    const { el, close } = openSheet(`
-      <h2>K-Desktop</h2>
-      <p>${t('El hub está emparejado con <b>{0}</b> como «{1}» desde el {2}.', esc(info.machine), esc(info.device), esc(new Date(info.pairedAt).toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES')))}
-      ${info.online ? t('K-Desktop responde ahora.') : t('Ahora mismo K-Desktop no responde.')}</p>
-      <div class="sheet-buttons">
-        <button class="btn" type="button" data-close>${t('Cerrar')}</button>
-        <button class="btn danger" type="button" data-unpair>${t('Desemparejar')}</button>
-      </div>`)
-    $('[data-close]', el).onclick = close
-    $('[data-unpair]', el).onclick = async () => {
-      close()
-      try {
-        await api('api/kdesktop', { method: 'DELETE' })
-        toast('ok', t('Hub desemparejado'), t('También se quita de los dispositivos de K-Desktop si respondía'))
-      } catch (err) {
-        toast('error', t('No se pudo desemparejar'), err.message)
-      }
-    }
-    return
-  }
-  const { el, close } = openSheet(`
-    <h2>${t('Emparejar con K-Desktop')}</h2>
-    <p>${t('Así el hub puede abrir y cerrar programas con tus comandos de K-Desktop. En K-Desktop: <b>Ajustes → Web</b>, crea un código para emparejar un dispositivo y escríbelo aquí.')}</p>
-    ${state.pc.online ? '' : `<div class="note">${t('El PC está apagado: enciéndelo primero.')}</div>`}
-    <form novalidate autocomplete="off">
-      <label class="field" data-field="code"><span>${t('Código')}</span><input name="code" maxlength="20" placeholder="XXXX-XXXX" autocapitalize="characters" spellcheck="false"></label>
-      <p class="form-error" role="alert"></p>
-      <div class="sheet-buttons">
-        <button class="btn" type="button" data-close>${t('Cancelar')}</button>
-        <button class="btn primary" type="submit">${t('Emparejar')}</button>
-      </div>
-    </form>`)
-  const form = $('form', el)
-  $('[data-close]', el).onclick = close
-  setTimeout(() => form.elements.namedItem('code').focus(), 350)
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault()
-    const submit = $('button[type="submit"]', form)
-    submit.disabled = true
-    try {
-      const r = await api('api/kdesktop', { method: 'POST', body: { code: form.elements.namedItem('code').value } })
-      close()
-      toast('ok', t('Emparejado con K-Desktop'), r.machine)
-    } catch (err) {
-      $('.form-error', el).textContent = err.message
-      $('[data-field="code"]', el).classList.add('error')
-    } finally {
-      submit.disabled = false
-    }
-  })
-}
-
 // ── Accesos: who can use the mail API (projectai-mailapi) ───────────
 // -- The K-Mail phones (paired with a 6-digit code) and the browsers with the KobaNet extension (a token shown
 // -- once), the extension's old token (mailapi.conf) and a test notice to a phone. Through the hub's /api/mail/*.
@@ -1529,25 +1467,53 @@ async function copyText(button, text) {
 
 async function accessSheet() {
   const { el, close } = openSheet(`
-    <h2>${t('Accesos al correo')}</h2>
-    <p>${t('Quién puede usar el correo del VPS: los móviles con K-Mail y los navegadores con la extensión KobaNet. Cada uno tiene su propio token: quitar uno no afecta a los demás.')}</p>
+    <h2>${t('Accesos')}</h2>
+    <p>${t('Lo que está conectado con tu VPS: K-Desktop en el PC, los móviles con K-Mail y los navegadores con la extensión KobaNet. Cada uno tiene su propio acceso: quitar uno no afecta a los demás.')}</p>
     <div class="acc" data-acc-body><p class="muted">${t('Cargando…')}</p></div>`)
   const body = $('[data-acc-body]', el)
   let data = null
+  let kd = null
   let flow = null // -- what is open below a section: { kind: 'pair', ... } / { kind: 'token', ... } / { kind: 'name', ... }
   let poll = null
   const stopPoll = () => { clearInterval(poll); poll = null }
   // -- The sheet closes in many ways (X, Escape, outside): stop polling when it leaves the page.
   new MutationObserver((_, obs) => { if (!el.isConnected) { stopPoll(); obs.disconnect() } }).observe(document.body, { childList: true })
 
+  // -- K-Desktop (the hub's own pairing) and the mail API's devices: each one can fail without the other.
   async function load() {
-    try {
-      data = await api('api/mail/devices')
-    } catch (err) {
-      body.innerHTML = `<div class="note">${esc(err.message)}</div>`
-      return
-    }
+    const [k, m] = await Promise.all([
+      api('api/kdesktop').catch((err) => ({ error: err.message })),
+      api('api/mail/devices').catch((err) => ({ error: err.message })),
+    ])
+    kd = k
+    data = m
     draw()
+  }
+
+  function kdSection() {
+    const head = (button) => `<header><h3>${t('K-Desktop · PC')}</h3>${button}</header>`
+    if (kd.error) return `<section class="acc-sec">${head('')}<div class="note">${esc(kd.error)}</div></section>`
+    if (kd.paired) {
+      const since = new Date(kd.pairedAt).toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES')
+      return `<section class="acc-sec">${head('')}
+        <div class="acc-row">
+          <span class="acc-ico">${icon('pc')}</span>
+          <div class="acc-main"><b>${esc(kd.machine)}</b>
+            <small>${kd.online ? `<span class="acc-ok">${t('Responde')}</span>` : `<span class="acc-warn">${t('No responde ahora')}</span>`}<i>·</i>
+            <span>${t('Como «{0}»', esc(kd.device))}</span><i>·</i><span>${t('Desde {0}', since)}</span></small></div>
+          <div class="acc-actions"><button class="tool danger" type="button" data-acc-kd-unpair title="${t('Desemparejar')}" aria-label="${t('Desemparejar')}">${icon('trash')}</button></div>
+        </div></section>`
+    }
+    const open = flow?.kind === 'kd'
+    return `<section class="acc-sec">${head(open ? '' : `<button class="btn small" type="button" data-acc-add="kd">${icon('plus')}${t('Emparejar')}</button>`)}
+      ${open ? `<div class="acc-flow">
+        <p>${t('Así la página puede abrir y cerrar programas del PC. En K-Desktop: <b>Ajustes → Web</b>, crea un código para emparejar un dispositivo y escríbelo aquí.')}</p>
+        ${state.pc.online ? '' : `<div class="note">${t('El PC está apagado: enciéndelo primero.')}</div>`}
+        <form class="acc-new" data-acc-kd-form><input name="code" maxlength="20" placeholder="XXXX-XXXX" autocapitalize="characters" spellcheck="false" aria-label="${t('Código')}">
+          <button class="btn small primary" type="submit">${t('Emparejar')}</button>
+          <button class="btn small" type="button" data-acc-cancel>${t('Cancelar')}</button></form></div>`
+        : `<p class="acc-empty">${t('Sin emparejar: la página no puede abrir programas del PC.')}</p>`}
+    </section>`
   }
 
   const row = (d) => {
@@ -1602,6 +1568,10 @@ async function accessSheet() {
   }
 
   function draw() {
+    if (data.error) {
+      body.innerHTML = kdSection() + `<section class="acc-sec"><header><h3>${t('Correo')}</h3></header><div class="note">${esc(data.error)}</div></section>`
+      return wire()
+    }
     const apps = data.devices.filter((d) => d.kind === 'app')
     const browsers = data.devices.filter((d) => d.kind !== 'app')
     const section = (kind, title, hint, list, addLabel) => `
@@ -1614,12 +1584,13 @@ async function accessSheet() {
         ${list.length ? list.map(row).join('') : `<p class="acc-empty">${hint}</p>`}
       </section>`
     body.innerHTML = `
+      ${kdSection()}
       ${data.pushReady ? '' : `<div class="note">${t('Los avisos de K-Mail no pueden salir: falta la clave de Firebase en el VPS (<code>/etc/projectai/fcm.json</code>, de root y grupo maddy).')}</div>`}
       ${section('pair', t('Móviles · K-Mail'), t('Ningún móvil emparejado.'), apps, t('Emparejar móvil'))}
       ${section('token', t('Navegadores · extensión KobaNet'), t('Ningún navegador con token propio.'), browsers, t('Nuevo token'))}
-      ${data.legacy.exists ? `<label class="switch-row acc-legacy">
-        <div><b>${t('Token antiguo de la extensión')}</b><small>${t('El primero, el de <code>mailapi.conf</code> (<code>kobanet-token</code>). Cuando todos tus navegadores usen uno propio, apágalo.')}</small></div>
-        <input type="checkbox" class="switch" data-acc-legacy ${data.legacy.enabled ? 'checked' : ''}></label>` : ''}
+      ${data.telegramReady ? `<label class="switch-row acc-switch">
+        <div><b>${t('Correo nuevo también por Telegram')}</b><small>${t('Además del aviso de K-Mail, un mensaje de Telegram por cada correo, con el código y el enlace. Los demás avisos del VPS siguen llegando igual.')}</small></div>
+        <input type="checkbox" class="switch" data-acc-telegram ${data.telegram ? 'checked' : ''}></label>` : ''}
       <a class="acc-dl" href="${esc(appUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar K-Mail para Android')}<small>${esc(mailHost())}/app</small></span></a>`
     wire()
   }
@@ -1658,7 +1629,7 @@ async function accessSheet() {
       }
       rename.elements.namedItem('name').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); flow = null; draw() } })
     }
-    body.querySelectorAll('.acc-row').forEach((r) => {
+    body.querySelectorAll('.acc-row[data-acc-id]').forEach((r) => {
       const id = Number(r.dataset.accId)
       const d = data.devices.find((x) => x.id === id)
       const name = $('[data-acc-name]', r)
@@ -1694,13 +1665,47 @@ async function accessSheet() {
         load()
       }
     })
-    const legacy = $('[data-acc-legacy]', body)
-    if (legacy) legacy.onchange = async () => {
+    const kdForm = $('[data-acc-kd-form]', body)
+    if (kdForm) {
+      kdForm.elements.namedItem('code').focus()
+      kdForm.onsubmit = async (e) => {
+        e.preventDefault()
+        const submit = $('button[type="submit"]', kdForm)
+        submit.disabled = true
+        try {
+          const r = await api('api/kdesktop', { method: 'POST', body: { code: kdForm.elements.namedItem('code').value } })
+          toast('ok', t('Emparejado con K-Desktop'), r.machine)
+          flow = null
+          load()
+        } catch (err) {
+          toast('error', t('No se pudo emparejar'), err.message)
+          submit.disabled = false
+        }
+      }
+    }
+    const kdUnpair = $('[data-acc-kd-unpair]', body)
+    if (kdUnpair) kdUnpair.onclick = async () => {
+      if (!kdUnpair.classList.contains('confirm')) {
+        kdUnpair.classList.add('confirm')
+        kdUnpair.innerHTML = `<span>${t('¿Desemparejar?')}</span>`
+        setTimeout(() => { if (kdUnpair.isConnected) { kdUnpair.classList.remove('confirm'); kdUnpair.innerHTML = icon('trash') } }, 3500)
+        return
+      }
       try {
-        await api('api/mail/legacy', { method: 'POST', body: { enabled: legacy.checked } })
-        toast('ok', legacy.checked ? t('Token antiguo activo') : t('Token antiguo apagado'))
+        await api('api/kdesktop', { method: 'DELETE' })
+        toast('ok', t('Hub desemparejado'), t('También se quita de los dispositivos de K-Desktop si respondía'))
       } catch (err) {
-        legacy.checked = !legacy.checked
+        toast('error', t('No se pudo desemparejar'), err.message)
+      }
+      load()
+    }
+    const telegram = $('[data-acc-telegram]', body)
+    if (telegram) telegram.onchange = async () => {
+      try {
+        await api('api/mail/telegram', { method: 'POST', body: { enabled: telegram.checked } })
+        toast('ok', telegram.checked ? t('Correo por Telegram activado') : t('Correo por Telegram desactivado'), telegram.checked ? '' : t('Solo llegará el aviso de K-Mail'))
+      } catch (err) {
+        telegram.checked = !telegram.checked
         toast('error', t('No se pudo cambiar'), err.message)
       }
     }
@@ -1818,9 +1823,6 @@ function setupChrome() {
   $('#reloadBtn').onclick = reloadCaddy
   $('#exportBtn').onclick = exportServices
   $('#importBtn').onclick = importServices
-  $('#kdBtn').innerHTML = `${icon('link')}<span>K-Desktop</span>`
-  $('#kdBtn').onclick = kdesktopSheet
-  $('#accessBtn').hidden = false
   $('#accessBtn').onclick = accessSheet
   // -- ES / EN, as in KobaWeb.
   $('#langSw').addEventListener('click', (e) => {
@@ -1838,9 +1840,8 @@ function applyTexts() {
   $('#editToggle').innerHTML = `${icon('edit')}<span>${t('Hecho')}</span>`
   $('#editToggle').setAttribute('aria-label', editing ? t('Terminar') : t('Editar servicios'))
   $('#editToggle').title = editing ? t('Terminar') : t('Editar')
-  $('#accessBtn').innerHTML = icon('key')
-  $('#accessBtn').title = t('Accesos al correo')
-  $('#accessBtn').setAttribute('aria-label', t('Accesos al correo'))
+  $('#accessBtn').innerHTML = `${icon('key')}<span>${t('Accesos')}</span>`
+  $('#accessBtn').title = t('Accesos: K-Desktop, móviles y navegadores')
   $('#wakeLinkBtn').innerHTML = `${icon('power')}<span>${t('Encender desde K-Desktop')}</span>`
   $('#wakeLinkBtn').title = t('Encender desde K-Desktop')
   $('#reloadBtn').innerHTML = `${icon('refresh')}<span>${t('Recargar Caddy')}</span>`
@@ -1849,8 +1850,7 @@ function applyTexts() {
   $('#exportBtn').title = t('Exportar servicios')
   $('#importBtn').innerHTML = `${icon('upload')}<span>${t('Importar')}</span>`
   $('#importBtn').title = t('Importar servicios')
-  $('#kdBtn').title = state?.kdesktop?.paired ? t('K-Desktop (emparejado)') : t('Emparejar con K-Desktop')
-  for (const b of ['exportBtn', 'importBtn', 'kdBtn', 'wakeLinkBtn', 'reloadBtn']) $(`#${b}`).setAttribute('aria-label', $(`#${b}`).title)
+  for (const b of ['exportBtn', 'importBtn', 'accessBtn', 'wakeLinkBtn', 'reloadBtn']) $(`#${b}`).setAttribute('aria-label', $(`#${b}`).title)
   $('#conn').lastChild.textContent = t('Sin conexión con el VPS · reintentando…')
   $('#search').placeholder = t('Buscar')
   $('#search').setAttribute('aria-label', t('Buscar servicios'))

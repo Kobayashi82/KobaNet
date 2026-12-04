@@ -809,20 +809,20 @@ EOF
     install -m 644 config/notify/projectai_push.py /usr/local/lib/projectai/projectai_push.py
     if [ -f /etc/projectai/fcm.json ]; then chown root:maddy /etc/projectai/fcm.json; chmod 640 /etc/projectai/fcm.json; fi
 
-    # -- The mailbox, read-only, for the «KobaNet» extension (Correo): https://mail.<domain>/api/ with its own token.
-    # -- mailapi.conf keeps its token and account; the first time, the account is your mailbox (or the first one).
+    # -- The mailbox for the «KobaNet» extension (Correo) and the K-Mail app: https://mail.<domain>/api/. Who can use
+    # -- it (each phone and browser, its own token) is managed in the KobaNet page → Accesos. mailapi.conf only says
+    # -- which mailbox: the first time, yours (or the first one). Its old TOKEN line (before Accesos) is dropped.
     if [ ! -f /etc/maddy/mailapi.conf ]; then
         api_acct=${mail_addr:-$(maddy_run imap-acct list 2>/dev/null | head -n 1)}
         tmp=$(mktemp)
         cat > "$tmp" <<EOF
-# Written by install.sh: the «KobaNet» extension (Correo)'s access (projectai-mailapi, CORREO.md). Not in git.
-# A new token: put another value here (openssl rand -hex 32), restart projectai-mailapi and paste it in the extension.
-TOKEN=$(openssl rand -hex 32)
+# Written by install.sh: which mailbox projectai-mailapi shows (CORREO.md). Not in git.
 ACCOUNT=$api_acct
 EOF
         install -o root -g maddy -m 640 "$tmp" /etc/maddy/mailapi.conf
         rm -f "$tmp"
     fi
+    sed -i '/^TOKEN=/d; /^# A new token:/d' /etc/maddy/mailapi.conf
     install -m 755 config/maddy/projectai-mailapi /usr/local/sbin/projectai-mailapi
     install -m 755 config/maddy/kobanet-token /usr/local/bin/kobanet-token
     rm -f /usr/local/bin/correo-token  # its old name
@@ -832,7 +832,7 @@ EOF
     install -m 644 config/k-mail/index.html config/k-mail/icon.svg /var/www/k-mail/
     rc-update add projectai-mailapi default >/dev/null 2>&1 || true
     if rc-service projectai-mailapi restart >/dev/null 2>&1 || rc-service projectai-mailapi start >/dev/null 2>&1; then
-        ok "API del correo para la extensión y K-Mail (accesos: página de KobaNet → Accesos, o kobanet-token)"
+        ok "API del correo para la extensión y K-Mail (accesos: página de KobaNet → modo edición → Accesos)"
     else
         warn "No arranca projectai-mailapi (mira /var/log/projectai/mailapi.log)"
     fi
@@ -1181,6 +1181,8 @@ say "Avisos y actualizaciones"
 install -m 755 config/notify/projectai-notify /usr/local/sbin/projectai-notify
 install -m 755 config/notify/projectai-check /etc/periodic/15min/projectai-check
 install -m 755 config/notify/projectai-upgrade /etc/periodic/weekly/projectai-upgrade
+# -- The weekly jobs (the update) on Saturday at 00:00, not Alpine's 03:00. Changes only that line of root's crontab.
+sed -i 's|^[0-9*]*[[:space:]]*[0-9*]*[[:space:]]*\*[[:space:]]*\*[[:space:]]*6[[:space:]]*run-parts /etc/periodic/weekly$|0	0	*	*	6	run-parts /etc/periodic/weekly|' /etc/crontabs/root
 # -- After every boot, an email saying so (and how the services came back). Enabled, not started now: starting it
 # -- is what sends that email.
 install -m 755 config/notify/projectai-boot /usr/local/sbin/projectai-boot
@@ -1217,11 +1219,11 @@ if [ "$MAIL" = yes ]; then
     fi
     if [ -n "${NOTIFY_TO:-}" ]; then
         if [ -n "$notify_new" ]; then
-            printf 'A partir de ahora este VPS te escribe aquí cuando algo falla, cuando se arregla y cuando se\nactualiza (los sábados por la noche). Ver docs/AVISOS.md.\n' |
+            printf 'A partir de ahora este VPS te escribe aquí cuando algo falla, cuando se arregla y cuando se\nactualiza (los sábados a las 00:00). Ver docs/AVISOS.md.\n' |
                 /usr/local/sbin/projectai-notify "Avisos activados" && ok "Correo de prueba enviado a $NOTIFY_TO" ||
                 warn "No se pudo enviar el correo de prueba a $NOTIFY_TO (¿maddy en marcha?)"
         fi
-        ok "Avisos a $NOTIFY_TO: cada 15 min si algo cambia, al arrancar el VPS y la actualización de los sábados (03:00)"
+        ok "Avisos a $NOTIFY_TO: cada 15 min si algo cambia, al arrancar el VPS y la actualización de los sábados (00:00)"
     else
         warn "Sin NOTIFY_TO en $CONF: los avisos solo van a /var/log/messages"
     fi

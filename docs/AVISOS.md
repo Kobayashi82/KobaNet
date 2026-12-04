@@ -27,7 +27,7 @@ la del PC.
 
 ## Actualizaciones
 
-- **Los sábados a las 03:00** actualiza los paquetes de Alpine, reinicia los servicios y te cuenta qué ha cambiado.
+- **Los sábados a las 00:00** (la noche del viernes al sábado) actualiza los paquetes de Alpine, reinicia los servicios y te cuenta qué ha cambiado.
 - **Si hay kernel nuevo, reinicia el VPS** un minuto después. Vuelve en unos 30 segundos y te llega «VPS
   reiniciado». **Si ese aviso no llega, algo no ha arrancado bien.** Para que no reinicie solo:
   `AUTO_REBOOT=no` en `projectai.conf`.
@@ -38,6 +38,9 @@ la del PC.
 ## Telegram
 
 Los avisos también por Telegram: llegan al momento al móvil y **funcionan aunque el correo esté caído**.
+
+El mensaje por **cada correo nuevo** se puede apagar (si ya te avisa la app K-Mail): página de KobaNet → lápiz →
+**Accesos** → *Correo nuevo también por Telegram*. Los avisos del VPS (caídas, arranques, actualizaciones) siguen.
 
 El VPS usa **una cuenta de Telegram solo para esto** (con su propio número) y desde ella te escribe a tu cuenta
 personal. Para montarlo (pregunta 10 del instalador, o cuando quieras con `doas projectai-telegram --setup`):

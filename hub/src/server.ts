@@ -422,7 +422,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
 
         // -- Accesos: who can use the mail API (K-Mail phones, browsers with the extension). Through projectai-mailapi's
         // -- admin socket; only these actions, with their bodies passed on as they are (the API checks them).
-        const mail = path.match(/^\/api\/mail\/(devices|pair|token|rename|remove|legacy|test)$/)
+        const mail = path.match(/^\/api\/mail\/(devices|pair|token|rename|remove|telegram|test)$/)
         if (mail) {
             const isList = mail[1] === 'devices'
             if (isList ? method !== 'GET' : method !== 'POST') throw new HttpError(405, 'Método no permitido')
