@@ -695,3 +695,4 @@ body:not(.editing) .langsw { display: none; }
 .acc-dl svg { width: 20px; height: 20px; color: var(--kw-accent); flex: none; }
 .acc-dl span { display: flex; flex-direction: column; font-weight: 600; font-size: 14.5px; }
 .acc-dl small { font-weight: 400; font-size: 12.5px; color: var(--kw-muted); }
+.acc-dl + .acc-dl { margin-top: 10px; }

@@ -1444,6 +1444,8 @@ async function showWakeLink() {
 
 const mailHost = () => `mail.${location.hostname.replace(/^www\./, '')}`
 const appUrl = () => `https://${mailHost()}/app`
+const extHost = () => location.hostname.replace(/^www\./, '')
+const extUrl = () => `https://${extHost()}/extension/`
 
 function ago(seconds) {
   if (!seconds) return t('nunca')
@@ -1553,6 +1555,7 @@ async function accessSheet() {
   function tokenBox() {
     return `<div class="acc-flow">
       <p>${t('Pégalo en la extensión KobaNet: <b>Opciones → Conexión con el VPS → Token</b>. Solo se muestra ahora: si lo pierdes, crea otro y quita este.')}</p>
+      <p>${t('Si aún no tienes la extensión, descárgala en <a href="{0}" target="_blank" rel="noopener">{1}</a>.', esc(extUrl()), esc(extHost() + '/extension'))}</p>
       <div class="kv"><div><span>${t('Servidor')}</span><code>https://${esc(mailHost())}<button type="button" data-acc-copy="https://${esc(mailHost())}">${t('Copiar')}</button></code></div>
       <div><span>${t('Token')}</span><code>${esc(flow.token)}<button type="button" data-acc-copy="${esc(flow.token)}">${t('Copiar')}</button></code></div></div>
       <button class="btn small" type="button" data-acc-done>${t('Hecho')}</button>
@@ -1591,7 +1594,8 @@ async function accessSheet() {
       ${data.telegramReady ? `<label class="switch-row acc-switch">
         <div><b>${t('Correo nuevo también por Telegram')}</b><small>${t('Además del aviso de K-Mail, un mensaje de Telegram por cada correo, con el código y el enlace. Los demás avisos del VPS siguen llegando igual.')}</small></div>
         <input type="checkbox" class="switch" data-acc-telegram ${data.telegram ? 'checked' : ''}></label>` : ''}
-      <a class="acc-dl" href="${esc(appUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar K-Mail para Android')}<small>${esc(mailHost())}/app</small></span></a>`
+      <a class="acc-dl" href="${esc(appUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar K-Mail para Android')}<small>${esc(mailHost())}/app</small></span></a>
+      <a class="acc-dl" href="${esc(extUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar la extensión KobaNet para Chrome')}<small>${esc(extHost())}/extension</small></span></a>`
     wire()
   }
 
