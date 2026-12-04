@@ -333,15 +333,14 @@ body.framed { overflow: hidden; }
 .kn-back:hover { color: var(--kn-text); border-color: var(--acc, var(--kn-line-2)); transform: translateX(-2px); }
 .kn-back svg, .kn-chev { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .kn-back svg { width: 16px; height: 16px; }
-/* the section: a pill with its dot, in the colours of the guides' chosen tab (slate, a light on top) */
+/* the section, where it leads back: a pill with its dot, in the back button's style */
 .kn-seg {
   display: inline-flex; align-items: center; gap: 8px; flex: none; height: 32px; padding: 0 14px 0 12px; border-radius: 99px;
-  background: #232d3a; color: var(--kn-text); font-size: 13.5px; font-weight: 600; text-decoration: none;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .07);
-  transition: background .2s;
+  border: 1px solid var(--kn-line); background: var(--kn-panel); color: var(--kn-dim); font-size: 13.5px; font-weight: 600; text-decoration: none;
+  transition: color .2s, border-color .2s;
 }
 .kn-seg i { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 10px var(--acc); }
-a.kn-seg:hover { background: #2a3544; }
+a.kn-seg:hover { color: var(--kn-text); border-color: var(--acc, var(--kn-line-2)); }
 .kn-chev { flex: none; width: 16px; height: 16px; color: var(--kn-faint); }
 .kn-page { min-width: 0; font-size: 14.5px; font-weight: 600; color: var(--kn-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
