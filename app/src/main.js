@@ -171,7 +171,8 @@ function renderTabs() {
 	}, label, n ? el('span', { class: 'n' }, String(n)) : null)
 	const inbox = folders.find((f) => f.name === 'INBOX')
 	const junk = folders.find((f) => f.junk)
-	$('tabs').replaceChildren(
+	// -- replaceChildren pone «null» como texto: lo que no va se quita antes (filter)
+	$('tabs').replaceChildren(...[
 		tab('unread', 'Sin leer', counted),
 		tab('all', 'Todo', 0),
 		...folders.filter((f) => !f.junk && f.name !== 'INBOX').map((f) => tab(f.name, folderLabel(f.name), f.unread)),
@@ -179,7 +180,7 @@ function renderTabs() {
 		inbox && (inbox.total || view === 'INBOX') ? tab('INBOX', 'Bandeja', inbox.unread) : null,
 		junk && (junk.total || view === junk.name) ? tab(junk.name, 'Spam', junk.unread) : null,
 		trashName ? el('button', { class: 'tab icon-tab' + (view === trashName && !query ? ' on' : ''), onclick: () => selectView(trashName), 'aria-label': 'Papelera' }, icon(ICONS.trash)) : null,
-	)
+	].filter(Boolean))
 	$('tabs').querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
 }
 
