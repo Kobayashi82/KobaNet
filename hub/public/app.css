@@ -668,7 +668,8 @@ body:not(.editing) .langsw { display: none; }
 .acc-actions { flex: none; display: flex; gap: 2px; }
 .acc-actions .tool { width: 34px; height: 34px; }
 .acc-actions .tool.danger:hover { color: var(--kw-bad); }
-.acc-actions .tool.confirm { width: auto; padding: 0 10px; color: #fff; background: var(--kw-bad); border-color: transparent; font-size: 12.5px; font-weight: 650; }
+/* -- Confirming: white on red, also with the mouse still over it (the :hover above would turn the text red). */
+.acc-actions .tool.confirm, .acc-actions .tool.confirm:hover { width: auto; padding: 0 10px; color: #fff; background: var(--kw-bad); border-color: transparent; font-size: 12.5px; font-weight: 650; white-space: nowrap; }
 .acc-actions .tool.confirm span { display: inline; }
 .acc-rename, .acc-new { display: flex; gap: 6px; align-items: center; }
 .acc-rename input, .acc-new input {
