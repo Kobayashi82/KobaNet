@@ -9,6 +9,8 @@ with a single login. And if you want, your email, repos, passwords, files and K-
 
 [Español](README.md) · **English**
 
+![The KobaNet page with the services by category](docs/images/kobanet.jpg)
+
 </div>
 
 > **Name:** it used to be called ProjectAI. Inside it still is (`projectai-hub`, `/etc/projectai`…) so that

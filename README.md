@@ -9,6 +9,8 @@ y un solo inicio de sesión. Y si quieres, tu correo, tus repos, tus contraseña
 
 **Español** · [English](README.en.md)
 
+![La página de KobaNet con los servicios por categorías](docs/images/kobanet.jpg)
+
 </div>
 
 > **Nombre:** antes se llamaba ProjectAI. Por dentro sigue así (`projectai-hub`, `/etc/projectai`…) para que
