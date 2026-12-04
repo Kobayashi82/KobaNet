@@ -1,10 +1,12 @@
 // KobaNet hub: the machines, waking the PC and the services Caddy routes. State arrives live (server-sent events).
 
 import { EN } from './i18n.js'
+import { loadStatus, statusLevel, statusPanel } from './estado.js'
 
 const $ = (s, root = document) => root.querySelector(s)
 
 const ICONS = {
+  activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/>',
   pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   rpi: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
@@ -1668,13 +1670,14 @@ function editSection(name) {
 
 /** Settings: one panel, the list on the left and the chosen section on the right (on a phone, tabs on top). */
 const SETTINGS = [
+  ['status', 'activity', 'Estado', 'VPS y datos de Orange'],
   ['where', 'link', 'Conexión', 'Local, remoto o automático'],
   ['access', 'key', 'Accesos', 'K-Desktop, móviles y navegadores'],
   ['wake', 'power', 'Encender desde fuera', 'Para K-Desktop'],
   ['services', 'server', 'Servicios', 'Copia y Caddy'],
   ['lang', 'globe', 'Idioma', 'Español · English'],
 ]
-let settingsOpen = 'where'
+let settingsOpen = 'status'
 
 function settingsSheet(start = settingsOpen) {
   const items = SETTINGS.filter(([id]) => id !== 'where' || state.pcLan)
@@ -1691,6 +1694,7 @@ function settingsSheet(start = settingsOpen) {
   const show = (id) => {
     settingsOpen = id
     el.querySelectorAll('[data-set]').forEach((b) => b.classList.toggle('on', b.dataset.set === id))
+    if (id === 'status') return void statusPanel(body, { api, t, lang, onLevel: gearLevel })
     if (id === 'access') return void accessPanel(body)
     if (id === 'wake') return void wakePanel(body)
     if (id === 'where') {
@@ -2728,6 +2732,20 @@ async function start() {
     toast('error', t('Sin conexión con el hub'), err.message)
   }
   connect()
+  watchStatus()
+}
+
+// -- A dot on the gear when something needs a look (the VPS or Orange: see «Estado»), asked every 5 minutes.
+function gearLevel(level) {
+  const b = $('#settingsBtn')
+  b.classList.toggle('st-warn', level === 'warn')
+  b.classList.toggle('st-crit', level === 'crit')
+  b.title = level === 'ok' ? t('Ajustes') : `${t('Ajustes')} · ${t('Hay algo que mirar en Estado')}`
+}
+function watchStatus() {
+  const check = () => loadStatus(api, true).then((st) => gearLevel(statusLevel(st)), () => undefined)
+  check()
+  setInterval(() => document.visibilityState === 'visible' && check(), 5 * 60000)
 }
 
 start()

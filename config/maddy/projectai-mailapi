@@ -424,6 +424,7 @@ def device_info(device):
 #   POST /remove   {"id"}               its token stops working at once (a phone gets no more notices)
 #   POST /telegram {"enabled"}          a Telegram message for each new mail too, or only the app's notices
 #   POST /test     {"id"}               a test notice to that phone
+#   GET  /vps, /orange, /orange/history the page's «Estado» (Ajustes): the same as /api/vps, /api/orange…
 ADMIN_SOCKET = os.environ.get("MAILAPI_ADMIN", "/run/projectai-mailapi/admin.sock")
 KINDS = ("app", "extension")
 
@@ -558,6 +559,10 @@ ADMIN_ROUTES = {
     ("POST", "/remove"): admin_remove,
     ("POST", "/telegram"): admin_telegram,
     ("POST", "/test"): admin_test,
+    # -- KobaNet's «Estado» (Ajustes): the same as the extension's /api/vps, /api/orange and /api/orange/history.
+    ("GET", "/vps"): lambda body: vps_status(),
+    ("GET", "/orange"): lambda body: orange(settings()),
+    ("GET", "/orange/history"): lambda body: {"days": history()},
 }
 
 

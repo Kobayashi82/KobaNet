@@ -529,6 +529,14 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
             }
         }
 
+        // -- «Estado» (Ajustes): how the VPS is doing and Orange's mobile data, from projectai-mailapi (the same the
+        // -- extension shows). Each part on its own: one failing (the router out of reach) doesn't hide the others.
+        if (method === 'GET' && path === '/api/status') {
+            const part = (p: string) => mailAdmin('GET', p).then((data) => ({ data }), (err: Error) => ({ error: err.message }))
+            const [vps, orange, history] = await Promise.all([part('/vps'), part('/orange'), part('/orange/history')])
+            return send(res, 200, { vps, orange, history })
+        }
+
         // -- The sections' look and order, and the pinned cards.
         if (method === 'PUT' && path === '/api/layout') {
             try {

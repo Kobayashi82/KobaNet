@@ -529,3 +529,53 @@ button.kn-mach:hover, .kn-where:hover, .kn-ibtn:hover { background: rgba(255, 25
 .kn-where .kn-dot { width: 7px; height: 7px; box-shadow: 0 0 4px rgba(74, 222, 128, .35); opacity: .85; }
 .kn-where.away .kn-dot { box-shadow: 0 0 4px rgba(91, 157, 255, .35); }
 .ctx-dot, .kn-pchead i { width: 8px; height: 8px; box-shadow: 0 0 4px color-mix(in srgb, var(--c) 40%, transparent); opacity: .85; }
+
+/* ── Ajustes → Estado: the VPS and Orange ── */
+#settingsBtn { position: relative; }
+#settingsBtn.st-warn::after, #settingsBtn.st-crit::after {
+  content: ""; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%;
+  background: #fbbf24; box-shadow: 0 0 0 2px var(--kn-bg), 0 0 4px rgba(251, 191, 36, .4);
+}
+#settingsBtn.st-crit::after { background: #ef6b6b; box-shadow: 0 0 0 2px var(--kn-bg), 0 0 4px rgba(239, 107, 107, .4); }
+.kn-st { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 14px; }
+.kn-st-box { min-width: 0; padding: 14px; border: 1px solid var(--kw-line); border-radius: 14px; background: rgba(255, 255, 255, .02); }
+.kn-st-box > header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; font-size: 15px; font-weight: 650; }
+.kn-st-box > header small { font-size: 12px; font-weight: 400; color: var(--kw-faint); }
+.kn-st-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 4px color-mix(in srgb, var(--c) 40%, transparent); opacity: .9; }
+.kn-st-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14px; }
+.kn-st-head small { margin-left: auto; font-size: 12px; color: var(--kw-faint); }
+.kn-st-issues { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--kw-muted); }
+.kn-st-issues li { display: flex; align-items: baseline; gap: 8px; }
+.kn-st-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.kn-st-stats.three { grid-template-columns: repeat(3, 1fr); }
+.kn-st-stat { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 9px 10px; border-radius: 10px; background: rgba(255, 255, 255, .035); }
+.kn-st-stat span, .kn-st-stat small { font-size: 11.5px; color: var(--kw-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kn-st-stat b { font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kn-st-res { margin-bottom: 10px; }
+.kn-st-res p, .kn-st-split { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 5px; font-size: 13px; }
+.kn-st-res em, .kn-st-split span + span { font-style: normal; color: var(--kw-faint); font-size: 12px; }
+.kn-st-res small { font-size: 12px; color: var(--kw-faint); }
+.kn-st-meter { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .07); overflow: hidden; margin-bottom: 4px; }
+.kn-st-meter.big { height: 9px; margin-bottom: 8px; }
+.kn-st-meter > div { height: 100%; border-radius: inherit; opacity: .85; }
+.kn-st-big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.kn-st-big b { font-size: 28px; font-weight: 700; letter-spacing: -.01em; }
+.kn-st-big span { color: var(--kw-faint); font-size: 13px; }
+.kn-st-note { margin: 0 0 8px; font-size: 12.5px; color: var(--kw-faint); line-height: 1.45; }
+.kn-st-note.warn { color: #fbbf24; }
+.kn-st-err { margin: 0; font-size: 13px; color: #ef6b6b; }
+.kn-st-svcs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.kn-st-svcs span { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 99px; background: rgba(255, 255, 255, .035); font-size: 12px; color: var(--kw-muted); }
+.kn-st-svcs span.down { color: #ef6b6b; }
+.kn-st-chart { margin: 4px 0 8px; }
+.kn-st-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.kn-st-chart text { font: 10px var(--kn-mono); fill: var(--kw-faint); }
+.kn-st-chart .ax { stroke: var(--kw-line-2); }
+.kn-st-chart .dash { stroke-dasharray: 2 3; }
+.kn-st-chart .mark { stroke: var(--kw-muted); stroke-width: 2; stroke-linecap: round; }
+.kn-st-chart .slot { fill: transparent; }
+.kn-st-chart g:hover .slot { fill: rgba(255, 255, 255, .05); }
+@media (max-width: 760px) {
+  .kn-st { grid-template-columns: 1fr; }
+  .kn-st-stats { grid-template-columns: repeat(2, 1fr); }
+}

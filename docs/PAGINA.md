@@ -71,6 +71,11 @@ En el editor de una tarjeta o de una sección, **Elegir imagen**:
 
 Un solo panel: la lista a la izquierda y lo elegido a la derecha.
 
+- **Estado:** cómo está el VPS (lo que falle, disco, memoria, las copias del VPS y del PC, los servicios) y los datos
+  móviles de Orange (lo que queda, lo de hoy, la previsión y un gráfico por días). Es lo mismo que enseña la
+  extensión: el hub se lo pide a `projectai-mailapi` por su socket interno. Si algo necesita que lo mires (un
+  problema, una copia vieja, el disco casi lleno, los datos casi gastados o a punto de acabarse a este ritmo), la
+  rueda lleva un punto ámbar (o rojo); se comprueba cada 5 minutos.
 - **Conexión:** Auto, Local o Remote.
 - **Accesos:** K-Desktop, los móviles con K-Mail y los navegadores con la extensión (ver [CORREO](CORREO.md)).
 - **Encender desde fuera:** los datos para la opción «Encender mediante URL» de K-Desktop.
