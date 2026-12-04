@@ -98,6 +98,20 @@ mail.{$DOMAIN} {
 		header @apk Cache-Control no-cache
 		file_server
 	}
+	# -- The mail's icon is K-Mail's (SnappyMail's own is replaced): the tab, a shortcut in the extension or in KobaNet,
+	# -- a phone's home screen… The same everywhere.
+	@mail_icon_svg path_regexp ^/(favicon\.svg|snappymail/v/[^/]+/static/favicon\.svg)$
+	handle @mail_icon_svg {
+		root * /var/www/k-mail
+		rewrite * /icon.svg
+		file_server
+	}
+	@mail_icon_png path_regexp ^/(favicon\.ico|apple-touch-icon\.png|snappymail/v/[^/]+/static/(apple-touch-icon|favicon)\.png)$
+	handle @mail_icon_png {
+		root * /var/www/k-mail
+		rewrite * /icon-192.png
+		file_server
+	}
 	# @webmail:begin
 	request_body {
 		max_size 30MB

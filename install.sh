@@ -845,7 +845,7 @@ EOF
     install -m 755 openrc/projectai-mailapi /etc/init.d/projectai-mailapi
     # -- https://mail.<domain>/app: K-Mail's download page (the APK itself: app/compilar.ps1 -Publicar from the PC)
     install -d -m 755 /var/www/k-mail
-    install -m 644 config/k-mail/index.html config/k-mail/icon.svg /var/www/k-mail/
+    install -m 644 config/k-mail/index.html config/k-mail/icon.svg config/k-mail/icon-192.png /var/www/k-mail/
     # -- https://<domain>/extension: the Chrome extension to download (a page and a .zip of extension/KobaNet)
     install -d -m 755 /var/www/kobanet-extension
     install -m 644 config/extension/index.html /var/www/kobanet-extension/
