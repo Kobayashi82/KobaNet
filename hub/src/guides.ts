@@ -34,7 +34,8 @@ const STORE_KEY = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const MAX_STORE = 1024 * 1024
 const MAP_ID = /^[a-z0-9][a-z0-9_-]{0,40}$/
 // -- One line at the start of every page: inside another page (KobaNet) it's marked, and its «← Inicio» hides.
-const FRAMED = Buffer.from("<script>if(window.top!==window.self)document.documentElement.classList.add('framed')</script>")
+// -- And KobaNet's background from the very first moment (before its CSS arrives, the browser would paint its own grey).
+const FRAMED = Buffer.from("<style>html{background:#0b0f14}</style><script>if(window.top!==window.self)document.documentElement.classList.add('framed')</script>")
 
 export class GuideError extends Error {
     status: number

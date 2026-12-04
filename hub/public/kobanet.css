@@ -284,7 +284,7 @@ body.framed { overflow: hidden; }
 
 /* ── a page inside KobaNet ──────────────────────────────────── */
 
-.kn-frame { position: fixed; left: 0; right: 0; bottom: 0; top: calc(58px + env(safe-area-inset-top)); width: 100%; height: calc(100% - 58px - env(safe-area-inset-top)); border: 0; background: #111; }
+.kn-frame { position: fixed; left: 0; right: 0; bottom: 0; top: calc(58px + env(safe-area-inset-top)); width: 100%; height: calc(100% - 58px - env(safe-area-inset-top)); border: 0; background: var(--kn-bg); }
 
 /* ── sheets: pictures, colours ──────────────────────────────── */
 

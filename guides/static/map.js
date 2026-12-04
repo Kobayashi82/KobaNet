@@ -540,7 +540,7 @@ function init(cfg) {
     const wide = Math.min(m.img ? 420 : m.d ? 340 : 280, innerWidth - 60);
     L.popup({ offset: [0, -anchorY(m)], maxWidth: wide, minWidth: m.img ? wide : 50, autoPanPadding: [40, 40] })
       .setLatLng(m.p).setContent(popupHTML(m)).openOn(map);
-    if (m.path) pathLine = L.polyline(m.path, { color: '#ffc83d', weight: 2.5, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(map);
+    if (m.path) pathLine = L.polyline(m.path, { color: '#f5b335', weight: 2.5, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(map);
   }
   const refreshPopup = () => { const pop = map?._popup; if (pop && pop.isOpen() && popupFor) pop.setContent(popupHTML(popupFor)); };
 

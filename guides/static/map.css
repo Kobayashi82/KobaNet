@@ -109,11 +109,11 @@ body.map-page::before, body.map-page::after { display: none; }
 .seg.layers option { background: var(--card-2); color: var(--text); font-weight: 500; }
 
 .leaflet-container { background: var(--bg); font: inherit; }
-/* Teselas con fondo negro pintado (Map Genie): un filtro sube el negro al tono del fondo de la
-   página (#131313 → sale ≈ #141414) y deja el blanco igual; los demás colores apenas cambian.
+/* Teselas con fondo negro pintado (Map Genie): un filtro sube el negro casi al tono del fondo de la
+   página (#0b0f14 → sale ≈ #0d0d0d) y deja el blanco igual; los demás colores apenas cambian.
    Va en cada tesela, NO en el panel de teselas: un efecto (filter, mix-blend-mode) sobre el panel
    entero, que es lo que se anima por GPU al hacer zoom, dejaba restos sin repintar. */
-img.leaflet-tile { filter: contrast(.851) brightness(1.081); }
+img.leaflet-tile { filter: contrast(.903) brightness(1.051); }
 .leaflet-marker-icon.done { opacity: .35; filter: grayscale(1); }
 .leaflet-marker-icon { transition: opacity .2s, filter .2s; }
 .leaflet-control-zoom a { background: var(--card) !important; color: var(--muted) !important; border-color: var(--line) !important; }
