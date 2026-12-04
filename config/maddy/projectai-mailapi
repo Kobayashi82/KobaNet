@@ -940,9 +940,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply(200, paired)
         state, device = self.allowed(conf)
         if state == "busy":
-            return self.reply(429, {"error": "Demasiados intentos con un token incorrecto: espera unos minutos."})
+            return self.reply(429, {"error": "El token guardado no vale (y ha fallado muchas veces seguidas). Crea uno en la página de KobaNet → Accesos y pruébalo en las opciones."})
         if state != "ok":
-            return self.reply(401, {"error": "Token incorrecto."})
+            return self.reply(401, {"error": "El token no vale. Crea uno en la página de KobaNet → Accesos."})
         if not account:
             return self.reply(500, {"error": f"Falta ACCOUNT en {CONF}."})
         if path in ("/api/push", "/api/device"):
