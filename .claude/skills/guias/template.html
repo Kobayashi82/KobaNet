@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>TÍTULO</title>
+  <!-- Su icono: un SVG en data: (mira el de otra guía, p. ej. guides/pages/atomfall/index.html) -->
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+  <!-- Estilos solo de esta página (opcional): <style>…</style> -->
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script>
+'use strict';
+/* Elementos: texto = casilla · {h} = subtítulo · {c, label, max} = contador
+   · {label, num, tags} = casilla con número y etiquetas.
+   Ojo: los identificadores salen del texto; ver SKILL.md antes de renombrar algo ya en uso. */
+
+const JUEGO_1 = [
+  { id: 'historia', title: 'Historia principal', items: [
+    'Primer capítulo', 'Segundo capítulo', 'Jefe final'] },
+  { id: 'coleccionables', title: 'Coleccionables', note: 'Nota opcional de la sección.', items: [
+    { c: 'monedas', label: 'Monedas', max: 100 },
+    { h: 'Objetos' }, 'Objeto A', 'Objeto B'] },
+];
+
+Tracker.init({
+  store: 'CLAVE-UNICA',          // minúsculas, números, - y _
+  title: 'TÍTULO',
+  games: [
+    { id: 'juego1', name: 'Nombre del juego', sections: JUEGO_1,
+      notes: '<p>Notas y consejos (HTML). Quita este campo si no hacen falta.</p>' },
+    // Más juegos aquí: con dos o más aparece el selector.
+    // Tarjetas numeradas como Death Stranding: view: 'cards' y elementos {label, num, tags}.
+  ],
+});
+</script>
+</body>
+</html>
