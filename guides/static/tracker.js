@@ -227,7 +227,8 @@ async function init(cfg) {
   let items = new Map();          // id -> elemento del juego activo
   let filter = 'all', query = '';
   const closed = new Set();       // "<juego>:<sección>"
-  lang = local(`tk-${cfg.store}-lang`) || langs[0] || 'es';
+const guideLang = `guia-${location.pathname.split('/').filter(Boolean)[1] || 'x'}-lang`;   // la lista y el mapa de una guía, el mismo idioma
+  lang = local(guideLang) || local(`tk-${cfg.store}-lang`) || langs[0] || 'es';
   if (langs.length && !langs.includes(lang)) lang = langs[0];
 
   /* ---------- armazón ---------- */
@@ -471,6 +472,7 @@ async function init(cfg) {
     if (l === lang || !langs.includes(l)) return;
     lang = l;
     local(`tk-${cfg.store}-lang`, l);
+    local(guideLang, l);
     saved.lang = l;
     $$('#lang button').forEach((b) => b.classList.toggle('on', b.dataset.lang === l));
     translateUI();
@@ -769,7 +771,7 @@ async function init(cfg) {
     saved = (await cfg.migrate?.(saved)) || saved;   // p. ej. traer datos de un formato anterior
     if (Array.isArray(saved.closed)) saved.closed.forEach((k) => closed.add(k));
     if (['all', 'todo', 'done'].includes(saved.filter)) filter = saved.filter;
-    if (langs.includes(saved.lang) && saved.lang !== lang) { lang = saved.lang; local(`tk-${cfg.store}-lang`, lang); translateUI(); }
+    if (!local(guideLang) && langs.includes(saved.lang) && saved.lang !== lang) { lang = saved.lang; local(`tk-${cfg.store}-lang`, lang); translateUI(); }
     if (saved.updated) setSave('saved', false, saved.updated);
   } catch {
     setSave('loadErr', true);

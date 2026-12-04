@@ -628,7 +628,8 @@ function heroHomeHTML() {
   return `<section class="kn-hero home">
     ${img ? pictureHTML(img, 'kn-hero-img') : '<div class="kn-hero-img plain"></div>'}
     <div class="kn-hero-in">
-      <h1 class="kn-title"><img src="icons/icon.svg" alt="">KobaNet</h1>
+      <h1 class="kn-title"><img src="icons/icon.svg" alt=""><span class="kn-tw"><span class="kn-t1">Koba</span><span class="kn-t2">Net</span></span></h1>
+      <p class="kn-tag">${esc(location.hostname.replace(/^www[.]/, ""))}<i></i></p>
       <button class="kn-hero-edit" type="button" data-home-image>${icon('image')}${t('Imagen de portada')}</button>
     </div>
   </section>`
@@ -804,10 +805,13 @@ function renderTop() {
   where.hidden = !state.pcLan
   const home = atHome()
   where.className = `kn-where ${home ? 'home' : 'away'}`
-  where.innerHTML = `<span class="kn-dot"></span><span>${home ? t('Local') : t('Remote')}</span>${whereMode === 'auto' ? `<small>${t('Auto')}</small>` : ''}${icon('down')}`
-  where.title = home
+  // -- Auto: only «AUTO»; its light says which one it chose (and the tooltip, in words).
+  const label = whereMode === 'auto' ? `<small>${t('Auto')}</small>` : `<span>${home ? t('Local') : t('Remote')}</span>`
+  where.innerHTML = `<span class="kn-dot"></span>${label}${icon('down')}`
+  const how = home
     ? t('Los servicios del PC se abren por la red de casa ({0}).', state.pcLan)
     : t('Los servicios se abren por {0}.', location.hostname)
+  where.title = whereMode === 'auto' ? `${t('Auto')} · ${home ? t('Local') : t('Remote')}. ${how}` : how
   $('#editToggle').hidden = editing
   $('#editDone').hidden = !editing
   renderStatus()
@@ -1403,18 +1407,22 @@ function pickPicture(start = '') {
     const finish = (v) => { if (!done) { done = true; resolve(v) } }
     const { el, close } = openSheet(`
       <h2>${t('Imagen')}</h2>
-      <p>${t('Busca en IGDB (juegos), sube una o pega su dirección.')}</p>
-      <form class="kn-pic-search" data-search><input name="q" value="${esc(start)}" placeholder="${t('Nombre del juego')}" autocomplete="off" spellcheck="false">
-        <button class="btn small primary" type="submit">${t('Buscar')}</button></form>
-      <div class="kn-pics" data-results></div>
-      <div class="icon-url"><input name="url" placeholder="https://…/imagen.jpg" spellcheck="false" autocapitalize="off" inputmode="url" data-url>
-        <button class="btn small" type="button" data-url-use>${t('Usar')}</button></div>
+      <div class="kn-pic-ways">
+        <button class="kn-pic-drop" type="button" data-upload>${icon('upload')}<b>${t('Desde el PC')}</b><small>${t('Elige un archivo, arrástralo aquí o pégalo (Ctrl+V)')}</small></button>
+        <div class="kn-pic-url"><span class="kn-pic-way">${icon('link')}<b>${t('Desde una dirección')}</b></span>
+          <div class="icon-url"><input name="url" placeholder="https://…/imagen.jpg" spellcheck="false" autocapitalize="off" inputmode="url" data-url>
+            <button class="btn small" type="button" data-url-use>${t('Usar')}</button></div></div>
+      </div>
+      <input type="file" accept="image/*" data-file hidden>
+      <div class="kn-pic-igdb"><span class="kn-pic-way">${icon('image')}<b>${t('Buscar en IGDB')}</b><small>${t('Juegos: imágenes panorámicas y carátulas')}</small></span>
+        <form class="kn-pic-search" data-search><input name="q" value="${esc(start)}" placeholder="${t('Nombre del juego')}" autocomplete="off" spellcheck="false">
+          <button class="btn small primary" type="submit">${t('Buscar')}</button></form>
+        <div class="kn-pics" data-results></div></div>
       <p class="form-error" role="alert"></p>
       <div class="sheet-buttons">
         <button class="btn-text danger" type="button" data-none>${t('Sin imagen')}</button><span class="grow"></span>
-        <button class="btn" type="button" data-upload>${icon('upload')}${t('Subir imagen')}</button>
-        <input type="file" accept="image/*" data-file hidden>
-      </div>`)
+        <button class="btn" type="button" data-cancel-pic>${t('Cancelar')}</button>
+      </div>`, { wide: true })
     new MutationObserver((_, obs) => { if (!el.isConnected) { obs.disconnect(); finish(null) } }).observe(document.body, { childList: true })
     const err = $('.form-error', el)
     const save = async (body) => {
@@ -1465,6 +1473,16 @@ function pickPicture(start = '') {
       }
     }
     $('[data-file]', el).onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) useFile(f) }
+    $('[data-cancel-pic]', el).onclick = () => { finish(null); close() }
+    // -- A file dropped anywhere on the panel.
+    el.addEventListener('dragover', (e) => { e.preventDefault(); $('.kn-pic-drop', el).classList.add('over') })
+    el.addEventListener('dragleave', (e) => { if (!el.contains(e.relatedTarget)) $('.kn-pic-drop', el).classList.remove('over') })
+    el.addEventListener('drop', (e) => {
+      e.preventDefault()
+      $('.kn-pic-drop', el).classList.remove('over')
+      const f = e.dataTransfer?.files?.[0]
+      if (f) useFile(f)
+    })
     el.addEventListener('paste', (e) => {
       const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith('image/'))
       if (item) { e.preventDefault(); useFile(item.getAsFile()) }
@@ -1494,14 +1512,14 @@ function editSection(name) {
     <h2>${old ? t('Editar {0}', esc(old.name)) : t('Nueva sección')}</h2>
     <form novalidate autocomplete="off">
       <div class="field-row">
-        <label class="field" data-field="name"><span>${t('Nombre')}</span><input name="name" maxlength="40" value="${esc(old?.name ?? '')}" placeholder="${t('Juegos')}" required></label>
-        <label class="field"><span>${t('En inglés')}</span><input name="nameEn" maxlength="40" value="${esc(old?.nameEn ?? '')}" placeholder="${t('Igual')}"></label>
+        <label class="field" data-field="name"><span>Nombre</span><input name="name" maxlength="40" value="${esc(old?.name ?? '')}" placeholder="${t('Juegos')}" required></label>
+        <label class="field"><span>Name</span><input name="nameEn" maxlength="40" value="${esc(old?.nameEn ?? '')}" placeholder="${t('Igual')}"></label>
       </div>
       <div class="field-row">
-        <label class="field"><span>${t('Descripción')}</span><input name="sub" maxlength="80" value="${esc(old?.sub ?? '')}" placeholder="${t('Guías, mapas y herramientas')}"></label>
-        <label class="field"><span>${t('En inglés')}</span><input name="subEn" maxlength="80" value="${esc(old?.subEn ?? '')}" placeholder="${t('Igual')}"></label>
+        <label class="field"><span>Descripción</span><input name="sub" maxlength="80" value="${esc(old?.sub ?? '')}" placeholder="${t('Guías, mapas y herramientas')}"></label>
+        <label class="field"><span>Description</span><input name="subEn" maxlength="80" value="${esc(old?.subEn ?? '')}" placeholder="${t('Igual')}"></label>
       </div>
-      ${groups.length ? `<div class="field"><span>${t('Sus categorías, en inglés')}</span><div class="kn-grp-en">${groups.map((g) => `
+      ${groups.length ? `<div class="field"><span>Categorías · Categories</span><div class="kn-grp-en">${groups.map((g) => `
         <label><em>${esc(g)}</em><input data-grp-en="${esc(g)}" maxlength="40" value="${esc(old?.groupsEn?.[g] ?? '')}" placeholder="${t('Igual')}"></label>`).join('')}</div></div>` : ''}
       <div class="field"><span>${t('Color')}</span><div class="kn-swatches">${ACCENT_ORDER.map((a) => `<button type="button" data-accent="${a}" style="--c:${ACCENTS[a]}" title="${a}"></button>`).join('')}</div></div>
       <div class="field"><span>${t('Imagen')}</span>
@@ -1707,8 +1725,8 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     <form novalidate autocomplete="off">
       <div class="kn-ed-cols"><div class="kn-ed-col">
       <div class="field-row">
-        <label class="field" data-field="name"><span>${t('Nombre')}</span><input name="name" maxlength="40" value="${esc(s.name)}" placeholder="Navidrome" required></label>
-        ${isKd ? '' : `<label class="field" data-field="nameEn"><span>${t('En inglés')}</span><input name="nameEn" maxlength="40" value="${esc(s.nameEn ?? '')}" placeholder="${t('Igual')}"></label>`}
+        <label class="field" data-field="name">${isKd ? `<span>${t('Nombre')}</span>` : '<span>Nombre</span>'}<input name="name" maxlength="40" value="${esc(s.name)}" placeholder="Navidrome" required></label>
+        ${isKd ? '' : `<label class="field" data-field="nameEn"><span>Name</span><input name="nameEn" maxlength="40" value="${esc(s.nameEn ?? '')}" placeholder="${t('Igual')}"></label>`}
       </div>
 
       <div class="field" data-field="icon"><span>${t('Icono')}</span>
@@ -1732,9 +1750,9 @@ function editService(existing, defaults = NEW_DEFAULTS) {
 
       ${isKd ? '' : `
       <div class="field-row">
-        <label class="field" data-field="desc"><span>${t('Descripción')}</span>
+        <label class="field" data-field="desc"><span>Descripción</span>
           <input name="desc" maxlength="80" value="${esc(s.desc ?? '')}" placeholder="${t('Opcional: una línea bajo el nombre')}"></label>
-        <label class="field" data-field="descEn"><span>${t('En inglés')}</span>
+        <label class="field" data-field="descEn"><span>Description</span>
           <input name="descEn" maxlength="80" value="${esc(s.descEn ?? '')}" placeholder="${t('Igual')}"></label>
       </div>
 

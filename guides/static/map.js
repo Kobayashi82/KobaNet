@@ -82,7 +82,8 @@ function init(cfg) {
   const STORE = `/guias/api/store/${cfg.store}`;
   const games = cfg.games;
   const langs = (cfg.langs || []).filter((l) => TXT[l] && UIK.UI[l]);
-  let lang = langs.includes(local(`km-${cfg.store}-lang`)) ? local(`km-${cfg.store}-lang`) : (langs[0] || 'es');
+const guideLang = `guia-${location.pathname.split('/').filter(Boolean)[1] || 'x'}-lang`;   // la lista y el mapa de una guía, el mismo idioma
+  let lang = [local(guideLang), local(`km-${cfg.store}-lang`)].find((l) => langs.includes(l)) || langs[0] || 'es';
   const T = (k) => (TXT[lang] || TXT.es)[k];
   const nm = (o) => (lang !== 'es' && o.en) || o.name;   // nombre de categoría, grupo o capa en el idioma activo
   let saved = {};
@@ -809,6 +810,7 @@ function init(cfg) {
     if (!b || b.dataset.lang === lang) return;
     lang = b.dataset.lang;
     local(`km-${cfg.store}-lang`, lang);
+    local(guideLang, lang);
     saved.lang = lang;
     applyLang();
     setSave(saveState);
@@ -826,7 +828,7 @@ function init(cfg) {
       setSave('loadErr', true);
     }
     if (typeof saved !== 'object' || Array.isArray(saved)) saved = {};
-    if (langs.includes(saved.lang) && saved.lang !== lang) { lang = saved.lang; local(`km-${cfg.store}-lang`, lang); applyLang(); }
+    if (!local(guideLang) && langs.includes(saved.lang) && saved.lang !== lang) { lang = saved.lang; local(`km-${cfg.store}-lang`, lang); applyLang(); }
     await loadGame(UIK.gameFromURL() || saved.game || games[0].id);
   })();
 }

@@ -430,3 +430,53 @@ button.kn-mach:hover { border-color: var(--kn-line-2); background: var(--kn-pane
 .kn-mach, .kn-where, .kn-ibtn { border-color: transparent !important; background: transparent; }
 button.kn-mach:hover, .kn-where:hover, .kn-ibtn:hover { background: rgba(255, 255, 255, .06); }
 .kn-where { padding: 0 10px; }
+
+/* ── the home title: «Koba» in white light, «Net» in the icon's blue, the domain as a terminal line ── */
+.kn-title { gap: 20px !important; font: 700 60px/1 var(--kn-mono) !important; letter-spacing: -.045em !important; text-shadow: none !important; }
+.kn-title img { width: 62px; height: 62px; border-radius: 16px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 10px 40px rgba(61, 155, 255, .45); transition: transform .4s var(--spring); }
+.kn-title:hover img { transform: rotate(-6deg) scale(1.04); }
+.kn-t1 { background: linear-gradient(180deg, #ffffff 35%, #aebdd0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.kn-t2 {
+  background: linear-gradient(100deg, #8cc2ff 0%, #3d9bff 45%, #22d3ee 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 22px rgba(61, 155, 255, .45));
+}
+.kn-tag { display: flex; align-items: center; gap: 2px; margin: 14px 0 0 84px; font: 500 13px var(--kn-mono); letter-spacing: .08em; color: var(--kn-dim); }
+.kn-tag::before { content: "~/"; margin-right: 6px; color: #3d9bff; }
+.kn-tag i { width: 8px; height: 15px; margin-left: 4px; background: var(--kn-amber); animation: kn-caret 1.1s steps(1) infinite; }
+@keyframes kn-caret { 50% { opacity: 0; } }
+@media (max-width: 760px) {
+  .kn-title { font-size: 40px !important; gap: 14px !important; }
+  .kn-title img { width: 44px; height: 44px; border-radius: 12px; }
+  .kn-tag { margin-left: 58px; font-size: 12px; }
+}
+
+/* ── the picture chooser: from the PC, from an address, from IGDB ── */
+.sheet .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.sheet .btn svg { flex: none; width: 16px; height: 16px; }
+.kn-pic-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+.kn-pic-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 118px; padding: 16px;
+  border: 1.5px dashed var(--kw-line-2); border-radius: 14px; background: rgba(255, 255, 255, .02); color: var(--kw-text); transition: border-color .2s, background .2s;
+}
+.kn-pic-drop svg { width: 24px; height: 24px; color: var(--kw-accent); }
+.kn-pic-drop b { font-size: 14px; }
+.kn-pic-drop small { font-size: 12px; color: var(--kw-faint); text-align: center; }
+.kn-pic-drop:hover, .kn-pic-drop.over { border-color: var(--kw-accent); background: var(--kw-accent-soft); }
+.kn-pic-url, .kn-pic-igdb { padding: 14px; border: 1px solid var(--kw-line); border-radius: 14px; background: rgba(255, 255, 255, .02); }
+.kn-pic-url { display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.kn-pic-way { display: flex; align-items: center; gap: 9px; font-size: 14px; }
+.kn-pic-way svg { width: 18px; height: 18px; color: var(--kw-accent); }
+.kn-pic-way small { margin-left: auto; font-size: 12px; color: var(--kw-faint); }
+.kn-pic-url .icon-url { display: flex; gap: 8px; margin: 0; }
+.kn-pic-url .icon-url input { flex: 1; min-width: 0; }
+.kn-pic-igdb .kn-pic-search { margin: 12px 0; }
+.kn-pic-igdb .kn-pics { margin-bottom: 0; }
+@media (max-width: 760px) { .kn-pic-ways { grid-template-columns: 1fr; } }
+.kn-tw { display: inline-flex; }
+.sheet form.kn-pic-search { flex-direction: row; gap: 8px; }
+.kn-pic-search input {
+  flex: 1; min-width: 0; height: 42px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--kw-line-2);
+  background: var(--kw-field); color: var(--kw-text); font: inherit; font-size: 14.5px; outline: none;
+}
+.kn-pic-search input:focus { border-color: var(--kw-accent-line); box-shadow: 0 0 0 4px var(--kw-accent-soft); }
+.kn-pic-search .btn { flex: none; }

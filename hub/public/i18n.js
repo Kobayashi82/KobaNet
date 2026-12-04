@@ -410,4 +410,9 @@ export const EN = {
   [`En inglés`]: `In English`,
   [`Igual`]: `The same`,
   [`Sus categorías, en inglés`]: `Its categories, in English`,
+  [`Desde el PC`]: `From the PC`,
+  [`Elige un archivo, arrástralo aquí o pégalo (Ctrl+V)`]: `Choose a file, drop it here or paste it (Ctrl+V)`,
+  [`Desde una dirección`]: `From an address`,
+  [`Buscar en IGDB`]: `Search IGDB`,
+  [`Juegos: imágenes panorámicas y carátulas`]: `Games: wide pictures and covers`,
 }
