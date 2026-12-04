@@ -38,6 +38,15 @@ export const config = {
     // -- K-Desktop's web server on the PC, through the tunnel (open and close programs with its commands).
     kdesktopUrl: env('KDESKTOP_URL', `http://${env('PC_IP', '10.0.0.2')}:2502`).replace(/\/+$/, ''),
 
+    // -- The PC on the house's network (e.g. 192.168.1.150): from home, its services open there directly. Empty = never.
+    pcLan: env('PC_LAN'),
+    // -- The house's public address, written every minute by projectai-homeip (where the PC's WireGuard comes from).
+    homeIpFile: env('HOME_IP_FILE', '/var/lib/projectai-status/home-ip'),
+
+    // -- K-Log, for looking up game pictures in IGDB with its keys (only its search, on loopback).
+    domain: env('DOMAIN'),
+    klogUrl: env('KLOG_URL', 'http://127.0.0.1:4030').replace(/\/+$/, ''),
+
     // -- Local development: no Authelia in front, every request gets in.
     dev: env('HUB_DEV') === '1',
 }

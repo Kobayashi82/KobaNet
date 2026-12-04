@@ -28,8 +28,18 @@ export interface Service {
     kind: Kind
     /** '' or a custom icon (ICON_RE). Never reaches Caddy. */
     icon: string
-    /** Group of the tile on the page ('' = none, shown first). Never reaches Caddy. */
+    /** Section of the page the tile is in ('' = none: on the home page, above the sections). Never reaches Caddy. */
     category: string
+    /** Group inside its section ('' = none, shown first). Never reaches Caddy. */
+    group: string
+    /** A short line under the name. Never reaches Caddy. */
+    desc: string
+    /** '' or a picture of the card (ICON_RE, same store as the icons). Never reaches Caddy. */
+    image: string
+    /** Opened inside KobaNet (a page under the top bar, with «‹» back) instead of in a new tab. */
+    embed: boolean
+    /** Where it opens from home (the local network). '' = worked out by the page (PC services: PC_LAN and its port). */
+    localUrl: string
     /** Only with kind «link»: the address it opens (http or https). Never reaches Caddy. */
     url: string
     target: Target
@@ -122,6 +132,26 @@ export function hostOf(s: Service): string {
 }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+
+/** The fields of the card itself (shared by every kind), checked. */
+function cardFields(raw: Record<string, unknown>) {
+    const desc = text(raw.desc).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ')
+    if (desc.length > 80) throw new ValidationError('desc', 'Máximo 80 caracteres')
+    const image = text(raw.image)
+    if (image && !ICON_RE.test(image)) throw new ValidationError('image', 'Imagen no válida')
+    const localUrl = text(raw.localUrl)
+    if (localUrl) {
+        let ok = false
+        try {
+            const u = new URL(localUrl)
+            ok = (u.protocol === 'http:' || u.protocol === 'https:') && localUrl.length <= 300 && !/\s/.test(localUrl)
+        } catch {
+            // -- not a URL
+        }
+        if (!ok) throw new ValidationError('localUrl', 'Una dirección completa (ej. http://192.168.1.150:8096)')
+    }
+    return { group: cleanCategory(raw.group), desc, image, embed: bool(raw.embed, false), localUrl: localUrl ? new URL(localUrl).href : '' }
+}
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback)
 
 /** Checks what came from the form and returns a clean service, or throws a ValidationError. */
@@ -152,7 +182,7 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         }
         return {
             id: id && /^[a-f0-9]{8}$/.test(id) ? id : randomBytes(4).toString('hex'),
-            name, kind, icon, category, url: parsed.href,
+            name, kind, icon, category, ...cardFields(raw), url: parsed.href,
             target: 'host', host: '', port: 0, tls: false, mode: 'subdomain', slug: '', strip: false, auth: false,
             open: [], startPath: '', openWs: false, stream: false, compress: false, manual: false, caddy: '',
             openCmd: '', closeCmd: '',
@@ -218,6 +248,7 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         kind,
         icon,
         category,
+        ...cardFields(raw),
         url: '',
         target,
         host,

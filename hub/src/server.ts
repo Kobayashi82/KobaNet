@@ -4,7 +4,7 @@
 // the Remote-User / Remote-Groups headers can only be the ones Authelia gave Caddy.
 
 import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import http from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
@@ -13,11 +13,13 @@ import { config } from './config.ts'
 import { ActionError, Actions, type Notice } from './actions.ts'
 import * as kd from './kdesktop.ts'
 import { Monitor } from './monitor.ts'
-import { cleanupIcons, favicon, fromDataUrl, IconError, iconFromUrl, readIcon, saveIcon } from './icons.ts'
+import { cleanupIcons, favicon, fromDataUrl, IconError, iconFromUrl, MAX_PICTURE, readIcon, saveIcon } from './icons.ts'
+import { cleanLayout, loadLayout, LayoutError, saveLayout, type Layout } from './layout.ts'
 import { mailAdmin, MailAdminError } from './mailadmin.ts'
 import { cleanCategory, loadServices, saveServices, validate, ValidationError, type Service } from './services.ts'
 
 let services: Service[] = await loadServices()
+let layout: Layout = await loadLayout()
 await kd.loadPairing()
 const monitor = new Monitor()
 monitor.setPaired(kd.isPaired())
@@ -133,7 +135,53 @@ function snapshot() {
         kdesktop: monitor.state.kdesktop,
         busy: monitor.state.busy,
         services: services.map(publicService),
+        layout,
+        pcLan: config.pcLan,
     }
+}
+
+const pictures = () => [...layout.sections.map((s) => s.image), layout.home.image]
+
+// -- At home? The visitor comes from the house's public address (where the PC's WireGuard comes from, written
+// -- every minute by projectai-homeip as root: the hub can't ask WireGuard itself).
+let homeIp = { value: '', read: 0 }
+async function atHome(req: http.IncomingMessage): Promise<boolean> {
+    if (!config.pcLan) return false
+    if (Date.now() - homeIp.read > 30_000) {
+        const value = (await readFile(config.homeIpFile, 'utf8').catch(() => '')).trim()
+        homeIp = { value, read: Date.now() }
+    }
+    const ip = clientIp(req).replace(/^::ffff:/, '')
+    return !!homeIp.value && ip === homeIp.value
+}
+
+// -- Pictures for the cards: IGDB through K-Log (its keys stay there), only its search.
+async function pictureSearch(q: string) {
+    const host = config.domain ? `log.${config.domain}` : ''
+    if (!host) throw new HttpError(503, 'Falta DOMAIN')
+    // -- node:http, not fetch: K-Log only answers to its own name (Host), and fetch doesn't let that header be set.
+    const got = await new Promise<{ status: number; body: string } | null>((resolve) => {
+        const req = http.get(`${config.klogUrl}/api/gamesearch?q=${encodeURIComponent(q)}`, { headers: { Host: host }, timeout: 15_000 }, (res) => {
+            let body = ''
+            res.setEncoding('utf8')
+            res.on('data', (c: string) => { if (body.length < 512 * 1024) body += c })
+            res.on('end', () => resolve({ status: res.statusCode ?? 0, body }))
+            res.on('error', () => resolve(null))
+        })
+        req.on('timeout', () => req.destroy())
+        req.on('error', () => resolve(null))
+    })
+    if (!got) throw new HttpError(502, 'K-Log no responde')
+    let data: unknown = null
+    try { data = JSON.parse(got.body) } catch { /* below */ }
+    if (got.status !== 200 || !Array.isArray(data)) throw new HttpError(502, (data as { error?: string })?.error || `K-Log respondió ${got.status}`)
+    const games = data as { name?: string; year?: number; cover?: string; art?: string }[]
+    const img = (id: string, size: string) => `https://images.igdb.com/igdb/image/upload/${size}/${id}.jpg`
+    return games.filter((g) => g.cover || g.art).map((g) => ({
+        name: g.name ?? '', year: g.year ?? null,
+        art: g.art ? { thumb: img(g.art, 't_screenshot_med'), url: img(g.art, 't_screenshot_huge') } : null,
+        cover: g.cover ? { thumb: img(g.cover, 't_cover_small'), url: img(g.cover, 't_cover_big') } : null,
+    }))
 }
 
 // ── services: save only what Caddy accepted ─────────────────────────
@@ -149,7 +197,7 @@ async function commit(next: Service[]) {
     services = next
     monitor.setServices(services)
     broadcast()
-    void cleanupIcons(services).catch(() => undefined)
+    void cleanupIcons(services, pictures()).catch(() => undefined)
 }
 
 /** An image to the page. An SVG can't run anything even if opened on its own (sandbox). */
@@ -257,7 +305,12 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
         const me = who(req)
         if (!me) throw new HttpError(401, 'Sin sesión')
 
-        if (method === 'GET' && path === '/api/state') return send(res, 200, { me, ...snapshot() })
+        if (method === 'GET' && path === '/api/state') return send(res, 200, { me, ...snapshot(), home: await atHome(req) })
+        if (method === 'GET' && path === '/api/where') return send(res, 200, { home: await atHome(req), pcLan: config.pcLan })
+        if (method === 'GET' && path === '/api/pictures') {
+            const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100)
+            return send(res, 200, { results: q ? await pictureSearch(q) : [] })
+        }
 
         // -- The tiles' icons: custom ones (named by their content: they never change) and each service's favicon.
         const iconFile = path.match(/^\/api\/(icons\/[0-9a-f]{16}\.[a-z]+)$/)
@@ -292,11 +345,13 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
         }
 
         // -- A custom icon: an image from the page (data URL) or downloaded from an address.
+        // -- «picture»: a photo for a card or a section (bigger than an icon).
         if (method === 'POST' && path === '/api/icons') {
-            const body = (await readJson(req, 2 * 1024 * 1024)) as { data?: unknown; url?: unknown }
+            const body = (await readJson(req, 6 * 1024 * 1024)) as { data?: unknown; url?: unknown; picture?: unknown }
+            const max = body.picture === true ? MAX_PICTURE : undefined
             try {
-                const icon = typeof body.data === 'string' ? await saveIcon(fromDataUrl(body.data))
-                    : typeof body.url === 'string' ? await iconFromUrl(body.url.trim())
+                const icon = typeof body.data === 'string' ? await saveIcon(fromDataUrl(body.data), max)
+                    : typeof body.url === 'string' ? await iconFromUrl(body.url.trim(), max)
                     : null
                 if (!icon) throw new HttpError(422, 'Falta la imagen o su dirección')
                 return send(res, 200, { icon })
@@ -399,17 +454,26 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
 
         // -- The layout of the page: the order of the tiles and each one's category (dragging, renaming or moving a
         // -- category). «items»: [{ id, category }] in the new order; the old «ids» (order only) still works.
+        // -- «group» (inside the section) goes along when the page sends it.
         if (method === 'POST' && path === '/api/services/order') {
             const body = (await readJson(req, 64 * 1024)) as { ids?: unknown; items?: unknown }
-            const items: { id: string; category?: string }[] = Array.isArray(body.items)
-                ? body.items.map((i) => ({ id: String((i as { id?: unknown })?.id), category: cleanCategory((i as { category?: unknown })?.category) }))
+            type Item = { id: string; category?: string; group?: string }
+            const items: Item[] = Array.isArray(body.items)
+                ? body.items.map((i) => {
+                    const r = (i ?? {}) as { id?: unknown; category?: unknown; group?: unknown }
+                    return { id: String(r.id), category: cleanCategory(r.category), group: r.group === undefined ? undefined : cleanCategory(r.group) }
+                })
                 : Array.isArray(body.ids) ? body.ids.map((id) => ({ id: String(id) })) : []
             const byId = new Map(services.map((s) => [s.id, s]))
             const ordered: Service[] = []
             for (const item of items) {
                 const s = byId.get(item.id)
                 if (!s || ordered.includes(s)) continue
-                ordered.push(item.category === undefined ? s : { ...s, category: item.category })
+                ordered.push({
+                    ...s,
+                    ...(item.category === undefined ? {} : { category: item.category }),
+                    ...(item.group === undefined ? {} : { group: item.group }),
+                })
             }
             const rest = services.filter((s) => !ordered.some((o) => o.id === s.id))
             const next = [...ordered, ...rest]
@@ -434,6 +498,21 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
                 if (err instanceof MailAdminError) throw new HttpError(err.status, err.message)
                 throw err
             }
+        }
+
+        // -- The sections' look and order, and the pinned cards.
+        if (method === 'PUT' && path === '/api/layout') {
+            try {
+                layout = cleanLayout(await readJson(req, 64 * 1024))
+            } catch (err) {
+                if (err instanceof LayoutError) throw new HttpError(422, err.message)
+                throw err
+            }
+            await saveLayout(layout)
+            broadcast()
+            void cleanupIcons(services, pictures()).catch(() => undefined)
+            console.log(`layout: ${me.user} cambia las secciones`)
+            return send(res, 200, layout)
         }
 
         if (method === 'POST' && path === '/api/caddy/reload') {

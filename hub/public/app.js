@@ -28,6 +28,9 @@ const ICONS = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   open: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/>',
+  pin: '<path d="M9 4h6l-1 6 4 3v1H6v-1l4-3z"/><path d="M12 14v6"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 }
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`
 
@@ -45,13 +48,6 @@ function t(text, ...args) {
 let me = {}
 let state = null
 let editing = false
-
-// -- Collapsed categories (by name), remembered in this browser.
-const COLLAPSED_KEY = 'kobanet-collapsed'
-const collapsed = new Set((() => { try { return JSON.parse(localStorage.getItem(COLLAPSED_KEY)) || [] } catch { return [] } })())
-function saveCollapsed() {
-  try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsed])) } catch { /* no storage */ }
-}
 
 // ── API ─────────────────────────────────────────────────────────────
 
@@ -240,8 +236,6 @@ function serviceWhere(s) {
   return s.mode === 'path' ? `/${s.slug}` : `${s.slug}.${location.hostname}`
 }
 
-const kdesktop = () => state?.services.find((s) => s.kind === 'kdesktop')
-
 /** A soft hue of its own for the initials' plate, from the name (as in KobaWeb). */
 function hue(name) {
   let h = 0
@@ -256,78 +250,120 @@ function monogram(name) {
   return (w[0].toUpperCase() + (w[1] ?? '')).slice(0, 2)
 }
 
-// ── render ──────────────────────────────────────────────────────────
+// ── where things open: from home, the PC's services by the local network ──
 
-function elapsed(since) {
-  const s = Math.max(0, Math.round((Date.now() - since) / 1000))
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+// -- 'auto' (the hub says whether this visit comes from home), or forced in this browser: 'home' / 'away'.
+const WHERE_KEY = 'kobanet-where'
+let whereMode = (() => { try { return ['home', 'away'].includes(localStorage.getItem(WHERE_KEY)) ? localStorage.getItem(WHERE_KEY) : 'auto' } catch { return 'auto' } })()
+let detectedHome = false
+const atHome = () => !!state?.pcLan && (whereMode === 'home' || (whereMode === 'auto' && detectedHome))
+
+function setWhere(mode) {
+  whereMode = mode
+  try { localStorage.setItem(WHERE_KEY, mode) } catch { /* no storage */ }
+  viewKey = ''
+  render()
 }
 
-function statusItem(el, { kind, iconName, title, text, detail, action = '' }) {
-  // -- A small pill: a dot of its colour and the name; its state and the details in the tooltip.
-  el.className = `st ${kind}`
-  el.title = `${title}: ${text}. ${detail}`
-  const html = `<span class="st-dot"></span><b>${title}</b>${action}`
-  if (el.innerHTML !== html) el.innerHTML = html
-}
-
-function renderPc() {
-  const { pc, rpi } = state
-  let kind, text, detail
-  if (pc.waking) {
-    kind = 'busy'; text = t('Encendiendo… {0}', elapsed(pc.waking)); detail = t('La Raspberry ha enviado el paquete mágico')
-  } else if (pc.online && state.kdesktop?.paired && !state.kdesktop.online) {
-    kind = 'warn'; text = t('Encendido · sin K-Desktop'); detail = t('Responde por WireGuard, pero K-Desktop no (¿sesión de Windows sin iniciar?)')
-  } else if (pc.online) {
-    kind = 'on'; text = t('Encendido'); detail = state.kdesktop?.online ? t('Responde por WireGuard · K-Desktop listo') : t('Responde por WireGuard')
-  } else if (pc.lan === true) {
-    kind = 'warn'; text = t('Sin túnel'); detail = t('Está encendido en casa, pero su WireGuard no responde')
-  } else if (!rpi.online) {
-    kind = 'down'; text = t('Apagado'); detail = t('La Raspberry no está conectada: ahora no se puede encender')
-  } else if (pc.wakeTimedOut) {
-    kind = 'warn'; text = t('Apagado · no respondió'); detail = t('No respondió al último intento de encenderlo. ¿Wake-on-LAN activado?')
-  } else {
-    kind = 'down'; text = t('Apagado'); detail = t('Se puede encender desde aquí')
+/** Its address on the house's network: its own (localUrl), the PC's service by PC_LAN and its port, or a link to one. */
+function localUrl(s) {
+  if (s.localUrl) return s.localUrl
+  const lan = state?.pcLan
+  if (!lan) return ''
+  const pcWeb = (x) => x.kind !== 'link' && x.target === 'pc' && x.port
+  const at = (x, rest = '') => `${x.tls ? 'https' : 'http'}://${lan}:${x.port}${rest || x.startPath || '/'}`
+  if (pcWeb(s)) return at(s)
+  if (s.kind === 'link') {
+    // -- A link to a page of a PC service (kobaweb.mydomain.net/atomfall): that page, from the PC.
+    try {
+      const u = new URL(s.url)
+      const base = location.hostname.replace(/^www\./, '')
+      if (u.hostname.endsWith(`.${base}`)) {
+        const slug = u.hostname.slice(0, -(base.length + 1))
+        const svc = state.services.find((x) => pcWeb(x) && x.mode === 'subdomain' && x.slug === slug)
+        if (svc) return at(svc, `${u.pathname}${u.search}`)
+      }
+    } catch { /* not a URL */ }
   }
-  // -- «Encender» only while it can be done (off, the Raspberry connected, not already waking it).
-  const action = !pc.online && pc.lan !== true && rpi.online && !pc.waking
-    ? `<button class="st-act" type="button" data-wake>${icon('power')}${t('Encender')}</button>`
-    : ''
-  statusItem($('#pcSt'), { kind, iconName: 'pc', title: 'PC', text, detail, action })
+  return ''
 }
+const openUrl = (s) => (atHome() && localUrl(s)) || serviceUrl(s)
 
-function renderRpi() {
-  const { pc, rpi } = state
-  let kind, text, detail
-  if (!rpi.configured) {
-    kind = 'off'; text = t('Sin configurar'); detail = t('Falta KWAKE_URL en /etc/projectai/projectai.conf')
-  } else if (rpi.online) {
-    kind = 'on'; text = t('Conectada'); detail = pc.lan === true ? t('Ve el PC encendido en casa') : t('Lista para encender el PC')
-  } else {
-    kind = 'down'; text = t('Sin conexión'); detail = t('Sin túnel o k-wake parado: no se puede encender el PC desde fuera')
+async function checkWhere() {
+  try {
+    const r = await api('api/where')
+    if (r.home !== detectedHome) {
+      detectedHome = r.home
+      viewKey = ''
+      render()
+    }
+  } catch { /* next time */ }
+}
+setInterval(checkWhere, 120_000)
+addEventListener('focus', checkWhere)
+
+// ── sections, groups, the route ─────────────────────────────────────
+
+const ACCENTS = { cyan: '#3cc6d6', violet: '#b36be0', orange: '#f0784a', gold: '#e0b04a', green: '#4ade80', pink: '#ec6fa9', blue: '#5b9dff', red: '#ef5b5b' }
+const ACCENT_ORDER = Object.keys(ACCENTS)
+
+const norm = (v) => String(v ?? '').trim().replace(/\s+/g, ' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+/** The services' sections, in order of first appearance; «juegos» and «Juegos» are one (the first way it was written). */
+function categories(list = state.services) {
+  const m = new Map()
+  for (const s of list) {
+    const c = String(s.category ?? '').trim().replace(/\s+/g, ' ')
+    if (c && !m.has(norm(c))) m.set(norm(c), c)
   }
-  statusItem($('#rpiSt'), { kind, iconName: 'rpi', title: 'Raspberry', text, detail })
+  return [...m.values()]
+}
+function catOf(s, cats = categories()) {
+  const c = String(s.category ?? '').trim()
+  return c ? cats.find((x) => norm(x) === norm(c)) ?? c : ''
 }
 
-const busyOf = (s) => state.busy?.[s.id] ?? null
-// -- Down (not available, for whatever reason: the service, or the PC it lives on): red border.
-const tileClass = (s) => ['tile', s.up ? 'up' : 'down', busyOf(s) || (s.target === 'pc' && state.pc.waking) ? 'waking' : ''].join(' ')
-const hasProgram = (s) => !!(s.openCmd || s.closeCmd)
-
-/** Under the name only while its program is busy (opening, closing, waiting for the PC). */
-function busyText(s) {
-  const busy = busyOf(s)
-  if (!busy) return ''
-  if (busy.action === 'opening') return t('Abriendo…')
-  if (busy.action === 'closing') return t('Cerrando…')
-  return state.pc.online ? t('Esperando a K-Desktop…') : t('Encendiendo el PC…')
+/** The sections: those of the layout in its order (even empty), then any other category of the services. */
+function sections() {
+  const list = (state.layout?.sections ?? []).map((x) => ({ ...x }))
+  for (const c of categories()) if (!list.some((x) => norm(x.name) === norm(c))) list.push({ name: c, sub: '', image: '', accent: '' })
+  return list.map((x, i) => ({ ...x, color: ACCENTS[x.accent] || ACCENTS[ACCENT_ORDER[i % ACCENT_ORDER.length]] }))
 }
-const tileWhere = (s) => busyText(s) || serviceWhere(s)
+const sectionNamed = (name) => sections().find((x) => norm(x.name) === norm(name))
+/** What shows as a card: everything but K-Desktop (it has its own button at the top). */
+const isCard = (s) => s.kind !== 'kdesktop'
+const inSection = (name) => state.services.filter((s) => isCard(s) && norm(catOf(s)) === norm(name))
+const groupOf = (s) => String(s.group ?? '').trim().replace(/\s+/g, ' ')
+/** The groups of a list, in order of first appearance ('' first); plus the new empty ones made on this page. */
+function groupsOf(list, sec) {
+  const m = new Map([['', '']])
+  for (const s of list) if (groupOf(s) && !m.has(norm(groupOf(s)))) m.set(norm(groupOf(s)), groupOf(s))
+  for (const g of newGroups.get(norm(sec)) ?? []) if (!m.has(norm(g))) m.set(norm(g), g)
+  return [...m.values()]
+}
+// -- Groups just created (no card yet): only on this page until a card goes in.
+const newGroups = new Map()
 
-// ── icons ───────────────────────────────────────────────────────────
+/** #/ the home page · #/s/<section> a section · #/s/<section>/<id> a page opened inside KobaNet. */
+function route() {
+  const [k, a, b] = location.hash.replace(/^#\/?/, '').split('/')
+  if (k === 's' && a) {
+    const sec = sectionNamed(decodeURIComponent(a))
+    if (sec) return { sec, id: b && /^[a-f0-9]{8}$/.test(b) ? b : '' }
+  }
+  return { home: true }
+}
+const secHref = (name) => `#/s/${encodeURIComponent(name)}`
+addEventListener('hashchange', () => {
+  viewKey = ''
+  render()
+  scrollTo(0, 0)
+})
+
+// ── icons and pictures ──────────────────────────────────────────────
 
 /** What the automatic icon depends on: when it changes, the page asks for it again. */
 const favKey = (s) => (s.kind === 'link' ? s.url : `${s.target}|${s.host}|${s.port}|${s.tls}`)
+const iconSrc = (s) => (s.icon ? `api/${s.icon}` : s.kind === 'kdesktop' ? 'icons/kdesktop.png' : s.id ? `api/favicon/${s.id}?v=${encodeURIComponent(favKey(s))}` : '')
 
 /**
  * The initials underneath and, on top, the image: the custom one, or the service's favicon (saved on the VPS, so it's
@@ -338,10 +374,10 @@ function iconHTML(s) {
   if (s.icon) return `${mono}<img class="fav custom" src="api/${esc(s.icon)}" alt="">`
   if (s.kind === 'kdesktop') return '<img class="app" src="icons/kdesktop.png" alt="">'
   if (!s.id) return mono
-  return `${mono}<img class="fav" src="api/favicon/${s.id}?v=${encodeURIComponent(favKey(s))}" alt="">`
+  return `${mono}<img class="fav" src="${esc(iconSrc(s))}" alt="">`
 }
 
-// -- Dark, colourless favicons (black logos) would vanish on the dark tiles: inverted. Custom icons that fill their
+// -- Dark, colourless favicons (black logos) would vanish on the dark cards: inverted. Custom icons that fill their
 // -- whole square (app-style, with their own background) are shown edge to edge. Measured once per image.
 const favLook = new Map()
 function measure(img, size) {
@@ -379,135 +415,354 @@ function favShow(img) {
   img.classList.toggle('inv', look === 'inv')
   img.parentElement?.classList.toggle('full', look === 'full')
   img.parentElement?.classList.add('has-img')
+  // -- The blurred light behind the icon: the same image (an inverted logo lights white).
+  const glow = img.closest('.kn-art')?.querySelector('.kn-glow')
+  if (glow) glow.classList.toggle('inv', look === 'inv')
 }
-/** Images already seen show at once (no flicker when the tiles are drawn again). */
+/** Images already seen show at once (no flicker when the cards are drawn again). */
 function armFavicons(root = document) {
   for (const img of root.querySelectorAll('img.fav')) if (img.complete && img.naturalWidth) favShow(img)
 }
 document.addEventListener('load', (e) => e.target.classList?.contains('fav') && favShow(e.target), true)
 document.addEventListener('error', (e) => e.target.classList?.contains('fav') && e.target.remove(), true)
-
-// ── categories ──────────────────────────────────────────────────────
-
-const norm = (v) => String(v ?? '').trim().replace(/\s+/g, ' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-/** In order of first appearance; «juegos» and «Juegos» are one (the first way it was written). */
-function categories(list = state.services) {
-  const m = new Map()
-  for (const s of list) {
-    const c = String(s.category ?? '').trim().replace(/\s+/g, ' ')
-    if (c && !m.has(norm(c))) m.set(norm(c), c)
-  }
-  return [...m.values()]
-}
-function catOf(s, cats = categories()) {
-  const c = String(s.category ?? '').trim()
-  return c ? cats.find((x) => norm(x) === norm(c)) ?? c : ''
-}
-
-// -- What the tiles are made of (not their state): when it doesn't change, only their state is updated,
-// -- so the tiles don't play their entrance again every few seconds.
-let tilesKey = ''
-// -- What is typed in the search box.
-let query = ''
-
-function tileHTML(s, n) {
-  const art = iconHTML(s)
-  const busy = busyText(s)
-  return `
-      <div class="tile-wrap" style="--n:${n}" data-id="${s.id}">
-        <a class="${tileClass(s)}" href="${esc(serviceUrl(s))}" target="_blank" rel="noopener" data-id="${s.id}" title="${esc(serviceWhere(s))}" draggable="false">
-          <span class="tile-icon" style="--h:${hue(s.name)}">${art}</span>
-          <span class="tile-label">${esc(s.name)}</span>
-          <span class="tile-busy"${busy ? '' : ' hidden'}>${esc(busy)}</span>
-        </a>
-      </div>`
-}
+document.addEventListener('error', (e) => e.target.classList?.contains('kn-glow') && e.target.remove(), true)
 
 // -- A favicon that didn't come (the service was just added, or was down): asked for again once, when the service
-// -- answers, without drawing the tiles again.
+// -- answers, without drawing the cards again.
 const favRetried = new Set()
-function retryFavicon(s, tile) {
+function retryFavicon(s, card) {
   if (!s.up || s.icon || !s.id || s.kind === 'kdesktop' || favRetried.has(s.id)) return
-  const box = tile.querySelector('.tile-icon')
+  const box = card.querySelector('.kn-ico')
   if (!box || box.classList.contains('has-img') || box.querySelector('img.fav')) return
   favRetried.add(s.id)
   box.insertAdjacentHTML('beforeend', `<img class="fav" src="api/favicon/${s.id}?v=${encodeURIComponent(favKey(s))}&r=${Date.now()}" alt="">`)
 }
 
-function renderServices() {
-  // -- Mid-drag the tiles are being moved by hand: a state update waits until it ends.
-  if (drag?.started) return
-  const root = $('#services')
-  const all = state.services
-  const cats = categories(all)
-  // -- The search (not while editing: the order is saved from what's on screen, it has to be every tile).
-  const q = editing ? '' : norm(query)
-  const list = q ? all.filter((s) => [s.name, serviceWhere(s), s.category].some((v) => norm(v).includes(q))) : all
-  const key = JSON.stringify([editing, q, !!kdesktop(), list.map((s) => [s.id, s.name, s.kind, s.mode, s.slug, s.url, s.icon, catOf(s, cats), favKey(s), hasProgram(s)])])
-  if (key === tilesKey) {
-    for (const s of list) {
-      const tile = root.querySelector(`a.tile[data-id="${s.id}"]`)
-      if (!tile) continue
-      tile.className = tileClass(s) + (tile.classList.contains('first') ? ' first' : '')
-      const busy = busyText(s)
-      const line = tile.querySelector('.tile-busy')
-      if (line.textContent !== busy) line.textContent = busy
-      line.hidden = !busy
-      retryFavicon(s, tile)
-    }
-    return
-  }
-  tilesKey = key
-  favRetried.clear()
-  let n = 0
-  const sections = []
-  // -- First the services without a category, at the top and with no title; then each category, as in KobaWeb.
-  for (const cat of ['', ...cats]) {
-    const items = list.filter((s) => catOf(s, cats) === cat)
-    if (!items.length && !(editing && cat === '')) continue
-    const ci = cats.indexOf(cat)
-    // -- Foldable outside edit mode and without a search (a search shows everything that matches).
-    const fold = !!cat && !editing && !q
-    const closed = fold && collapsed.has(cat)
-    let head = ''
-    if (fold) {
-      head = `<h2 class="cat-title foldable" data-fold role="button" tabindex="0" aria-expanded="${!closed}"><span class="cat-name">${esc(cat)}</span><span class="cat-count">${items.length}</span><span class="cat-chev">${icon('down')}</span></h2>`
-    } else if (cat) {
-      const move = editing && cats.length > 1 ? `<span class="cat-move">
-          <button type="button" data-cat-move="-1" aria-label="${t('Subir categoría')}" title="${t('Subir categoría')}"${ci === 0 ? ' disabled' : ''}>${icon('up')}</button>
-          <button type="button" data-cat-move="1" aria-label="${t('Bajar categoría')}" title="${t('Bajar categoría')}"${ci === cats.length - 1 ? ' disabled' : ''}>${icon('down')}</button>
-        </span>` : ''
-      head = `<h2 class="cat-title"><span class="cat-name"${editing ? ` contenteditable="plaintext-only" spellcheck="false" title="${t('Clic para renombrar')}"` : ''}>${esc(cat)}</span><span class="cat-count">${items.length}</span>${move}</h2>`
-    } else if (editing && cats.length) {
-      head = `<h2 class="cat-title muted"><span>${t('Sin categoría')}</span></h2>`
-    }
-    const tiles = items.map((s) => tileHTML(s, n++))
-    if (editing) {
-      tiles.push(`<button class="tile add" type="button" data-add data-cat="${esc(cat)}" style="--n:${n++}"><span class="tile-icon">${icon('plus')}</span><span class="tile-label">${t('Añadir servicio')}</span></button>`)
-      if (cat === '' && !kdesktop()) {
-        tiles.push(`<button class="tile add" type="button" data-add-kd style="--n:${n++}"><span class="tile-icon"><img class="app" src="icons/kdesktop.png" alt=""></span><span class="tile-label">${t('Añadir K-Desktop')}</span></button>`)
-      }
-    }
-    sections.push(`<section class="cat${closed ? ' closed' : ''}" data-cat="${esc(cat)}">${head}<div class="cat-body"><div class="grid services">${tiles.join('')}</div></div></section>`)
-  }
-  root.innerHTML = sections.join('')
-  // -- With a search, the first result is the one Enter opens.
-  if (q) root.querySelector('a.tile[data-id]')?.classList.add('first')
-  armFavicons(root)
-  const empty = $('#empty')
-  empty.hidden = list.length > 0 || editing
-  if (!empty.hidden) empty.textContent = q ? t('Nada coincide con «{0}».', query.trim()) : t('Todavía no hay servicios. Pulsa el lápiz para añadir uno.')
+/** A section without a picture: a tilted wall of its services' icons, in its colour. */
+function collageHTML(name, color) {
+  const srcs = inSection(name).map(iconSrc).filter(Boolean)
+  if (!srcs.length) return `<div class="kn-collage" style="--acc:${color}"></div>`
+  let cells = ''
+  for (let i = 0; i < 36; i++) cells += `<i><img src="${esc(srcs[i % srcs.length])}" alt="" loading="lazy" onerror="this.remove()"></i>`
+  return `<div class="kn-collage" style="--acc:${color}"><div>${cells}</div></div>`
+}
+const pictureHTML = (image, cls = 'kn-pic') => `<div class="${cls}" style="background-image:url('api/${esc(image)}')"></div>`
+
+// ── status of the machines (the chips of the home page and the K-Desktop button) ──
+
+function elapsed(since) {
+  const s = Math.max(0, Math.round((Date.now() - since) / 1000))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-// ── layout: order, categories, dragging ─────────────────────────────
+function pcStatus() {
+  const { pc, rpi } = state
+  if (pc.waking) return { kind: 'busy', text: t('Encendiendo… {0}', elapsed(pc.waking)), detail: t('La Raspberry ha enviado el paquete mágico') }
+  if (pc.online && state.kdesktop?.paired && !state.kdesktop.online) return { kind: 'warn', text: t('Encendido · sin K-Desktop'), detail: t('Responde por WireGuard, pero K-Desktop no (¿sesión de Windows sin iniciar?)') }
+  if (pc.online) return { kind: 'on', text: t('Encendido'), detail: state.kdesktop?.online ? t('Responde por WireGuard · K-Desktop listo') : t('Responde por WireGuard') }
+  if (pc.lan === true) return { kind: 'warn', text: t('Sin túnel'), detail: t('Está encendido en casa, pero su WireGuard no responde') }
+  if (!rpi.online) return { kind: 'down', text: t('Apagado'), detail: t('La Raspberry no está conectada: ahora no se puede encender') }
+  if (pc.wakeTimedOut) return { kind: 'warn', text: t('Apagado · no respondió'), detail: t('No respondió al último intento de encenderlo. ¿Wake-on-LAN activado?') }
+  return { kind: 'down', text: t('Apagado'), detail: t('Se puede encender desde aquí') }
+}
+const canWake = () => !state.pc.online && state.pc.lan !== true && state.rpi.online && !state.pc.waking
 
-/** Saves the order and categories of the tiles as they are in `next` (shown at once, then confirmed by the server). */
-async function saveLayout(next, okText = '') {
+function rpiStatus() {
+  const { pc, rpi } = state
+  if (!rpi.configured) return { kind: 'off', text: t('Sin configurar'), detail: t('Falta KWAKE_URL en /etc/projectai/projectai.conf') }
+  if (rpi.online) return { kind: 'on', text: t('Conectada'), detail: pc.lan === true ? t('Ve el PC encendido en casa') : t('Lista para encender el PC') }
+  return { kind: 'down', text: t('Sin conexión'), detail: t('Sin túnel o k-wake parado: no se puede encender el PC desde fuera') }
+}
+
+function chipHTML(name, st, action = '') {
+  return `<span class="kn-dot ${st.kind}"></span><b>${name}</b><span>${esc(st.text)}</span>${action}`
+}
+
+function renderStatus() {
+  const pcEl = $('#pcSt'), rpiEl = $('#rpiSt')
+  if (pcEl) {
+    const st = pcStatus()
+    const action = canWake() ? `<button class="kn-act" type="button" data-wake>${icon('power')}${t('Encender')}</button>` : ''
+    const html = chipHTML('PC', st, action)
+    if (pcEl.innerHTML !== html) pcEl.innerHTML = html
+    pcEl.title = st.detail
+  }
+  if (rpiEl) {
+    const st = rpiStatus()
+    const html = chipHTML('Raspberry', st)
+    if (rpiEl.innerHTML !== html) rpiEl.innerHTML = html
+    rpiEl.title = st.detail
+  }
+  const kdDot = $('#kdBtn .kn-dot')
+  if (kdDot) {
+    const st = pcStatus()
+    kdDot.className = `kn-dot ${st.kind}`
+    $('#kdBtn').title = `PC: ${st.text}`
+  }
+}
+
+// ── cards ───────────────────────────────────────────────────────────
+
+const busyOf = (s) => state.busy?.[s.id] ?? null
+const hasProgram = (s) => !!(s.openCmd || s.closeCmd)
+const cardClass = (s) => ['kn-card', s.up ? 'up' : 'down', busyOf(s) || (s.target === 'pc' && state.pc.waking) ? 'waking' : '', s.image ? 'photo' : ''].join(' ')
+
+/** Under the name only while its program is busy (opening, closing, waiting for the PC). */
+function busyText(s) {
+  const busy = busyOf(s)
+  if (!busy) return ''
+  if (busy.action === 'opening') return t('Abriendo…')
+  if (busy.action === 'closing') return t('Cerrando…')
+  return state.pc.online ? t('Esperando a K-Desktop…') : t('Encendiendo el PC…')
+}
+
+/** The small line of a card without picture: where it opens (from home, the local address). */
+function whereLine(s) {
+  if (s.embed) return t('Se abre en KobaNet')
+  try {
+    const u = new URL(openUrl(s))
+    return u.host + (u.pathname === '/' ? '' : u.pathname)
+  } catch {
+    return serviceWhere(s)
+  }
+}
+
+const cardHref = (s) => (s.embed ? `${secHref(catOf(s) || '-')}/${s.id}` : openUrl(s))
+
+function cardHTML(s, n) {
+  const art = s.image
+    ? `<img class="kn-photo" src="api/${esc(s.image)}" alt="" loading="lazy">`
+    : `<img class="kn-glow" src="${esc(iconSrc(s))}" alt=""><span class="kn-dots"></span><span class="tile-icon kn-ico" style="--h:${hue(s.name)}">${iconHTML(s)}</span>`
+  const busy = busyText(s)
+  const line = s.image ? '' : `<em class="kn-line">${esc(busy || (s.up ? whereLine(s) : t('Apagado')))}</em>`
+  const ext = s.embed ? '' : ' target="_blank" rel="noopener"'
+  return `<div class="kn-cw" data-drag data-id="${s.id}" style="--n:${n}">
+    <a class="${cardClass(s)}" href="${esc(cardHref(s))}"${ext} data-id="${s.id}" title="${esc(s.embed ? s.name : whereLine(s))}" draggable="false" style="--acc:${sectionNamed(catOf(s))?.color ?? 'var(--kn-amber)'}">
+      <span class="kn-art">${art}</span>
+      <span class="kn-tx"><b>${esc(s.name)}</b>${s.desc ? `<small>${esc(s.desc)}</small>` : ''}${line}</span>
+    </a>
+    <button class="kn-pen" type="button" data-edit="${s.id}" aria-label="${t('Editar')}" title="${t('Editar')}">${icon('edit')}</button>
+  </div>`
+}
+
+// ── the page ────────────────────────────────────────────────────────
+
+// -- What the view is made of (not the services' state): when it doesn't change, only their state is updated,
+// -- so the cards don't play their entrance again every few seconds.
+let viewKey = ''
+// -- What is typed in the search box (home page).
+let query = ''
+
+function heroHomeHTML() {
+  const img = state.layout?.home?.image
+  return `<section class="kn-hero home">
+    ${img ? pictureHTML(img, 'kn-hero-img') : '<div class="kn-hero-img plain"></div>'}
+    <div class="kn-hero-in">
+      <h1 class="kn-title"><img src="icons/icon.svg" alt="">KobaNet</h1>
+      <p class="kn-sub" data-clock></p>
+      <div class="kn-status"><div class="kn-chip" id="pcSt"></div><div class="kn-chip" id="rpiSt"></div></div>
+      <button class="kn-hero-edit" type="button" data-home-image>${icon('image')}${t('Imagen de portada')}</button>
+    </div>
+  </section>`
+}
+
+function sectionCardHTML(sec, n) {
+  const count = inSection(sec.name).length
+  const art = sec.image ? pictureHTML(sec.image, 'kn-pic') : collageHTML(sec.name, sec.color)
+  return `<div class="kn-sw" data-drag data-sec="${esc(sec.name)}" style="--n:${n}">
+    <a class="kn-sec" href="${secHref(sec.name)}" style="--acc:${sec.color}" draggable="false">
+      <span class="kn-sec-art">${art}</span>
+      <span class="kn-sec-tx"><b>${esc(sec.name)}<small>${count}</small></b>${sec.sub ? `<span>${esc(sec.sub)}</span>` : ''}</span>
+    </a>
+    <button class="kn-pen" type="button" data-sec-edit="${esc(sec.name)}" aria-label="${t('Editar sección')}" title="${t('Editar sección')}">${icon('edit')}</button>
+  </div>`
+}
+
+const label = (text, count, extra = '') => `<div class="kn-lbl"><span class="kn-lbl-name">${esc(text)}</span>${count === '' ? '' : `<em>${count}</em>`}<i></i>${extra}</div>`
+
+function homeHTML() {
+  const q = norm(query)
+  let body = `<label class="kn-search" id="finder">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>
+      <input id="search" placeholder="${t('Buscar')}" value="${esc(query)}" autocomplete="off" spellcheck="false" aria-label="${t('Buscar servicios')}">
+      <span class="finder-hint" aria-hidden="true">${t('abrir')} <kbd>↵</kbd></span>
+    </label>`
+  let n = 0
+  if (q && !editing) {
+    const hits = state.services.filter((s) => isCard(s) && [s.name, s.desc, serviceWhere(s), s.category, s.group].some((v) => norm(v).includes(q)))
+    body += hits.length
+      ? `<div class="kn-cards">${hits.map((s) => cardHTML(s, n++)).join('')}</div>`
+      : `<p class="kn-empty">${t('Nada coincide con «{0}».', query.trim())}</p>`
+    return heroHomeHTML() + `<main class="kn-main">${body}</main>`
+  }
+  const byId = new Map(state.services.map((s) => [s.id, s]))
+  const pins = (state.layout?.pinned ?? []).map((id) => byId.get(id)).filter((s) => s && isCard(s))
+  if (pins.length) {
+    body += `<section class="kn-block">${label(t('Fijados'), pins.length)}<div class="kn-pins" data-zone="pins">${pins.map((s) => `
+      <div class="kn-pw" data-drag data-id="${s.id}">
+        <a class="kn-pin ${s.up ? 'up' : 'down'}" href="${esc(cardHref(s))}"${s.embed ? '' : ' target="_blank" rel="noopener"'} data-id="${s.id}" draggable="false" style="--acc:${sectionNamed(catOf(s))?.color ?? 'var(--kw-accent)'}">
+          <span class="tile-icon kn-pin-ico" style="--h:${hue(s.name)}">${iconHTML(s)}</span><span class="kn-pin-name">${esc(s.name)}</span><i></i></a>
+        <button class="kn-unpin" type="button" data-unpin="${s.id}" aria-label="${t('Quitar de fijados')}" title="${t('Quitar de fijados')}">${icon('x')}</button>
+      </div>`).join('')}</div></section>`
+  }
+  // -- Cards with no section: on the home page, with no title.
+  const loose = state.services.filter((s) => isCard(s) && !catOf(s))
+  if (loose.length || editing) {
+    body += `<section class="kn-block kn-grp" data-cat="" data-group=""><div class="kn-cards" data-zone="cards">${loose.map((s) => cardHTML(s, n++)).join('')}${editing ? addCardHTML('', '') : ''}</div></section>`
+  }
+  const secs = sections()
+  body += `<section class="kn-block">${label(t('Secciones'), secs.length)}<div class="kn-sections" data-zone="sections">${secs.map((s) => sectionCardHTML(s, n++)).join('')}</div>
+    ${editing ? `<button class="kn-new" type="button" data-new-section>${icon('plus')}${t('Nueva sección')}</button>` : ''}</section>`
+  if (!secs.length && !loose.length && !editing) body += `<p class="kn-empty">${t('Todavía no hay servicios. Pulsa el lápiz para añadir uno.')}</p>`
+  return heroHomeHTML() + `<main class="kn-main">${body}</main>`
+}
+
+const addCardHTML = (cat, group) => `<div class="kn-cw add"><button class="kn-card kn-add" type="button" data-add data-cat="${esc(cat)}" data-group="${esc(group)}">${icon('plus')}<span>${t('Añadir')}</span></button></div>`
+
+function sectionHTML(sec) {
+  const list = inSection(sec.name)
+  const groups = groupsOf(list, sec.name)
+  let n = 0
+  const named = groups.filter(Boolean)
+  const blocks = groups.map((g) => {
+    const items = list.filter((s) => norm(groupOf(s)) === norm(g))
+    if (!g && !items.length && named.length && !editing) return ''
+    const gi = named.indexOf(g)
+    const tools = editing && g ? `<span class="kn-lbl-tools">
+        <button type="button" data-grp-move="-1" title="${t('Subir')}" aria-label="${t('Subir')}"${gi === 0 ? ' disabled' : ''}>${icon('up')}</button>
+        <button type="button" data-grp-move="1" title="${t('Bajar')}" aria-label="${t('Bajar')}"${gi === named.length - 1 ? ' disabled' : ''}>${icon('down')}</button>
+        <button type="button" data-grp-del title="${t('Quitar categoría')}" aria-label="${t('Quitar categoría')}">${icon('x')}</button></span>` : ''
+    const head = g
+      ? `<div class="kn-lbl"><span class="kn-lbl-name"${editing ? ` contenteditable="plaintext-only" spellcheck="false" title="${t('Clic para renombrar')}"` : ''}>${esc(g)}</span><em>${items.length}</em><i></i>${tools}</div>`
+      : ''
+    return `<section class="kn-block kn-grp" data-cat="${esc(sec.name)}" data-group="${esc(g)}">${head}
+      <div class="kn-cards" data-zone="cards">${items.map((s) => cardHTML(s, n++)).join('')}${editing ? addCardHTML(sec.name, g) : ''}</div></section>`
+  }).join('')
+  const art = sec.image ? pictureHTML(sec.image, 'kn-hero-img') : `<div class="kn-hero-img">${collageHTML(sec.name, sec.color)}</div>`
+  return `<section class="kn-hero kn-page" style="--acc:${sec.color}">${art}
+      <div class="kn-hero-in"><h1>${esc(sec.name)}</h1>${sec.sub ? `<p class="kn-sub">${esc(sec.sub)}</p>` : ''}
+        <button class="kn-hero-edit" type="button" data-sec-edit="${esc(sec.name)}">${icon('edit')}${t('Editar sección')}</button></div>
+    </section>
+    <main class="kn-main" style="--acc:${sec.color}">${blocks || `<p class="kn-empty">${t('Esta sección está vacía. Pulsa el lápiz para añadir algo.')}</p>`}
+      ${editing ? `<button class="kn-new" type="button" data-new-group>${icon('plus')}${t('Nueva categoría')}</button>` : ''}</main>`
+}
+
+function frameHTML(s) {
+  return `<iframe class="kn-frame" src="${esc(serviceUrl(s))}" title="${esc(s.name)}" allow="clipboard-read; clipboard-write; fullscreen"></iframe>`
+}
+
+function renderCrumb(r, s) {
+  const el = $('#crumb')
+  let html = ''
+  if (r.sec && s) html = `<a href="${secHref(r.sec.name)}" style="--acc:${r.sec.color}">${esc(r.sec.name)}</a><span>/</span><b>${esc(s.name)}</b>`
+  else if (r.sec) html = `<a href="#/">${t('Inicio')}</a><span>/</span><b>${esc(r.sec.name)}</b>`
+  el.hidden = !html
+  if (el.innerHTML !== html) el.innerHTML = html
+}
+
+function renderView() {
+  // -- Mid-drag the cards are being moved by hand: a state update waits until it ends.
+  if (drag?.started) return
+  const r = route()
+  const framed = r.sec && r.id ? state.services.find((x) => x.id === r.id) : null
+  renderCrumb(r, framed)
+  document.body.classList.toggle('framed', !!framed)
+  const view = $('#view')
+  const key = JSON.stringify([location.hash, editing, editing ? '' : norm(query), atHome(), lang, state.layout, newGroups.get(norm(r.sec?.name ?? '')) ?? [],
+    state.services.map((s) => [s.id, s.name, s.kind, s.mode, s.slug, s.url, s.icon, s.image, s.desc, s.embed, s.localUrl, catOf(s), s.group, favKey(s), hasProgram(s)])])
+  if (key === viewKey) {
+    // -- Only the state of what's on screen.
+    for (const s of state.services) {
+      for (const card of view.querySelectorAll(`a.kn-card[data-id="${s.id}"]`)) {
+        card.className = cardClass(s) + (card.classList.contains('first') ? ' first' : '')
+        const line = card.querySelector('.kn-line')
+        const text = busyText(s) || (s.up ? whereLine(s) : t('Apagado'))
+        if (line && line.textContent !== text) line.textContent = text
+        retryFavicon(s, card)
+      }
+      for (const pin of view.querySelectorAll(`a.kn-pin[data-id="${s.id}"]`)) pin.className = `kn-pin ${s.up ? 'up' : 'down'}`
+    }
+    renderStatus()
+    return
+  }
+  // -- The search box keeps its focus and caret while the results are drawn again.
+  const focused = document.activeElement?.id === 'search' ? $('#search').selectionStart : null
+  viewKey = key
+  favRetried.clear()
+  if (framed) {
+    const frame = view.querySelector('iframe.kn-frame')
+    // -- The same page already open: not loaded again (a state update mustn't reload it).
+    if (!frame || frame.getAttribute('src') !== serviceUrl(framed)) view.innerHTML = frameHTML(framed)
+  } else {
+    view.innerHTML = r.sec ? sectionHTML(r.sec) : homeHTML()
+  }
+  armFavicons(view)
+  if (r.home && norm(query)) view.querySelector('a.kn-card[data-id]')?.classList.add('first')
+  if (focused !== null && $('#search')) {
+    $('#search').focus()
+    $('#search').setSelectionRange(focused, focused)
+  }
+  tickClock()
+  renderStatus()
+}
+
+function tickClock() {
+  const el = $('[data-clock]')
+  if (!el) return
+  const text = new Date().toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+  el.textContent = text.charAt(0).toUpperCase() + text.slice(1)
+}
+setInterval(tickClock, 20_000)
+
+// ── the top bar ─────────────────────────────────────────────────────
+
+const kdesktop = () => state?.services.find((s) => s.kind === 'kdesktop')
+
+function renderTop() {
+  const kd = kdesktop()
+  const kdBox = $('#kd')
+  const kdHtml = kd
+    ? `<button class="kn-kd" id="kdBtn" type="button" aria-haspopup="menu"><img src="${esc(iconSrc(kd))}" alt=""><span class="kn-kd-name">K-Desktop</span><span class="kn-dot"></span></button>`
+    : editing ? `<button class="kn-kd add" type="button" data-add-kd>${icon('plus')}<span class="kn-kd-name">K-Desktop</span></button>` : ''
+  if (kdBox.innerHTML !== kdHtml) kdBox.innerHTML = kdHtml
+  const where = $('#where')
+  where.hidden = !state.pcLan
+  const home = atHome()
+  where.className = `kn-where ${home ? 'home' : 'away'}`
+  where.innerHTML = `<span class="kn-dot"></span><span>${home ? t('En casa') : t('Fuera')}</span><small>${whereMode === 'auto' ? t('auto') : t('fijado')}</small>`
+  where.title = home
+    ? t('Los servicios del PC se abren por la red de casa ({0}). Clic para abrirlos por {1}.', state.pcLan, location.hostname)
+    : t('Los servicios se abren por {0}. Clic para abrirlos por la red de casa.', location.hostname)
+  $('#editToggle').hidden = editing
+  $('#editDone').hidden = !editing
+}
+
+/** The K-Desktop button's menu: open it, its programs (open / close), wake the PC. */
+function kdMenu() {
+  const kd = kdesktop()
+  if (!kd) return
+  const st = pcStatus()
+  const paired = !!state.kdesktop?.paired
+  const items = [{ go: () => window.open(openUrl(kd), '_blank', 'noopener'), icon: 'open', label: t('Abrir K-Desktop') }]
+  for (const s of state.services.filter((x) => isCard(x) && hasProgram(x))) {
+    if (s.up && s.closeCmd) items.push({ go: () => program(s, 'close'), icon: 'stop', label: t('Cerrar {0}', s.name), cls: 'danger', disabled: !paired })
+    else if (!s.up && s.openCmd) items.push({ go: () => program(s, 'open'), icon: 'play', label: t('Abrir {0}', s.name), cls: 'accent', disabled: !paired || (!state.pc.online && !state.rpi.online) })
+  }
+  if (canWake()) items.push({ go: wake, icon: 'power', label: t('Encender el PC'), cls: 'accent' })
+  if (editing) items.push({ go: () => editService(kd), icon: 'edit', label: t('Editar K-Desktop') })
+  const r = $('#kdBtn').getBoundingClientRect()
+  popMenu(r.right, r.bottom + 6, `<b>K-Desktop</b><span>PC: ${esc(st.text)}${paired ? '' : ` · ${t('sin emparejar')}`}</span>`, items, { alignRight: true })
+}
+
+// ── layout: order, sections, groups, dragging ───────────────────────
+
+/** Saves the order, sections and groups of the cards as they are in `next` (shown at once, then confirmed). */
+async function saveOrder(next, okText = '') {
   const prev = state.services
   state = { ...state, services: next }
   render()
   try {
-    await api('api/services/order', { method: 'POST', body: { items: next.map((s) => ({ id: s.id, category: s.category ?? '' })) } })
+    await api('api/services/order', { method: 'POST', body: { items: next.map((s) => ({ id: s.id, category: s.category ?? '', group: s.group ?? '' })) } })
     if (okText) toast('ok', okText)
   } catch (err) {
     state = { ...state, services: prev }
@@ -516,91 +771,126 @@ async function saveLayout(next, okText = '') {
   }
 }
 
-/** A category up or down: the tiles are reordered in blocks (no category first, then each category in the new order). */
-function moveCategory(cat, dir) {
-  const cats = categories()
-  const i = cats.indexOf(cat), j = i + dir
-  if (i < 0 || j < 0 || j >= cats.length) return
-  ;[cats[i], cats[j]] = [cats[j], cats[i]]
-  const list = state.services
-  saveLayout([...list.filter((s) => !catOf(s)), ...cats.flatMap((c) => list.filter((s) => catOf(s) === c))])
+/** Saves the layout (sections, pinned, home picture): shown at once, then confirmed by the server. */
+async function saveLayoutData(next, okText = '') {
+  const prev = state.layout
+  state = { ...state, layout: next }
+  render()
+  try {
+    await api('api/layout', { method: 'PUT', body: next })
+    if (okText) toast('ok', okText)
+    return true
+  } catch (err) {
+    state = { ...state, layout: prev }
+    render()
+    toast('error', t('No se pudo guardar'), err.message)
+    return false
+  }
+}
+/** The layout with every section listed (in the order on screen), ready to change and save. */
+const fullLayout = () => ({
+  sections: sections().map(({ name, sub, image, accent }) => ({ name, sub, image, accent })),
+  pinned: [...(state.layout?.pinned ?? [])],
+  home: { image: state.layout?.home?.image ?? '' },
+})
+
+function togglePin(id, on) {
+  const L = fullLayout()
+  L.pinned = on ? [...L.pinned.filter((x) => x !== id), id] : L.pinned.filter((x) => x !== id)
+  return saveLayoutData(L)
 }
 
-function renameCategory(old, name) {
+/** A group up or down inside its section: its cards are reordered in blocks. */
+function moveGroup(sec, group, dir) {
+  const list = inSection(sec)
+  const groups = groupsOf(list, sec).filter(Boolean)
+  const i = groups.findIndex((g) => norm(g) === norm(group)), j = i + dir
+  if (i < 0 || j < 0 || j >= groups.length) return
+  ;[groups[i], groups[j]] = [groups[j], groups[i]]
+  const order = ['', ...groups]
+  const sorted = order.flatMap((g) => list.filter((s) => norm(groupOf(s)) === norm(g)))
+  // -- Saved in place: the cards of the other sections keep theirs.
+  const ids = new Set(sorted.map((s) => s.id))
+  let k = 0
+  saveOrder(state.services.map((s) => (ids.has(s.id) ? sorted[k++] : s)))
+  const fresh = newGroups.get(norm(sec))
+  if (fresh) newGroups.set(norm(sec), groups.filter((g) => fresh.some((f) => norm(f) === norm(g))))
+}
+
+function renameGroup(sec, old, name) {
   name = String(name).trim().replace(/\s+/g, ' ').slice(0, 40)
   if (!name || name === old) return render()
+  const fresh = newGroups.get(norm(sec))
+  if (fresh?.some((g) => g === old)) newGroups.set(norm(sec), fresh.map((g) => (g === old ? name : g)))
+  const list = inSection(sec)
   // -- The same name as another one (but for upper case): they merge.
-  name = categories().find((c) => c !== old && norm(c) === norm(name)) ?? name
-  if (collapsed.delete(old)) { collapsed.add(name); saveCollapsed() }
-  saveLayout(state.services.map((s) => (catOf(s) === old ? { ...s, category: name } : s)), t('Categoría renombrada'))
+  name = groupsOf(list, sec).find((g) => g !== old && norm(g) === norm(name)) ?? name
+  if (!list.some((s) => groupOf(s) === old)) return (viewKey = '', render())
+  saveOrder(state.services.map((s) => (norm(catOf(s)) === norm(sec) && groupOf(s) === old ? { ...s, group: name } : s)), t('Categoría renombrada'))
 }
 
-/** Folds or unfolds a category in place (no re-render) and remembers it. */
-function toggleFold(sec) {
-  const cat = sec.dataset.cat
-  const closed = !sec.classList.contains('closed')
-  if (closed) collapsed.add(cat)
-  else collapsed.delete(cat)
-  saveCollapsed()
-  // -- Clipped only while it moves, so the tiles' hover shadow isn't cut the rest of the time.
-  sec.classList.add('folding')
-  clearTimeout(sec._fold)
-  sec._fold = setTimeout(() => sec.classList.remove('folding'), 350)
-  sec.classList.toggle('closed', closed)
-  sec.querySelector('.cat-title').setAttribute('aria-expanded', String(!closed))
+async function removeGroup(sec, group) {
+  const list = inSection(sec).filter((s) => groupOf(s) === group)
+  const fresh = newGroups.get(norm(sec))
+  if (fresh) newGroups.set(norm(sec), fresh.filter((g) => g !== group))
+  if (!list.length) return (viewKey = '', render())
+  const yes = await confirmSheet({ title: t('¿Quitar la categoría {0}?', group), text: t('Sus {0} tarjetas se quedan en la sección, sin categoría.', list.length), ok: t('Quitar') })
+  if (!yes) return
+  saveOrder(state.services.map((s) => (norm(catOf(s)) === norm(sec) && groupOf(s) === group ? { ...s, group: '' } : s)))
 }
 
-/** The order and category each tile has on the screen right now. */
-function placedOnScreen() {
-  return [...document.querySelectorAll('#services .tile-wrap[data-id]')].map((w) => ({ id: w.dataset.id, category: w.closest('.cat')?.dataset.cat ?? '' }))
+function newGroup(sec) {
+  const { el, close } = openSheet(`
+    <h2>${t('Nueva categoría')}</h2>
+    <form novalidate autocomplete="off"><label class="field"><span>${t('Nombre')}</span><input name="name" maxlength="40" placeholder="${t('Guías')}" required></label>
+    <div class="sheet-buttons"><button class="btn" type="button" data-cancel>${t('Cancelar')}</button><button class="btn primary" type="submit">${t('Crear')}</button></div></form>`)
+  const form = $('form', el)
+  setTimeout(() => form.elements.namedItem('name').focus(), 200)
+  $('[data-cancel]', el).onclick = close
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    const name = form.elements.namedItem('name').value.trim().replace(/\s+/g, ' ').slice(0, 40)
+    if (!name) return
+    newGroups.set(norm(sec), [...(newGroups.get(norm(sec)) ?? []), name])
+    close()
+    viewKey = ''
+    render()
+  }
 }
 
+// -- Dragging: cards (between groups and sections on screen), pinned cards and sections, each in its own kind of zone.
 let drag = null
 let dragEndedAt = 0
 
 function dragStart(x, y) {
-  const { wrap } = drag
-  const r = wrap.getBoundingClientRect()
-  const ghost = wrap.cloneNode(true)
-  ghost.className = 'tile-wrap drag-ghost'
+  const { item } = drag
+  const r = item.getBoundingClientRect()
+  const ghost = item.cloneNode(true)
+  ghost.className = `${item.className} kn-ghost`
   ghost.style.width = `${r.width}px`
   ghost.style.height = `${r.height}px`
   document.body.append(ghost)
-  drag = { ...drag, started: true, ghost, dx: x - r.left, dy: y - r.top, home: wrap.parentElement, spacer: null }
-  wrap.classList.add('dragging')
+  drag = { ...drag, started: true, ghost, dx: x - r.left, dy: y - r.top, zone: item.closest('[data-zone]').dataset.zone }
+  item.classList.add('kn-dragging')
   document.body.classList.add('is-dragging')
   navigator.vibrate?.(10)
   dragMove(x, y)
 }
 
 function dragMove(x, y) {
-  const { ghost, wrap } = drag
-  ghost.style.transform = `translate(${x - drag.dx}px, ${y - drag.dy}px) scale(1.06)`
+  const { ghost, item, zone } = drag
+  ghost.style.transform = `translate(${x - drag.dx}px, ${y - drag.dy}px) scale(1.04)`
   const under = document.elementFromPoint(x, y)
-  const section = under?.closest('#services .cat')
-  if (!section) return
-  const grid = section.querySelector('.grid')
-  // -- Where it goes: before the first tile of that category that comes after the pointer (reading order), or at
-  // -- its end (before its «Añadir»). The tile being dragged doesn't count.
-  const items = [...grid.querySelectorAll('.tile-wrap[data-id]:not(.dragging)')]
-  const before = items.find((c) => {
-    const r = c.getBoundingClientRect()
-    return y < r.top || (y <= r.bottom && x < r.left + r.width / 2)
-  }) ?? grid.querySelector('.tile.add')
-  if (wrap.parentElement !== grid || wrap.nextElementSibling !== before) {
-    // -- Out of its own category, it leaves a gap there of its size: that category doesn't shrink, so nothing below
-    // -- moves under the pointer (that's what made it jump). Back home, the gap goes.
-    if (grid !== drag.home && !drag.spacer) {
-      drag.spacer = document.createElement('div')
-      drag.spacer.className = 'tile-wrap drag-spacer'
-      drag.home.insertBefore(drag.spacer, wrap)
-    } else if (grid === drag.home && drag.spacer) {
-      drag.spacer.remove()
-      drag.spacer = null
-    }
-    grid.insertBefore(wrap, before)
+  const box = under?.closest(`[data-zone="${zone}"]`) ?? under?.closest('.kn-grp')?.querySelector(`[data-zone="${zone}"]`)
+  if (box) {
+    // -- Before the first item after the pointer (reading order), or at the end (before its «Añadir»).
+    const items = [...box.querySelectorAll(':scope > [data-drag]:not(.kn-dragging)')]
+    const before = items.find((c) => {
+      const r = c.getBoundingClientRect()
+      return y < r.top || (y <= r.bottom && x < r.left + r.width / 2)
+    }) ?? box.querySelector(':scope > .add')
+    if (item.parentElement !== box || item.nextElementSibling !== before) box.insertBefore(item, before)
   }
-  // -- Near the top or the bottom of the window: it scrolls.
   const edge = 70
   if (y < edge) scrollBy(0, -12)
   else if (y > innerHeight - edge) scrollBy(0, 12)
@@ -614,25 +904,44 @@ function dragEnd(cancelled = false) {
   if (!d.started) return
   dragEndedAt = Date.now()
   d.ghost.remove()
-  d.spacer?.remove()
-  d.wrap.classList.remove('dragging')
+  d.item.classList.remove('kn-dragging')
   document.body.classList.remove('is-dragging')
-  // -- The tiles were moved by hand: drawn again from the state (with the new layout, or as they were).
-  tilesKey = ''
+  viewKey = ''
   if (cancelled) return render()
-  const placed = placedOnScreen()
-  const sig = (arr) => arr.map((p) => `${p.id}|${p.category}`).join()
-  if (sig(placed) === sig(state.services.map((s) => ({ id: s.id, category: catOf(s) })))) return render()
+  const view = $('#view')
+  if (d.zone === 'pins') {
+    const L = fullLayout()
+    L.pinned = [...view.querySelectorAll('[data-zone="pins"] [data-drag]')].map((e) => e.dataset.id)
+    return saveLayoutData(L)
+  }
+  if (d.zone === 'sections') {
+    const order = [...view.querySelectorAll('[data-zone="sections"] [data-drag]')].map((e) => e.dataset.sec)
+    const L = fullLayout()
+    L.sections = order.map((n) => L.sections.find((x) => x.name === n)).filter(Boolean)
+    return saveLayoutData(L)
+  }
+  // -- Cards: the ones on screen take the places they had in the list, in their new order, section and group.
+  const placed = [...view.querySelectorAll('[data-zone="cards"] [data-drag]')].map((e) => {
+    const grp = e.closest('.kn-grp')
+    return { id: e.dataset.id, category: grp.dataset.cat, group: grp.dataset.group }
+  })
   const byId = new Map(state.services.map((s) => [s.id, s]))
-  saveLayout(placed.map((p) => ({ ...byId.get(p.id), category: p.category })).filter((s) => s.id))
+  const ids = new Set(placed.map((p) => p.id))
+  const moved = placed.map((p) => ({ ...byId.get(p.id), category: p.category, group: p.group }))
+  let k = 0
+  const next = state.services.map((s) => (ids.has(s.id) ? moved[k++] : s))
+  const sig = (arr) => arr.map((s) => `${s.id}|${catOf(s)}|${groupOf(s)}`).join()
+  if (sig(next) === sig(state.services)) return render()
+  saveOrder(next)
 }
 
 // -- Mouse: dragging starts after a few pixels. Finger: hold a moment, then drag (a quick swipe still scrolls).
 document.addEventListener('pointerdown', (e) => {
   if (!editing || e.pointerType === 'touch' || e.button !== 0) return
-  const wrap = e.target.closest('#services .tile-wrap[data-id]')
-  if (!wrap) return
-  drag = { wrap, x0: e.clientX, y0: e.clientY, started: false }
+  if (e.target.closest('button, [contenteditable]')) return
+  const item = e.target.closest('#view [data-drag]')
+  if (!item) return
+  drag = { item, x0: e.clientX, y0: e.clientY, started: false }
 })
 document.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerType === 'touch') return
@@ -645,69 +954,58 @@ document.addEventListener('pointermove', (e) => {
 document.addEventListener('pointerup', (e) => e.pointerType !== 'touch' && dragEnd())
 document.addEventListener('touchstart', (e) => {
   if (!editing || e.touches.length !== 1) return
-  const wrap = e.target.closest('#services .tile-wrap[data-id]')
-  if (!wrap) return
-  const t = e.touches[0]
-  drag = { wrap, x0: t.clientX, y0: t.clientY, started: false, timer: setTimeout(() => drag && dragStart(drag.x0, drag.y0), 300) }
+  if (e.target.closest('button, [contenteditable]')) return
+  const item = e.target.closest('#view [data-drag]')
+  if (!item) return
+  const p = e.touches[0]
+  drag = { item, x0: p.clientX, y0: p.clientY, started: false, timer: setTimeout(() => drag && dragStart(drag.x0, drag.y0), 300) }
 }, { passive: true })
 document.addEventListener('touchmove', (e) => {
   if (!drag) return
-  const t = e.touches[0]
+  const p = e.touches[0]
   if (!drag.started) {
     // -- It moved before the hold: it's a scroll, not a drag.
-    if (Math.hypot(t.clientX - drag.x0, t.clientY - drag.y0) > 10) { clearTimeout(drag.timer); drag = null }
+    if (Math.hypot(p.clientX - drag.x0, p.clientY - drag.y0) > 10) { clearTimeout(drag.timer); drag = null }
     return
   }
   e.preventDefault()
-  dragMove(t.clientX, t.clientY)
+  dragMove(p.clientX, p.clientY)
 }, { passive: false })
 document.addEventListener('touchend', () => dragEnd())
 document.addEventListener('touchcancel', () => dragEnd(true))
-// -- The browser's own dragging (of a link or its icon image) would steal the pointer: never on the tiles.
-document.addEventListener('dragstart', (e) => e.target.closest?.('#services') && e.preventDefault())
+// -- The browser's own dragging (of a link or its image) would steal the pointer: never on the cards.
+document.addEventListener('dragstart', (e) => e.target.closest?.('#view') && e.preventDefault())
 addEventListener('keydown', (e) => e.key === 'Escape' && drag?.started && dragEnd(true))
 
-// -- Categories in edit mode: renamed by clicking their name, moved with their arrows.
+// -- Groups in edit mode: renamed by clicking their name, moved with their arrows.
 document.addEventListener('keydown', (e) => {
-  const el = e.target.closest?.('#services .cat-name[contenteditable]')
+  const el = e.target.closest?.('#view .kn-lbl-name[contenteditable]')
   if (!el) return
   if (e.key === 'Enter') { e.preventDefault(); el.blur() }
-  if (e.key === 'Escape') { el.textContent = el.closest('.cat').dataset.cat; el.blur() }
+  if (e.key === 'Escape') { el.textContent = el.closest('.kn-grp').dataset.group; el.blur() }
 })
 document.addEventListener('focusout', (e) => {
-  const el = e.target.closest?.('#services .cat-name[contenteditable]')
-  if (el && editing) renameCategory(el.closest('.cat').dataset.cat, el.textContent)
-})
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('#services [data-cat-move]')
-  if (b) moveCategory(b.closest('.cat').dataset.cat, Number(b.dataset.catMove))
-  const f = e.target.closest('#services [data-fold]')
-  if (f && !editing) toggleFold(f.closest('.cat'))
-})
-document.addEventListener('keydown', (e) => {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('#services [data-fold]')) {
-    e.preventDefault()
-    toggleFold(e.target.closest('.cat'))
-  }
+  const el = e.target.closest?.('#view .kn-lbl-name[contenteditable]')
+  if (!el || !editing) return
+  const grp = el.closest('.kn-grp')
+  renameGroup(grp.dataset.cat, grp.dataset.group, el.textContent)
 })
 
 function render() {
   if (!state) return
-  renderPc()
-  renderRpi()
-  renderServices()
   document.body.classList.toggle('editing', editing)
-  $('#editTools').hidden = !editing
+  renderTop()
+  renderView()
 }
 
 // -- The «Encendiendo… 0:23» counter moves on its own.
-setInterval(() => state?.pc.waking && renderPc(), 1000)
+setInterval(() => state?.pc.waking && renderStatus(), 1000)
 
 // ── state from the server ───────────────────────────────────────────
 
 function applyState(next) {
   const prev = state
-  state = next
+  state = { ...next, layout: next.layout ?? prev?.layout ?? { sections: [], pinned: [] } }
   if (prev) {
     if (prev.pc.waking && !next.pc.waking && next.pc.online) toast('ok', t('PC encendido'), t('Ya responde por WireGuard'))
     if (!prev.pc.wakeTimedOut && next.pc.wakeTimedOut) toast('error', t('El PC no ha respondido'), t('¿Está activado Wake-on-LAN en su tarjeta de red?'))
@@ -751,8 +1049,6 @@ async function wake() {
   }
 }
 
-// ── a service's program (K-Desktop commands) ────────────────────────
-
 async function program(s, what) {
   try {
     const r = await api(`api/services/${s.id}/${what}`, { method: 'POST', body: {} })
@@ -764,34 +1060,42 @@ async function program(s, what) {
   }
 }
 
-// ── the menu of a tile: right click on a computer, long press on a phone ──
+// ── the menu of a card: right click on a computer, long press on a phone ──
 
 /** What can be done with a service right now. */
 function menuItems(s) {
   const pcOff = s.target === 'pc' && !state.pc.online
-  const canWake = state.rpi.online
   const paired = !!state.kdesktop?.paired
   const items = []
-  if (s.up || !pcOff) items.push({ go: 'web', icon: 'open', label: t('Abrir la web'), sub: serviceWhere(s) })
+  if (s.up || !pcOff) {
+    items.push({ go: 'web', icon: 'open', label: s.embed ? t('Abrir aquí') : t('Abrir la web'), sub: whereLine(s) })
+    if (s.embed) items.push({ go: 'tab', icon: 'open', label: t('Abrir en una pestaña'), sub: serviceWhere(s) })
+  }
   if (s.openCmd && !s.up) {
     if (!paired) items.push({ go: 'open', icon: 'play', label: t('Abrir programa'), sub: t('Falta emparejar el hub con K-Desktop'), disabled: true })
-    else if (pcOff) items.push({ go: 'open', icon: 'power', label: t('Encender y abrir'), sub: canWake ? t('Enciende el PC y abre el programa') : t('La Raspberry no está conectada'), cls: 'accent', disabled: !canWake })
+    else if (pcOff) items.push({ go: 'open', icon: 'power', label: t('Encender y abrir'), sub: state.rpi.online ? t('Enciende el PC y abre el programa') : t('La Raspberry no está conectada'), cls: 'accent', disabled: !state.rpi.online })
     else items.push({ go: 'open', icon: 'play', label: t('Abrir programa'), sub: t('Con su comando de K-Desktop'), cls: 'accent' })
   }
   if (s.closeCmd && s.up) {
     items.push({ go: 'close', icon: 'stop', label: t('Cerrar programa'), sub: paired ? t('Con su comando de K-Desktop') : t('Falta emparejar el hub con K-Desktop'), cls: 'danger', disabled: !paired })
   }
-  if (pcOff && !s.openCmd) items.push({ go: 'wake', icon: 'power', label: t('Encender el PC'), sub: canWake ? '' : t('La Raspberry no está conectada'), cls: 'accent', disabled: !canWake })
+  if (pcOff && !s.openCmd) items.push({ go: 'wake', icon: 'power', label: t('Encender el PC'), sub: state.rpi.online ? '' : t('La Raspberry no está conectada'), cls: 'accent', disabled: !state.rpi.online })
+  const pinned = (state.layout?.pinned ?? []).includes(s.id)
+  items.push({ go: 'pin', icon: 'pin', label: pinned ? t('Quitar de fijados') : t('Fijar en el inicio') })
   return items
 }
 
 function doMenu(s, go) {
-  if (go === 'web') window.open(serviceUrl(s), '_blank', 'noopener')
+  if (go === 'web') {
+    if (s.embed) location.hash = cardHref(s)
+    else window.open(openUrl(s), '_blank', 'noopener')
+  } else if (go === 'tab') window.open(serviceUrl(s), '_blank', 'noopener')
   else if (go === 'wake') wake()
+  else if (go === 'pin') togglePin(s.id, !(state.layout?.pinned ?? []).includes(s.id))
   else program(s, go)
 }
 
-const stateText = (s) => (busyOf(s) ? tileWhere(s) : s.up ? t('En marcha') : s.target === 'pc' && !state.pc.online ? t('El PC está apagado') : t('Cerrado'))
+const stateText = (s) => (busyOf(s) ? busyText(s) : s.up ? t('En marcha') : s.target === 'pc' && !state.pc.online ? t('El PC está apagado') : t('Cerrado'))
 
 /** Phone: the menu comes up from the bottom. */
 function menuSheet(s) {
@@ -810,23 +1114,21 @@ function menuSheet(s) {
   }))
 }
 
-/** Computer: a small menu where the pointer is. */
+/** A small menu at a point (or under a button): head and items { go(), icon, label, cls, disabled }. */
 let closeCtx = null
-
-function menuAt(s, x, y) {
+function popMenu(x, y, head, items, { alignRight = false } = {}) {
   closeCtx?.()
   const menu = document.createElement('div')
   menu.className = 'ctx'
   menu.setAttribute('role', 'menu')
-  menu.innerHTML = `<div class="ctx-head"><b>${esc(s.name)}</b><span>${esc(stateText(s))}</span></div>` +
-    menuItems(s).map((i) => `<button class="ctx-item ${i.cls ?? ''}" type="button" role="menuitem" data-go="${i.go}" ${i.disabled ? 'disabled' : ''}>
+  menu.innerHTML = `<div class="ctx-head">${head}</div>` +
+    items.map((i, n) => `<button class="ctx-item ${i.cls ?? ''}" type="button" role="menuitem" data-n="${n}" ${i.disabled ? 'disabled' : ''}>
       ${icon(i.icon)}<span>${esc(i.label)}</span></button>`).join('')
   document.body.append(menu)
-  // -- Next to the pointer, but always inside the window.
   const { width, height } = menu.getBoundingClientRect()
-  menu.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`
+  const left = alignRight ? x - width : x
+  menu.style.left = `${Math.max(8, Math.min(left, innerWidth - width - 8))}px`
   menu.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`
-
   const close = () => {
     menu.remove()
     document.removeEventListener('pointerdown', outside, true)
@@ -836,7 +1138,7 @@ function menuAt(s, x, y) {
     removeEventListener('blur', close)
     closeCtx = null
   }
-  const outside = (e) => !menu.contains(e.target) && close()
+  const outside = (e) => !menu.contains(e.target) && !e.target.closest('#kdBtn') && close()
   const key = (e) => e.key === 'Escape' && close()
   document.addEventListener('pointerdown', outside, true)
   document.addEventListener('keydown', key)
@@ -844,11 +1146,15 @@ function menuAt(s, x, y) {
   addEventListener('resize', close)
   addEventListener('blur', close)
   closeCtx = close
-  menu.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+  menu.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => {
     close()
-    doMenu(s, b.dataset.go)
+    items[Number(b.dataset.n)].go()
   }))
   menu.querySelector('.ctx-item:not([disabled])')?.focus()
+}
+
+function menuAt(s, x, y) {
+  popMenu(x, y, `<b>${esc(s.name)}</b><span>${esc(stateText(s))}</span>`, menuItems(s).map((i) => ({ ...i, go: () => doMenu(s, i.go) })))
 }
 
 // -- Long press on a phone (iOS doesn't send «contextmenu» for it): 500 ms without moving.
@@ -856,15 +1162,16 @@ let press = null
 // -- When a long press opened the menu: the «contextmenu» and the click that come right after are ignored.
 let pressOpened = 0
 const justPressed = () => Date.now() - pressOpened < 900
+const cardAt = (target) => target.closest('#view a.kn-card[data-id], #view a.kn-pin[data-id]')
 
 document.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' || editing) return
-  const tile = e.target.closest('.services a.tile[data-id]')
-  if (!tile) return
+  const card = cardAt(e.target)
+  if (!card) return
   press = {
     x: e.clientX, y: e.clientY,
     timer: setTimeout(() => {
-      const s = state.services.find((x) => x.id === tile.dataset.id)
+      const s = state.services.find((x) => x.id === card.dataset.id)
       if (!s) return
       pressOpened = Date.now()
       press = null
@@ -884,14 +1191,13 @@ document.addEventListener('pointermove', (e) => {
 })
 
 document.addEventListener('contextmenu', (e) => {
-  const tile = e.target.closest('.services a.tile[data-id]')
-  if (!tile) return
-  // -- Editing: holding a tile is for dragging it, not for the browser's link menu (Android).
+  const card = cardAt(e.target)
+  if (!card) return
+  // -- Editing: holding a card is for dragging it, not for the browser's link menu (Android).
   if (editing) return void e.preventDefault()
   e.preventDefault()
-  const s = state.services.find((x) => x.id === tile.dataset.id)
-  if (!s || justPressed()) return // -- the long press already opened it
-  // -- Android sends «contextmenu» on a long press too: a sheet there (once), the small menu with a mouse.
+  const s = state.services.find((x) => x.id === card.dataset.id)
+  if (!s || justPressed()) return
   if (e.pointerType === 'touch' || e.pointerType === 'pen' || e.sourceCapabilities?.firesTouchEvents) {
     cancelPress()
     pressOpened = Date.now()
@@ -904,67 +1210,73 @@ document.addEventListener('contextmenu', (e) => {
 function setEditing(on) {
   if (editing === on) return
   editing = on
-  const toggle = $('#editToggle')
-  toggle.setAttribute('aria-pressed', String(editing))
-  toggle.setAttribute('aria-label', editing ? t('Terminar') : t('Editar servicios'))
-  toggle.title = editing ? t('Terminar') : t('Editar')
-  // -- Editing shows every tile (the order is saved from the screen): the search is cleared and put away.
-  if (editing) setQuery('')
-  $('#finder').hidden = editing
+  // -- Editing shows every card (the order is saved from the screen): the search is cleared.
+  if (editing) query = ''
+  if (!editing) newGroups.clear()
+  viewKey = ''
   render()
 }
 
-// ── search (as in KobaWeb: typing anywhere searches, Enter opens the first one, Escape clears) ──
+// ── search (home page: typing anywhere searches, Enter opens the first one, Escape clears) ──
 
-function setQuery(v) {
-  $('#search').value = v
-  query = v
-  $('#searchClear').hidden = !v
-  if (state) renderServices()
-}
-$('#search').addEventListener('input', (e) => setQuery(e.target.value))
-$('#search').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    const first = $('#services a.tile[data-id]')
-    if (first) { e.preventDefault(); first.click() }
-  }
-  if (e.key === 'Escape') { setQuery(''); e.target.blur() }
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'search') return
+  query = e.target.value
+  renderView()
 })
-$('#searchClear').addEventListener('click', (e) => { e.preventDefault(); setQuery(''); $('#search').focus() })
 document.addEventListener('keydown', (e) => {
+  if (e.target.id === 'search') {
+    if (e.key === 'Enter') {
+      const first = $('#view a.kn-card[data-id]')
+      if (first) { e.preventDefault(); first.click() }
+    }
+    if (e.key === 'Escape') { query = ''; e.target.value = ''; renderView(); e.target.blur() }
+    return
+  }
   const a = document.activeElement
   if (editing || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName) || a?.isContentEditable) return
   if (document.querySelector('.sheet-back, .ctx')) return
-  if (e.key.length === 1 && e.key !== ' ') $('#search').focus()
+  if (e.key.length === 1 && e.key !== ' ' && $('#search')) $('#search').focus()
 })
 
-// -- Each tile's light follows the pointer.
+// -- Each card's light follows the pointer.
 document.addEventListener('pointermove', (e) => {
-  const t = e.target.closest?.('.services .tile')
-  if (!t || e.pointerType === 'touch') return
-  const r = t.getBoundingClientRect()
-  t.style.setProperty('--mx', `${e.clientX - r.left}px`)
-  t.style.setProperty('--my', `${e.clientY - r.top}px`)
+  const c = e.target.closest?.('#view .kn-card, #view .kn-sec')
+  if (!c || e.pointerType === 'touch') return
+  const r = c.getBoundingClientRect()
+  c.style.setProperty('--mx', `${e.clientX - r.left}px`)
+  c.style.setProperty('--my', `${e.clientY - r.top}px`)
 })
 
-// -- Edit mode ends with a click anywhere that isn't the services, their tools, an open sheet or menu, or Escape.
-document.addEventListener('click', (e) => {
-  if (editing && e.target.isConnected && !e.target.closest('#services, #editTools, #editToggle, #langSw, .sheet-back, .ctx, .toasts')) setEditing(false)
-})
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && editing && !document.querySelector('.sheet-back, .ctx')) setEditing(false)
+  if (e.key === 'Escape' && editing && !document.querySelector('.sheet-back, .ctx') && !e.target.closest?.('[contenteditable]')) setEditing(false)
 })
 
 document.addEventListener('click', (e) => {
-  // -- The click that ends a long press doesn't open the link.
   // -- The click that ends a long press or a drag doesn't open the link.
-  if ((justPressed() || Date.now() - dragEndedAt < 400) && e.target.closest('.services a.tile')) return void e.preventDefault()
-  const t = e.target.closest('[data-wake], [data-add], [data-add-kd], .services a.tile')
-  if (!t) return
-  if (t.matches('[data-wake]')) return void wake()
-  if (t.matches('[data-add]')) return void editService(null, { ...NEW_DEFAULTS, category: t.dataset.cat ?? '' })
-  if (t.matches('[data-add-kd]')) return void editService(null, KDESKTOP_DEFAULTS)
-  const s = state.services.find((x) => x.id === t.dataset.id)
+  if ((justPressed() || Date.now() - dragEndedAt < 400) && cardAt(e.target)) return void e.preventDefault()
+  if ((Date.now() - dragEndedAt < 400) && e.target.closest('#view a.kn-sec')) return void e.preventDefault()
+  const b = e.target.closest('[data-wake], [data-add], [data-add-kd], [data-edit], [data-unpin], [data-sec-edit], [data-new-section], [data-new-group], [data-grp-move], [data-grp-del], [data-home-image], #kdBtn')
+  if (b) {
+    e.preventDefault()
+    if (b.matches('[data-wake]')) return void wake()
+    if (b.matches('#kdBtn')) return void (closeCtx ? closeCtx() : kdMenu())
+    if (b.matches('[data-add]')) return void editService(null, { ...NEW_DEFAULTS, category: b.dataset.cat ?? '', group: b.dataset.group ?? '' })
+    if (b.matches('[data-add-kd]')) return void editService(null, KDESKTOP_DEFAULTS)
+    if (b.matches('[data-edit]')) return void editService(state.services.find((x) => x.id === b.dataset.edit))
+    if (b.matches('[data-unpin]')) return void togglePin(b.dataset.unpin, false)
+    if (b.matches('[data-sec-edit]')) return void editSection(b.dataset.secEdit)
+    if (b.matches('[data-new-section]')) return void editSection(null)
+    if (b.matches('[data-new-group]')) return void newGroup(route().sec?.name ?? '')
+    if (b.matches('[data-home-image]')) return void homeImage()
+    const grp = b.closest('.kn-grp')
+    if (b.matches('[data-grp-move]')) return void moveGroup(grp.dataset.cat, grp.dataset.group, Number(b.dataset.grpMove))
+    if (b.matches('[data-grp-del]')) return void removeGroup(grp.dataset.cat, grp.dataset.group)
+    return
+  }
+  const card = cardAt(e.target)
+  if (!card) return
+  const s = state.services.find((x) => x.id === card.dataset.id)
   if (!s) return
   if (editing) {
     e.preventDefault()
@@ -973,9 +1285,9 @@ document.addEventListener('click', (e) => {
   const busy = busyOf(s)
   if (busy) {
     e.preventDefault()
-    return void toast('info', s.name, tileWhere(s))
+    return void toast('info', s.name, busyText(s))
   }
-  if (s.up) return // -- the link opens the web
+  if (s.up) return // -- the link opens the web (or the page inside KobaNet)
   // -- Closed or on a PC that is off: the menu, with what can be done.
   if (s.openCmd || (s.target === 'pc' && !state.pc.online)) {
     e.preventDefault()
@@ -985,17 +1297,235 @@ document.addEventListener('click', (e) => {
   }
 })
 
+// ── pictures: a card's or a section's (IGDB through K-Log, a file or an address) ──
+
+/** A bitmap → at most 1600 px wide, JPEG (a photo); keeps the upload small. */
+const photoToDataUrl = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader()
+  reader.onerror = () => reject(new Error(t('No se pudo leer el archivo')))
+  reader.onload = () => {
+    const img = new Image()
+    img.onerror = () => reject(new Error(t('Formato de imagen no soportado')))
+    img.onload = () => {
+      const k = Math.min(1, 1600 / img.width)
+      const c = document.createElement('canvas')
+      c.width = Math.round(img.width * k)
+      c.height = Math.round(img.height * k)
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+      resolve(c.toDataURL('image/jpeg', 0.86))
+    }
+    img.src = reader.result
+  }
+  reader.readAsDataURL(file)
+})
+
+/** The picture chooser. Resolves with the saved picture («icons/…»), '' to remove it, or null (cancelled). */
+function pickPicture(start = '') {
+  return new Promise((resolve) => {
+    let done = false
+    const finish = (v) => { if (!done) { done = true; resolve(v) } }
+    const { el, close } = openSheet(`
+      <h2>${t('Imagen')}</h2>
+      <p>${t('Busca en IGDB (juegos), sube una o pega su dirección.')}</p>
+      <form class="kn-pic-search" data-search><input name="q" value="${esc(start)}" placeholder="${t('Nombre del juego')}" autocomplete="off" spellcheck="false">
+        <button class="btn small primary" type="submit">${t('Buscar')}</button></form>
+      <div class="kn-pics" data-results></div>
+      <div class="icon-url"><input name="url" placeholder="https://…/imagen.jpg" spellcheck="false" autocapitalize="off" inputmode="url" data-url>
+        <button class="btn small" type="button" data-url-use>${t('Usar')}</button></div>
+      <p class="form-error" role="alert"></p>
+      <div class="sheet-buttons">
+        <button class="btn-text danger" type="button" data-none>${t('Sin imagen')}</button><span class="grow"></span>
+        <button class="btn" type="button" data-upload>${icon('upload')}${t('Subir imagen')}</button>
+        <input type="file" accept="image/*" data-file hidden>
+      </div>`)
+    new MutationObserver((_, obs) => { if (!el.isConnected) { obs.disconnect(); finish(null) } }).observe(document.body, { childList: true })
+    const err = $('.form-error', el)
+    const save = async (body) => {
+      el.classList.add('busy')
+      err.textContent = ''
+      try {
+        const { icon: saved } = await api('api/icons', { method: 'POST', body: { ...body, picture: true } })
+        finish(saved)
+        close()
+      } catch (e) {
+        err.textContent = e.message
+      } finally {
+        el.classList.remove('busy')
+      }
+    }
+    const results = $('[data-results]', el)
+    const search = async () => {
+      const q = $('[data-search] input', el).value.trim()
+      if (!q) return
+      results.innerHTML = `<p class="muted">${t('Buscando…')}</p>`
+      try {
+        const { results: list } = await api(`api/pictures?q=${encodeURIComponent(q)}`)
+        const tiles = list.flatMap((g) => [g.art && { ...g.art, cls: 'art', g }, g.cover && { ...g.cover, cls: 'cover', g }].filter(Boolean))
+        results.innerHTML = tiles.length
+          ? tiles.map((p) => `<button type="button" class="kn-pic-opt ${p.cls}" data-pic="${esc(p.url)}" title="${esc(p.g.name)}${p.g.year ? ` (${p.g.year})` : ''}"><img src="${esc(p.thumb)}" alt="" loading="lazy"><span>${esc(p.g.name)}</span></button>`).join('')
+          : `<p class="muted">${t('Nada en IGDB con ese nombre.')}</p>`
+      } catch (e) {
+        results.innerHTML = `<p class="muted">${esc(e.message)}</p>`
+      }
+    }
+    $('[data-search]', el).onsubmit = (e) => { e.preventDefault(); search() }
+    results.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pic]')
+      if (b) save({ url: b.dataset.pic })
+    })
+    $('[data-url-use]', el).onclick = () => {
+      const u = $('[data-url]', el).value.trim()
+      if (u) save({ url: /^https?:\/\//i.test(u) ? u : `https://${u}` })
+    }
+    $('[data-none]', el).onclick = () => { finish(''); close() }
+    $('[data-upload]', el).onclick = () => $('[data-file]', el).click()
+    const useFile = async (file) => {
+      if (!file?.type.startsWith('image/')) return void (err.textContent = t('Eso no es una imagen'))
+      try {
+        await save({ data: await photoToDataUrl(file) })
+      } catch (e) {
+        err.textContent = e.message
+      }
+    }
+    $('[data-file]', el).onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) useFile(f) }
+    el.addEventListener('paste', (e) => {
+      const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith('image/'))
+      if (item) { e.preventDefault(); useFile(item.getAsFile()) }
+    })
+    if (start) search()
+  })
+}
+
+async function homeImage() {
+  const pic = await pickPicture('')
+  if (pic === null) return
+  const L = fullLayout()
+  L.home = { image: pic }
+  saveLayoutData(L)
+}
+
+// ── a section: its name, line, colour and picture ───────────────────
+
+function editSection(name) {
+  const old = name ? sectionNamed(name) : null
+  let image = old?.image ?? ''
+  let accent = old?.accent || ''
+  const count = old ? inSection(old.name).length : 0
+  const { el, close } = openSheet(`
+    <h2>${old ? t('Editar {0}', esc(old.name)) : t('Nueva sección')}</h2>
+    <form novalidate autocomplete="off">
+      <label class="field" data-field="name"><span>${t('Nombre')}</span><input name="name" maxlength="40" value="${esc(old?.name ?? '')}" placeholder="${t('Juegos')}" required></label>
+      <label class="field"><span>${t('Descripción')}</span><input name="sub" maxlength="80" value="${esc(old?.sub ?? '')}" placeholder="${t('Guías, mapas y herramientas')}"></label>
+      <div class="field"><span>${t('Color')}</span><div class="kn-swatches">${ACCENT_ORDER.map((a) => `<button type="button" data-accent="${a}" style="--c:${ACCENTS[a]}" title="${a}"></button>`).join('')}</div></div>
+      <div class="field"><span>${t('Imagen')}</span>
+        <div class="kn-pic-field"><div class="kn-pic-prev" data-prev></div>
+          <div><button class="btn small" type="button" data-pick>${icon('image')}${t('Elegir imagen')}</button>
+          <small class="hint">${t('Sin imagen, se usa un mosaico con los iconos de la sección.')}</small></div></div></div>
+      <p class="form-error" role="alert"></p>
+      <div class="sheet-buttons">
+        ${old ? `<button class="btn-text danger" type="button" data-delete>${t('Quitar sección')}</button><span class="grow"></span>` : ''}
+        <button class="btn" type="button" data-cancel>${t('Cancelar')}</button>
+        <button class="btn primary" type="submit">${old ? t('Guardar') : t('Crear')}</button>
+      </div>
+    </form>`, { keepOpen: true })
+  const form = $('form', el)
+  const color = () => ACCENTS[accent] || old?.color || ACCENTS[ACCENT_ORDER[sections().length % ACCENT_ORDER.length]]
+  const paint = () => {
+    el.querySelectorAll('[data-accent]').forEach((b) => b.classList.toggle('on', ACCENTS[b.dataset.accent] === color()))
+    $('[data-prev]', el).innerHTML = image ? pictureHTML(image, 'kn-pic') : collageHTML(form.elements.namedItem('name').value || old?.name || '', color())
+  }
+  paint()
+  if (!old) setTimeout(() => form.elements.namedItem('name').focus(), 250)
+  el.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-accent]')
+    if (a) { accent = a.dataset.accent; paint() }
+  })
+  $('[data-pick]', el).onclick = async () => {
+    const pic = await pickPicture(form.elements.namedItem('name').value)
+    if (pic !== null) { image = pic; paint() }
+  }
+  $('[data-cancel]', el).onclick = close
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    const newName = form.elements.namedItem('name').value.trim().replace(/\s+/g, ' ').slice(0, 40)
+    if (!newName) return void ($('.form-error', el).textContent = t('Ponle un nombre'))
+    const clash = sections().find((x) => norm(x.name) === norm(newName) && (!old || norm(x.name) !== norm(old.name)))
+    if (clash) return void ($('.form-error', el).textContent = t('Ya hay una sección «{0}»', clash.name))
+    const L = fullLayout()
+    const entry = { name: newName, sub: form.elements.namedItem('sub').value.trim(), image, accent: accent || ACCENT_ORDER.find((k) => ACCENTS[k] === color()) || '' }
+    if (old) L.sections = L.sections.map((x) => (norm(x.name) === norm(old.name) ? entry : x))
+    else L.sections.push(entry)
+    close()
+    // -- Renamed: its cards move with it (first the layout, so the section keeps its place and look).
+    if (await saveLayoutData(L, old ? t('Sección guardada') : t('Sección creada')) && old && newName !== old.name) {
+      saveOrder(state.services.map((s) => (norm(catOf(s)) === norm(old.name) ? { ...s, category: newName } : s)))
+      if (route().sec) location.hash = secHref(newName)
+    }
+  }
+  $('[data-delete]', el)?.addEventListener('click', async () => {
+    close()
+    const yes = await confirmSheet({
+      title: t('¿Quitar la sección {0}?', old.name),
+      text: count ? t('Sus {0} tarjetas pasan al inicio, sin sección. No se borra ninguna.', count) : t('Está vacía.'),
+      ok: t('Quitar'), danger: true,
+    })
+    if (!yes) return
+    const L = fullLayout()
+    L.sections = L.sections.filter((x) => norm(x.name) !== norm(old.name))
+    if (await saveLayoutData(L, t('Sección quitada')) && count) {
+      saveOrder(state.services.map((s) => (norm(catOf(s)) === norm(old.name) ? { ...s, category: '', group: '' } : s)))
+    }
+    if (route().sec) location.hash = '#/'
+  })
+}
+
+// ── settings (the gear): what used to be the edit mode's tools ─────
+
+function settingsSheet() {
+  const { el, close } = openSheet(`
+    <h2>${t('Ajustes')}</h2>
+    <div class="group">
+      <button class="row row-button" type="button" data-set="access"><span class="row-icon">${icon('key')}</span><span class="row-label">${t('Accesos')}<span class="row-sub">${t('K-Desktop, móviles y navegadores')}</span></span></button>
+      <button class="row row-button" type="button" data-set="wake"><span class="row-icon">${icon('power')}</span><span class="row-label">${t('Encender desde K-Desktop')}<span class="row-sub">${t('La dirección para encender el PC desde fuera')}</span></span></button>
+      <button class="row row-button" type="button" data-set="caddy"><span class="row-icon">${icon('refresh')}</span><span class="row-label">${t('Recargar Caddy')}<span class="row-sub">${t('Con el Caddyfile base y los servicios')}</span></span></button>
+      <button class="row row-button" type="button" data-set="export"><span class="row-icon">${icon('download')}</span><span class="row-label">${t('Exportar servicios')}</span></button>
+      <button class="row row-button" type="button" data-set="import"><span class="row-icon">${icon('upload')}</span><span class="row-label">${t('Importar servicios')}</span></button>
+    </div>
+    ${state.pcLan ? `<div class="field"><span>${t('Abrir los servicios del PC')}</span>${seg('where', [['auto', t('Automático')], ['home', t('En casa')], ['away', t('Fuera')]], whereMode)}
+      <small class="hint">${t('Automático: por la red de casa ({0}) cuando entras desde casa.', esc(state.pcLan))} ${detectedHome ? t('Ahora estás en casa.') : t('Ahora estás fuera.')}</small></div>` : ''}
+    <div class="field"><span>${t('Idioma')}</span>${seg('lang', [['es', 'Español'], ['en', 'English']], lang)}</div>
+    <div class="sheet-buttons"><button class="btn primary" type="button" data-close>${t('Hecho')}</button></div>`)
+  $('[data-close]', el).onclick = close
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-set]')
+    if (b) {
+      close()
+      ;({ access: accessSheet, wake: showWakeLink, caddy: reloadCaddy, export: exportServices, import: importServices })[b.dataset.set]()
+    }
+    const s = e.target.closest('[data-seg] button')
+    if (s) {
+      const group = s.closest('[data-seg]')
+      group.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === s))
+      if (group.dataset.seg === 'where') setWhere(s.dataset.value)
+      if (group.dataset.seg === 'lang') { setLang(s.dataset.value); close(); settingsSheet() }
+    }
+  })
+}
+
+
 // ── editor ──────────────────────────────────────────────────────────
 
 const KDESKTOP_DEFAULTS = {
   name: 'K-Desktop', kind: 'kdesktop', target: 'pc', host: '', port: 2502, tls: false,
   mode: 'path', slug: 'kdesktop', strip: false, auth: false, open: [],
   startPath: '', openWs: false, stream: false, compress: false, manual: false, caddy: '', icon: '', category: '',
+  group: '', desc: '', image: '', embed: false, localUrl: '',
 }
 const NEW_DEFAULTS = {
   name: '', kind: 'web', url: '', target: 'pc', host: '', port: '', tls: false,
   mode: 'subdomain', slug: '', strip: false, auth: true, open: [], openCmd: '', closeCmd: '', icon: '', category: '',
   startPath: '', openWs: false, stream: false, compress: false, manual: false,
+  group: '', desc: '', image: '', embed: false, localUrl: '',
 }
 
 function seg(name, options, value) {
@@ -1068,15 +1598,34 @@ function editService(existing, defaults = NEW_DEFAULTS) {
         <input type="file" accept="image/*" data-icon-file hidden>
       </div>
 
-      <label class="field" data-field="category"><span>${t('Categoría')}</span>
-        <input name="category" maxlength="40" value="${esc(s.category ?? '')}" placeholder="${t('Opcional: elige una o escribe una nueva')}" autocomplete="off">
-      </label>
+      ${isKd ? '' : `
+      <label class="field" data-field="desc"><span>${t('Descripción')}</span>
+        <input name="desc" maxlength="80" value="${esc(s.desc ?? '')}" placeholder="${t('Opcional: una línea bajo el nombre')}"></label>
+
+      <div class="field-row">
+        <label class="field" data-field="category"><span>${t('Sección')}</span>
+          <input name="category" maxlength="40" value="${esc(s.category ?? '')}" placeholder="${t('Ninguna: en el inicio')}" autocomplete="off"></label>
+        <label class="field" data-field="group"><span>${t('Categoría')}</span>
+          <input name="group" maxlength="40" value="${esc(s.group ?? '')}" placeholder="${t('Opcional')}" autocomplete="off"></label>
+      </div>
+
+      <div class="field" data-field="image"><span>${t('Imagen de la tarjeta')}</span>
+        <div class="kn-pic-field"><div class="kn-pic-prev wide" data-image-prev></div>
+          <div><button class="btn small" type="button" data-image-pick>${icon('image')}${t('Elegir imagen')}</button>
+          <small class="hint">${t('Sin imagen, la tarjeta lleva su icono sobre su propio color.')}</small></div></div></div>
+
+      ${switchRow('embed', t('Abrir dentro de KobaNet'), t('Como una página más, con «‹» para volver (las guías de KobaWeb, por ejemplo). Si no, en una pestaña nueva.'), s.embed)}
+      ${switchRow('pinned', t('Fijar en el inicio'), t('Arriba del todo, en «Fijados».'), !!existing && (state.layout?.pinned ?? []).includes(existing.id))}`}
 
       ${isKd ? '' : `<div class="field" data-field="kind"><span>${t('Qué es')}</span>${seg('kind', [['web', t('Servicio')], ['link', t('Enlace')]], s.kind === 'link' ? 'link' : 'web')}
         <small class="hint" data-hint="link">${t('Solo una baldosa que abre esa web. No toca Caddy: para lo que ya tiene su propio bloque (Gitea, Vaultwarden…) o webs de fuera.')}</small></div>`}
 
       <label class="field" data-field="url" ${s.kind === 'link' ? '' : 'hidden'}><span>${t('Dirección')}</span>
         <input name="url" value="${esc(s.url ?? '')}" placeholder="https://gitea.${esc(host)}" spellcheck="false" autocapitalize="off" inputmode="url"></label>
+
+      ${state.pcLan ? `<label class="field" data-field="localUrl"><span>${t('Dirección desde casa (opcional)')}</span>
+        <input name="localUrl" value="${esc(s.localUrl ?? '')}" placeholder="${esc(localUrl({ ...s, localUrl: '' }) || `http://${state.pcLan}:8080`)}" spellcheck="false" autocapitalize="off" inputmode="url">
+        <small class="hint">${t('Vacía: la de su puerto en el PC ({0}), si es del PC.', esc(state.pcLan))}</small></label>` : ''}
 
       <div data-web>
       <div class="field" data-field="target"><span>${t('Dónde está')}</span>${seg('target', [['pc', 'PC'], ['rpi', 'Raspberry'], ['host', t('Otro')]], s.target)}</div>
@@ -1144,8 +1693,22 @@ function editService(existing, defaults = NEW_DEFAULTS) {
 
   const form = $('form', el)
   const F = new Proxy({}, { get: (_, key) => form.elements.namedItem(key) })
-  combo(F.category, categories())
   const values = { kind: s.kind, target: s.target, mode: s.mode }
+  // -- The card's picture ('' = none: its icon on its colour).
+  let dlgImage = s.image ?? ''
+  const imagePreview = () => {
+    const box = $('[data-image-prev]', el)
+    if (box) box.innerHTML = dlgImage ? pictureHTML(dlgImage, 'kn-pic') : `<span class="muted">${t('Sin imagen')}</span>`
+  }
+  if (!isKd) {
+    combo(F.category, sections().map((x) => x.name))
+    combo(F.group, [...new Set(state.services.filter((x) => norm(catOf(x)) === norm(s.category)).map(groupOf).filter(Boolean))])
+    imagePreview()
+    $('[data-image-pick]', el).onclick = async () => {
+      const pic = await pickPicture(F.name.value.trim())
+      if (pic !== null) { dlgImage = pic; imagePreview() }
+    }
+  }
 
   const sync = () => {
     const link = values.kind === 'link'
@@ -1339,7 +1902,12 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     caddy: F.caddy.value,
     icon: dlgIcon,
     // -- «juegos» when «Juegos» already exists: the existing one.
-    category: categories().find((c) => norm(c) === norm(F.category.value)) ?? F.category.value,
+    category: F.category ? sections().map((x) => x.name).find((c) => norm(c) === norm(F.category.value)) ?? F.category.value : (s.category ?? ''),
+    group: F.group ? groupsOf(inSection(F.category.value), F.category.value).find((g) => g && norm(g) === norm(F.group.value)) ?? F.group.value : (s.group ?? ''),
+    desc: F.desc?.value ?? s.desc ?? '',
+    image: isKd ? '' : dlgImage,
+    embed: F.embed?.checked ?? false,
+    localUrl: F.localUrl?.value ?? s.localUrl ?? '',
     openCmd: F.openCmd?.value ?? '',
     closeCmd: F.closeCmd?.value ?? '',
   })
@@ -1374,9 +1942,13 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     submit.disabled = true
     const body = formBody()
     try {
-      if (existing) await api(`api/services/${existing.id}`, { method: 'PUT', body })
-      else await api('api/services', { method: 'POST', body })
+      const saved = existing ? await api(`api/services/${existing.id}`, { method: 'PUT', body }) : await api('api/services', { method: 'POST', body })
       close()
+      // -- Pinned or not (that's the layout's, not the service's).
+      if (F.pinned && saved?.id) {
+        const was = (state.layout?.pinned ?? []).includes(saved.id)
+        if (F.pinned.checked !== was) togglePin(saved.id, F.pinned.checked)
+      }
       toast('ok', existing ? t('Guardado') : t('{0} añadido', body.name.trim()), body.kind === 'link'
         ? t('Abre {0}', body.url.trim())
         : t('Caddy ya lo sirve en {0}', serviceUrl({ mode: body.mode, slug: body.slug.trim().toLowerCase() })))
@@ -1749,7 +2321,7 @@ async function accessSheet() {
 
 // -- Export / import the services (a JSON file), as KobaWeb's Exportar / Importar.
 const EXPORT_KEYS = ['id', 'name', 'kind', 'icon', 'category', 'url', 'target', 'host', 'port', 'tls', 'mode', 'slug', 'strip', 'auth', 'open',
-  'startPath', 'openWs', 'stream', 'compress', 'manual', 'caddy', 'openCmd', 'closeCmd']
+  'startPath', 'openWs', 'stream', 'compress', 'manual', 'caddy', 'openCmd', 'closeCmd', 'group', 'desc', 'image', 'embed', 'localUrl']
 
 function exportServices() {
   const services = state.services.map((s) => Object.fromEntries(EXPORT_KEYS.map((k) => [k, s[k]])))
@@ -1819,48 +2391,29 @@ function setupChrome() {
   const onScroll = () => top.classList.toggle('scrolled', scrollY > 4)
   addEventListener('scroll', onScroll, { passive: true })
   onScroll()
-
-  const toggle = $('#editToggle')
-  toggle.hidden = false
-  toggle.onclick = () => setEditing(!editing)
-  $('#wakeLinkBtn').onclick = showWakeLink
-  $('#reloadBtn').onclick = reloadCaddy
-  $('#exportBtn').onclick = exportServices
-  $('#importBtn').onclick = importServices
-  $('#accessBtn').onclick = accessSheet
-  // -- ES / EN, as in KobaWeb.
-  $('#langSw').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-lang]')
-    if (b) setLang(b.dataset.lang)
-  })
+  $('#editToggle').onclick = () => setEditing(true)
+  $('#editDone').onclick = () => setEditing(false)
+  $('#settingsBtn').onclick = settingsSheet
+  $('#where').onclick = () => {
+    // -- The opposite of now; back to automatic when that's what it would say anyway.
+    const want = atHome() ? 'away' : 'home'
+    setWhere((want === 'home') === detectedHome ? 'auto' : want)
+    toast('info', atHome() ? t('En casa') : t('Fuera'), atHome() ? t('Los servicios del PC se abren por la red de casa') : t('Los servicios se abren por {0}', location.hostname))
+  }
   applyTexts()
 }
 
-/** The fixed texts of the page (index.html and the header buttons), in the current language. */
+/** The fixed texts of the page (index.html and the top bar), in the current language. */
 function applyTexts() {
   document.documentElement.lang = lang
-  document.querySelectorAll('#langSw [data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang))
-  $('#langSw').title = t('Idioma')
-  $('#editToggle').innerHTML = `${icon('edit')}<span>${t('Hecho')}</span>`
-  $('#editToggle').setAttribute('aria-label', editing ? t('Terminar') : t('Editar servicios'))
-  $('#editToggle').title = editing ? t('Terminar') : t('Editar')
-  $('#accessBtn').innerHTML = `${icon('key')}<span>${t('Accesos')}</span>`
-  $('#accessBtn').title = t('Accesos: K-Desktop, móviles y navegadores')
-  $('#wakeLinkBtn').innerHTML = `${icon('power')}<span>${t('Encender desde K-Desktop')}</span>`
-  $('#wakeLinkBtn').title = t('Encender desde K-Desktop')
-  $('#reloadBtn').innerHTML = `${icon('refresh')}<span>${t('Recargar Caddy')}</span>`
-  $('#reloadBtn').title = t('Recargar Caddy')
-  $('#exportBtn').innerHTML = `${icon('download')}<span>${t('Exportar')}</span>`
-  $('#exportBtn').title = t('Exportar servicios')
-  $('#importBtn').innerHTML = `${icon('upload')}<span>${t('Importar')}</span>`
-  $('#importBtn').title = t('Importar servicios')
-  for (const b of ['exportBtn', 'importBtn', 'accessBtn', 'wakeLinkBtn', 'reloadBtn']) $(`#${b}`).setAttribute('aria-label', $(`#${b}`).title)
+  $('#editToggle').innerHTML = icon('edit')
+  $('#editToggle').title = t('Editar')
+  $('#editToggle').setAttribute('aria-label', t('Editar'))
+  $('#editDone').innerHTML = `${icon('check')}<span>${t('Hecho')}</span>`
+  $('#settingsBtn').innerHTML = icon('gear')
+  $('#settingsBtn').title = t('Ajustes')
+  $('#settingsBtn').setAttribute('aria-label', t('Ajustes'))
   $('#conn').lastChild.textContent = t('Sin conexión con el VPS · reintentando…')
-  $('#search').placeholder = t('Buscar')
-  $('#search').setAttribute('aria-label', t('Buscar servicios'))
-  $('.finder-hint').innerHTML = `${t('abrir')} <kbd>↵</kbd>`
-  $('#searchClear').title = t('Borrar búsqueda')
-  $('#searchClear').setAttribute('aria-label', t('Borrar búsqueda'))
 }
 
 function setLang(l) {
@@ -1868,19 +2421,20 @@ function setLang(l) {
   lang = l
   try { localStorage.setItem(LANG_KEY, l) } catch { /* no storage */ }
   applyTexts()
-  tilesKey = '' // -- the tiles are drawn again, with their texts
+  viewKey = '' // -- the cards are drawn again, with their texts
   render()
 }
 
 async function start() {
+  setupChrome()
   try {
     const first = await api('api/state')
     me = first.me
-    applyState({ pc: first.pc, rpi: first.rpi, services: first.services })
+    detectedHome = !!first.home
+    applyState({ pc: first.pc, rpi: first.rpi, kdesktop: first.kdesktop, busy: first.busy, services: first.services, layout: first.layout, pcLan: first.pcLan })
   } catch (err) {
     toast('error', t('Sin conexión con el hub'), err.message)
   }
-  setupChrome()
   connect()
 }
 

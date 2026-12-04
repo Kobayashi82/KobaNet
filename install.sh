@@ -1196,6 +1196,10 @@ install -m 755 config/notify/projectai-check /etc/periodic/15min/projectai-check
 install -m 755 config/notify/projectai-upgrade /etc/periodic/weekly/projectai-upgrade
 # -- The weekly jobs (the update) on Saturday at 00:00, not Alpine's 03:00. Changes only that line of root's crontab.
 sed -i 's|^[0-9*]*[[:space:]]*[0-9*]*[[:space:]]*\*[[:space:]]*\*[[:space:]]*6[[:space:]]*run-parts /etc/periodic/weekly$|0	0	*	*	6	run-parts /etc/periodic/weekly|' /etc/crontabs/root
+# -- Every minute, the house's public address for the hub (from home, the page opens the PC by the local network).
+install -m 755 config/notify/projectai-homeip /usr/local/sbin/projectai-homeip
+grep -q 'projectai-homeip' /etc/crontabs/root || printf '*\t*\t*\t*\t*\t/usr/local/sbin/projectai-homeip\n' >> /etc/crontabs/root
+/usr/local/sbin/projectai-homeip || true
 # -- After every boot, an email saying so (and how the services came back). Enabled, not started now: starting it
 # -- is what sends that email.
 install -m 755 config/notify/projectai-boot /usr/local/sbin/projectai-boot

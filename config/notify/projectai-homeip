@@ -1,0 +1,22 @@
+#!/bin/sh
+# The house's public address: where the PC's WireGuard comes from (or the Raspberry's, if the PC is off).
+# The hub compares it with each visitor's address: from home, the page opens the PC's services by the local network.
+# Run every minute by root's cron (the hub runs as projectai and can't ask WireGuard).
+
+CONF=/etc/projectai/projectai.conf
+OUT=/var/lib/projectai-status/home-ip
+[ -r "$CONF" ] && . "$CONF"
+
+endpoint_of() {
+    key=$(wg show wg0 allowed-ips 2>/dev/null | awk -v ip="$1/32" '{ for (i = 2; i <= NF; i++) if ($i == ip) print $1 }' | head -n1)
+    [ -n "$key" ] || return
+    wg show wg0 endpoints 2>/dev/null | awk -v k="$key" '$1 == k { print $2 }' | sed 's/:[0-9]*$//; s/^\[//; s/\]$//'
+}
+
+ip=$(endpoint_of "${PC_IP:-10.0.0.2}")
+case "$ip" in ''|'(none)') ip=$(endpoint_of "${RPI_IP:-10.0.0.3}") ;; esac
+case "$ip" in ''|'(none)') exit 0 ;; esac  # -- nobody connected yet: keep the last one known
+
+mkdir -p "${OUT%/*}"
+[ "$(cat "$OUT" 2>/dev/null)" = "$ip" ] && exit 0
+printf '%s\n' "$ip" > "$OUT.tmp" && chmod 644 "$OUT.tmp" && mv "$OUT.tmp" "$OUT"

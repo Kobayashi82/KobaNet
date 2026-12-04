@@ -56,7 +56,7 @@ interface Got {
  * GET with node:http/https (not fetch): services of the PC with their own certificate (Sunshine) must be reachable,
  * so certificates aren't checked here. Follows up to 4 redirects; never more than MAX bytes; 8 s in all.
  */
-function get(url: string, redirects = 4): Promise<Got> {
+function get(url: string, redirects = 4, max = MAX): Promise<Got> {
     return new Promise((resolve, reject) => {
         let u: URL
         try {
@@ -74,14 +74,14 @@ function get(url: string, redirects = 4): Promise<Got> {
             const status = res.statusCode ?? 0
             if (status >= 300 && status < 400 && res.headers.location && redirects > 0) {
                 res.resume()
-                return resolve(get(new URL(res.headers.location, u).href, redirects - 1))
+                return resolve(get(new URL(res.headers.location, u).href, redirects - 1, max))
             }
             const chunks: Buffer[] = []
             let size = 0
             res.on('data', (c: Buffer) => {
                 size += c.length
-                if (size > MAX) {
-                    req.destroy(new IconError('Demasiado grande (máx. 1 MB)'))
+                if (size > max) {
+                    req.destroy(new IconError(`Demasiado grande (máx. ${Math.round(max / 1024 / 1024)} MB)`))
                     return
                 }
                 chunks.push(c)
@@ -103,8 +103,11 @@ async function writeAtomic(path: string, data: Buffer) {
 }
 
 /** Saves an image and returns its name («icons/xxxxxxxxxxxxxxxx.png»). The same image twice is the same file. */
-export async function saveIcon(data: Buffer): Promise<string> {
-    if (data.length > MAX) throw new IconError('Demasiado grande (máx. 1 MB)')
+/** The pictures of the cards and sections: photos, bigger than an icon. */
+export const MAX_PICTURE = 4 * 1024 * 1024
+
+export async function saveIcon(data: Buffer, max = MAX): Promise<string> {
+    if (data.length > max) throw new IconError(`Demasiado grande (máx. ${Math.round(max / 1024 / 1024)} MB)`)
     const ext = sniff(data)
     if (!ext) throw new IconError('Eso no es una imagen (PNG, JPG, GIF, WebP, SVG o ICO)')
     const name = `${createHash('sha256').update(data).digest('hex').slice(0, 16)}.${ext}`
@@ -121,12 +124,12 @@ export function fromDataUrl(text: string): Buffer {
     return Buffer.from(m[1], 'base64')
 }
 
-export async function iconFromUrl(url: string): Promise<string> {
-    const got = await get(url).catch((err) => {
+export async function iconFromUrl(url: string, max = MAX): Promise<string> {
+    const got = await get(url, 4, max).catch((err) => {
         throw new IconError(err instanceof IconError ? err.message : `No se pudo descargar (${(err as Error).message})`)
     })
     if (got.status >= 400) throw new IconError(`La dirección responde ${got.status}`)
-    return saveIcon(got.body)
+    return saveIcon(got.body, max)
 }
 
 export async function readIcon(name: string): Promise<{ data: Buffer; type: string } | null> {
@@ -135,9 +138,12 @@ export async function readIcon(name: string): Promise<{ data: Buffer; type: stri
     return data ? { data, type: TYPES[name.split('.').pop()!] } : null
 }
 
-/** Removes the custom icons no service uses any more (not the ones from the last hour: they may be about to be saved). */
-export async function cleanupIcons(services: Service[]) {
-    const used = new Set(services.map((s) => s.icon.replace(/^icons\//, '')))
+/**
+ * Removes the custom icons and pictures nothing uses any more (not the ones from the last hour: they may be about to
+ * be saved). `extra`: other pictures in use (the sections').
+ */
+export async function cleanupIcons(services: Service[], extra: string[] = []) {
+    const used = new Set([...services.flatMap((s) => [s.icon, s.image]), ...extra].filter(Boolean).map((n) => n.replace(/^icons\//, '')))
     const files = await readdir(ICONS()).catch(() => [] as string[])
     for (const f of files) {
         if (used.has(f)) continue

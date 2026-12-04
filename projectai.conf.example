@@ -11,6 +11,8 @@ ADMIN_USER=
 # WireGuard: this VPS is 10.0.0.1. The PC and the Raspberry.
 PC_IP=10.0.0.2
 RPI_IP=10.0.0.3
+# The PC on the house's network: from home, the page opens its services there (http://PC_LAN:port). Empty = never.
+PC_LAN=
 WG_PORT=51820
 # Existing wg0.conf to bring over (the one of the Docker setup: wireguard/wg_confs/wg0.conf). Its keys and peers are
 # kept; its PostUp/PostDown are replaced. Empty: new keys (or keep /etc/wireguard/wg0.conf if it already exists).

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#131313">
+  <meta name="theme-color" content="#0b0f14">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,57 +13,30 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preload" href="fonts/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="kd.css">
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="kobanet.css">
   <title>KobaNet</title>
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
-
-  <header class="top" id="top">
-    <!-- The machines: two small pills in the corner (the details in their tooltip) -->
-    <div class="status" aria-live="polite">
-      <div class="st" id="pcSt"></div>
-      <div class="st" id="rpiSt"></div>
-    </div>
-    <div class="top-actions">
-      <!-- Edit mode: its tools next to the button, as KobaWeb's Exportar/Importar -->
-      <div class="edit-tools" id="editTools" hidden>
-        <button class="tool" id="reloadBtn" type="button"></button>
-        <button class="tool" id="accessBtn" type="button"></button>
-        <button class="tool" id="wakeLinkBtn" type="button"></button>
-        <button class="tool" id="exportBtn" type="button"></button>
-        <button class="tool" id="importBtn" type="button"></button>
-      </div>
-      <!-- ES / EN, as in KobaWeb -->
-      <div class="langsw" id="langSw" role="group"><button type="button" data-lang="es">ES</button><button type="button" data-lang="en">EN</button></div>
-      <button class="ghost" id="editToggle" type="button" aria-label="Editar servicios" title="Editar" aria-pressed="false" hidden></button>
-    </div>
+  <!-- The bar: the name (home), where you are (‹ back), and on the right K-Desktop, home/away, edit and settings -->
+  <header class="kn-top" id="top">
+    <a class="kn-brand" href="#/"><img src="icons/icon.svg" alt=""><span>KobaNet</span></a>
+    <nav class="kn-crumb" id="crumb" hidden></nav>
+    <span class="kn-grow"></span>
+    <div class="kn-kdbox" id="kd"></div>
+    <button class="kn-where" id="where" type="button" hidden></button>
+    <button class="kn-ibtn" id="editToggle" type="button"></button>
+    <button class="kn-done" id="editDone" type="button" hidden></button>
+    <button class="kn-ibtn" id="settingsBtn" type="button"></button>
   </header>
 
-  <main class="page">
-    <!-- Lost the live link with the VPS: a notice above the title (it reconnects by itself) -->
-    <p class="lost" id="conn" role="status" hidden><span></span>Sin conexión con el VPS · reintentando…</p>
+  <!-- Lost the live link with the VPS (it reconnects by itself) -->
+  <p class="kn-lost" id="conn" role="status" hidden><span></span>Sin conexión con el VPS · reintentando…</p>
 
-    <!-- Logo and title, as in KobaWeb -->
-    <h1 class="title"><img src="icons/icon.svg" alt=""><span>KobaNet</span></h1>
-
-    <!-- The search, as in KobaWeb -->
-    <label class="finder" id="finder">
-      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>
-      <input id="search" placeholder="Buscar" autocomplete="off" spellcheck="false" aria-label="Buscar servicios">
-      <span class="finder-hint" aria-hidden="true">abrir <kbd>↵</kbd></span>
-      <button type="button" class="finder-clear" id="searchClear" title="Borrar búsqueda" aria-label="Borrar búsqueda" hidden>
-        <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>
-      </button>
-    </label>
-
-    <section class="services-area">
-      <div class="cats" id="services"></div>
-      <p class="empty muted" id="empty" hidden>Todavía no hay servicios.</p>
-    </section>
-  </main>
+  <div id="view"></div>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 </body>
