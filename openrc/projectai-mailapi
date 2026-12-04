@@ -1,5 +1,5 @@
 #!/sbin/openrc-run
-# KobaNet: the mailbox, read-only, for the «KobaNet Correo» browser extension. Needs MAIL=yes; runs
+# KobaNet: the mailbox, read-only, for the KobaNet browser extension and the K-Mail app. Needs MAIL=yes; runs
 # /usr/local/sbin/projectai-mailapi as maddy on 127.0.0.1:4010, published by Caddy at https://mail.<domain>/api/
 # (CORREO.md).
 
