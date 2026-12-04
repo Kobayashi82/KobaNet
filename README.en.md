@@ -9,7 +9,7 @@ with a single login. And if you want, your email, repos, passwords, files and K-
 
 [Español](README.md) · **English**
 
-![The KobaNet page with the services by category](docs/images/kobanet.jpg)
+![The KobaNet page: the home page with its sections](docs/images/kobanet.jpg)
 
 </div>
 

@@ -9,7 +9,7 @@ y un solo inicio de sesión. Y si quieres, tu correo, tus repos, tus contraseña
 
 **Español** · [English](README.en.md)
 
-![La página de KobaNet con los servicios por categorías](docs/images/kobanet.jpg)
+![La página de KobaNet: el inicio con sus secciones](docs/images/kobanet.jpg)
 
 </div>
 
