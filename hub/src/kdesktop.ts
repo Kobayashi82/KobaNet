@@ -106,6 +106,16 @@ export async function catalog(): Promise<KdCommand[]> {
     return (data.commands ?? []).map((c) => ({ id: c.id, name: c.name, summary: c.summary ?? null }))
 }
 
+export type PowerAction = 'shutdown' | 'restart' | 'sleep' | 'lock'
+
+/** Shut down, restart, sleep or lock the PC (K-Desktop's «Energía» from the web: needs «Permitir apagar» on there). */
+export async function power(action: PowerAction): Promise<void> {
+    if (!pairing) throw new KdError('El hub no está emparejado con K-Desktop')
+    const res = await call('POST', '/api/power', { action })
+    if (res.status === 403) throw new KdError('K-Desktop no deja apagar desde la web: actívalo en sus Ajustes → Web')
+    await json(res)
+}
+
 export interface RunResult {
     /** ok, warning, running (still going after 8 s), error */
     status: string

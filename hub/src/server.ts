@@ -355,6 +355,19 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
             return send(res, 200, { ok: true })
         }
 
+        // -- Shut down / restart / sleep / lock the PC, through K-Desktop.
+        if (method === 'POST' && path === '/api/power') {
+            const body = (await readJson(req)) as { action?: unknown }
+            const action = String(body.action ?? '')
+            if (!['shutdown', 'restart', 'sleep', 'lock'].includes(action)) throw new HttpError(422, 'Acción no válida')
+            if (!monitor.state.pc.online) throw new HttpError(409, 'El PC ya está apagado')
+            await kd.power(action as kd.PowerAction).catch((err) => {
+                throw new HttpError(err instanceof kd.KdError ? 502 : 500, (err as Error).message)
+            })
+            console.log(`power: ${me.user} pide ${action}`)
+            return send(res, 200, { ok: true })
+        }
+
         if (method === 'GET' && path === '/api/wake-link') {
             return send(res, 200, { enabled: !!config.wakeToken, path: '/wake', header: config.wakeHeader, token: config.wakeToken })
         }

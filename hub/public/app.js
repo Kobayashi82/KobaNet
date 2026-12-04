@@ -30,6 +30,11 @@ const ICONS = {
   open: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/>',
   pin: '<path d="M9 4h6l-1 6 4 3v1H6v-1l4-3z"/><path d="M12 14v6"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  blank: '',
+  server: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 }
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`
@@ -93,12 +98,12 @@ function toast(kind, title, text = '') {
  * letting go outside doesn't). With `keepOpen` (the editors, where something is being written) only its buttons or
  * Escape close it, as KobaWeb's.
  */
-function openSheet(html, { keepOpen = false } = {}) {
+function openSheet(html, { keepOpen = false, wide = false } = {}) {
   const back = document.createElement('div')
   back.className = 'sheet-back'
   // -- An X in the top right corner closes it too (as Cancelar / Cerrar). It stays in the panel's corner: what
-  // -- scrolls is the content under it.
-  back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><button class="sheet-x" type="button" aria-label="${t('Cerrar')}" title="${t('Cerrar')}">${icon('x')}</button><div class="sheet-body">${html}</div></div>`
+  // -- scrolls is the content under it. «wide»: the settings and the editor, in two columns.
+  back.innerHTML = `<div class="sheet${wide ? ' kn-wide' : ''}" role="dialog" aria-modal="true"><button class="sheet-x" type="button" aria-label="${t('Cerrar')}" title="${t('Cerrar')}">${icon('x')}</button><div class="sheet-body">${html}</div></div>`
   const close = () => {
     back.classList.add('out')
     back.addEventListener('animationend', () => back.remove(), { once: true })
@@ -474,31 +479,66 @@ function rpiStatus() {
   return { kind: 'down', text: t('Sin conexión'), detail: t('Sin túnel o k-wake parado: no se puede encender el PC desde fuera') }
 }
 
-function chipHTML(name, st, action = '') {
-  return `<span class="kn-dot ${st.kind}"></span><b>${name}</b><span>${esc(st.text)}</span>${action}`
+/** The machines in the bar: only their icon, with a dot of its state (the state in words is in the tooltip). */
+function renderStatus() {
+  const pc = $('#pcBtn'), rpi = $('#rpiBtn')
+  if (pc) {
+    const st = pcStatus()
+    pc.className = `kn-mach ${st.kind}`
+    pc.title = `PC: ${st.text}. ${st.detail}`
+  }
+  if (rpi) {
+    const st = rpiStatus()
+    rpi.className = `kn-mach ${st.kind}`
+    rpi.title = `Raspberry: ${st.text}. ${st.detail}`
+  }
 }
 
-function renderStatus() {
-  const pcEl = $('#pcSt'), rpiEl = $('#rpiSt')
-  if (pcEl) {
-    const st = pcStatus()
-    const action = canWake() ? `<button class="kn-act" type="button" data-wake>${icon('power')}${t('Encender')}</button>` : ''
-    const html = chipHTML('PC', st, action)
-    if (pcEl.innerHTML !== html) pcEl.innerHTML = html
-    pcEl.title = st.detail
+/** The PC's menu: wake it (through the Raspberry) or, while it's on, shut it down, restart, sleep or lock (K-Desktop). */
+function pcMenu() {
+  const st = pcStatus()
+  const paired = !!state.kdesktop?.paired
+  const items = []
+  if (state.pc.online) {
+    const why = paired ? '' : t('Falta emparejar el hub con K-Desktop')
+    items.push({ go: () => power('shutdown'), icon: 'power', label: t('Apagar'), cls: 'danger', disabled: !paired, sub: why })
+    items.push({ go: () => power('restart'), icon: 'refresh', label: t('Reiniciar'), disabled: !paired })
+    items.push({ go: () => power('sleep'), icon: 'moon', label: t('Suspender'), disabled: !paired })
+    items.push({ go: () => power('lock'), icon: 'lock', label: t('Bloquear'), disabled: !paired })
+  } else if (!state.pc.waking) {
+    items.push({ go: wake, icon: 'power', label: t('Encender'), cls: 'accent', disabled: !canWake() })
   }
-  if (rpiEl) {
-    const st = rpiStatus()
-    const html = chipHTML('Raspberry', st)
-    if (rpiEl.innerHTML !== html) rpiEl.innerHTML = html
-    rpiEl.title = st.detail
+  const r = $('#pcBtn').getBoundingClientRect()
+  const note = !state.pc.online && !state.pc.waking && !canWake() ? `<span>${esc(st.detail)}</span>` : ''
+  popMenu(r.right, r.bottom + 8, `<b>PC</b><span>${esc(st.text)}</span>${note}`, items, { alignRight: true, anchor: '#pcBtn' })
+}
+
+async function power(action) {
+  if (action === 'shutdown' || action === 'restart') {
+    const yes = await confirmSheet({
+      title: action === 'shutdown' ? t('¿Apagar el PC?') : t('¿Reiniciar el PC?'),
+      text: t('Lo que tengas abierto en el PC se cerrará.'),
+      ok: action === 'shutdown' ? t('Apagar') : t('Reiniciar'), danger: true,
+    })
+    if (!yes) return
   }
-  const kdDot = $('#kdBtn .kn-dot')
-  if (kdDot) {
-    const st = pcStatus()
-    kdDot.className = `kn-dot ${st.kind}`
-    $('#kdBtn').title = `PC: ${st.text}`
+  try {
+    await api('api/power', { method: 'POST', body: { action } })
+    toast('info', { shutdown: t('Apagando el PC'), restart: t('Reiniciando el PC'), sleep: t('Suspendiendo el PC'), lock: t('PC bloqueado') }[action])
+  } catch (err) {
+    toast('error', t('No se pudo'), err.message)
   }
+}
+
+/** Local / Remote / Auto: a small menu under its button. */
+function whereMenu() {
+  const opt = (mode, label, sub) => ({ go: () => setWhere(mode), icon: whereMode === mode ? 'check' : 'blank', label, sub })
+  const r = $('#where').getBoundingClientRect()
+  popMenu(r.right, r.bottom + 8, `<b>${t('Abrir los servicios del PC')}</b><span>${t('Ahora: {0}', atHome() ? t('Local') : t('Remote'))}</span>`, [
+    opt('auto', t('Auto'), detectedHome ? t('Local: estás en casa') : t('Remote: estás fuera')),
+    opt('home', t('Local'), state.pcLan),
+    opt('away', t('Remote'), location.hostname),
+  ], { alignRight: true, anchor: '#where' })
 }
 
 // ── cards ───────────────────────────────────────────────────────────
@@ -559,8 +599,6 @@ function heroHomeHTML() {
     ${img ? pictureHTML(img, 'kn-hero-img') : '<div class="kn-hero-img plain"></div>'}
     <div class="kn-hero-in">
       <h1 class="kn-title"><img src="icons/icon.svg" alt="">KobaNet</h1>
-      <p class="kn-sub" data-clock></p>
-      <div class="kn-status"><div class="kn-chip" id="pcSt"></div><div class="kn-chip" id="rpiSt"></div></div>
       <button class="kn-hero-edit" type="button" data-home-image>${icon('image')}${t('Imagen de portada')}</button>
     </div>
   </section>`
@@ -651,11 +689,22 @@ function frameHTML(s) {
   return `<iframe class="kn-frame" src="${esc(serviceUrl(s))}" title="${esc(s.name)}" allow="clipboard-read; clipboard-write; fullscreen"></iframe>`
 }
 
+/**
+ * Where you are, next to the name: a round «back» button and the path as pills (the section with its colour; the page
+ * open inside KobaNet after a chevron). Nothing on the home page.
+ */
 function renderCrumb(r, s) {
   const el = $('#crumb')
   let html = ''
-  if (r.sec && s) html = `<a href="${secHref(r.sec.name)}" style="--acc:${r.sec.color}">${esc(r.sec.name)}</a><span>/</span><b>${esc(s.name)}</b>`
-  else if (r.sec) html = `<a href="#/">${t('Inicio')}</a><span>/</span><b>${esc(r.sec.name)}</b>`
+  if (r.sec) {
+    const back = s ? secHref(r.sec.name) : '#/'
+    const sec = s
+      ? `<a class="kn-seg" href="${secHref(r.sec.name)}"><i></i>${esc(r.sec.name)}</a>`
+      : `<span class="kn-seg cur"><i></i>${esc(r.sec.name)}</span>`
+    const page = s ? `<svg class="kn-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="kn-page">${esc(s.name)}</span>` : ''
+    html = `<a class="kn-back" href="${back}" title="${t('Volver')}" aria-label="${t('Volver')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>${sec}${page}`
+    el.style.setProperty('--acc', r.sec.color)
+  }
   el.hidden = !html
   if (el.innerHTML !== html) el.innerHTML = html
 }
@@ -702,56 +751,40 @@ function renderView() {
     $('#search').focus()
     $('#search').setSelectionRange(focused, focused)
   }
-  tickClock()
   renderStatus()
 }
-
-function tickClock() {
-  const el = $('[data-clock]')
-  if (!el) return
-  const text = new Date().toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
-  el.textContent = text.charAt(0).toUpperCase() + text.slice(1)
-}
-setInterval(tickClock, 20_000)
 
 // ── the top bar ─────────────────────────────────────────────────────
 
 const kdesktop = () => state?.services.find((s) => s.kind === 'kdesktop')
 
+/**
+ * The bar's right side: the PC (its menu: wake / shut down…) and the Raspberry with a dot of their state, K-Desktop
+ * (opens its page: local or remote as the rest), Local / Remote, edit and settings.
+ */
 function renderTop() {
   const kd = kdesktop()
-  const kdBox = $('#kd')
+  const box = $('#machines')
   const kdHtml = kd
-    ? `<button class="kn-kd" id="kdBtn" type="button" aria-haspopup="menu"><img src="${esc(iconSrc(kd))}" alt=""><span class="kn-kd-name">K-Desktop</span><span class="kn-dot"></span></button>`
-    : editing ? `<button class="kn-kd add" type="button" data-add-kd>${icon('plus')}<span class="kn-kd-name">K-Desktop</span></button>` : ''
-  if (kdBox.innerHTML !== kdHtml) kdBox.innerHTML = kdHtml
+    ? `<a class="kn-mach kd" id="kdBtn" href="${esc(openUrl(kd))}" target="_blank" rel="noopener" title="${esc(editing ? t('Editar K-Desktop') : t('Abrir K-Desktop'))}"><img src="${esc(iconSrc(kd))}" alt="K-Desktop"></a>`
+    : editing ? `<button class="kn-mach kd add" type="button" data-add-kd title="${t('Añadir K-Desktop')}">${icon('plus')}</button>` : ''
+  const html = `<button class="kn-mach" id="pcBtn" type="button" aria-haspopup="menu" aria-label="PC">${icon('pc')}<i></i></button>` +
+    (state.rpi.configured ? `<span class="kn-mach" id="rpiBtn" role="img" aria-label="Raspberry">${icon('rpi')}<i></i></span>` : '') + kdHtml
+  if (box.dataset.html !== html) {
+    box.innerHTML = html
+    box.dataset.html = html
+  }
   const where = $('#where')
   where.hidden = !state.pcLan
   const home = atHome()
   where.className = `kn-where ${home ? 'home' : 'away'}`
-  where.innerHTML = `<span class="kn-dot"></span><span>${home ? t('En casa') : t('Fuera')}</span><small>${whereMode === 'auto' ? t('auto') : t('fijado')}</small>`
+  where.innerHTML = `<span class="kn-dot"></span><span>${home ? t('Local') : t('Remote')}</span>${whereMode === 'auto' ? `<small>${t('Auto')}</small>` : ''}${icon('down')}`
   where.title = home
-    ? t('Los servicios del PC se abren por la red de casa ({0}). Clic para abrirlos por {1}.', state.pcLan, location.hostname)
-    : t('Los servicios se abren por {0}. Clic para abrirlos por la red de casa.', location.hostname)
+    ? t('Los servicios del PC se abren por la red de casa ({0}).', state.pcLan)
+    : t('Los servicios se abren por {0}.', location.hostname)
   $('#editToggle').hidden = editing
   $('#editDone').hidden = !editing
-}
-
-/** The K-Desktop button's menu: open it, its programs (open / close), wake the PC. */
-function kdMenu() {
-  const kd = kdesktop()
-  if (!kd) return
-  const st = pcStatus()
-  const paired = !!state.kdesktop?.paired
-  const items = [{ go: () => window.open(openUrl(kd), '_blank', 'noopener'), icon: 'open', label: t('Abrir K-Desktop') }]
-  for (const s of state.services.filter((x) => isCard(x) && hasProgram(x))) {
-    if (s.up && s.closeCmd) items.push({ go: () => program(s, 'close'), icon: 'stop', label: t('Cerrar {0}', s.name), cls: 'danger', disabled: !paired })
-    else if (!s.up && s.openCmd) items.push({ go: () => program(s, 'open'), icon: 'play', label: t('Abrir {0}', s.name), cls: 'accent', disabled: !paired || (!state.pc.online && !state.rpi.online) })
-  }
-  if (canWake()) items.push({ go: wake, icon: 'power', label: t('Encender el PC'), cls: 'accent' })
-  if (editing) items.push({ go: () => editService(kd), icon: 'edit', label: t('Editar K-Desktop') })
-  const r = $('#kdBtn').getBoundingClientRect()
-  popMenu(r.right, r.bottom + 6, `<b>K-Desktop</b><span>PC: ${esc(st.text)}${paired ? '' : ` · ${t('sin emparejar')}`}</span>`, items, { alignRight: true })
+  renderStatus()
 }
 
 // ── layout: order, sections, groups, dragging ───────────────────────
@@ -1114,16 +1147,21 @@ function menuSheet(s) {
   }))
 }
 
-/** A small menu at a point (or under a button): head and items { go(), icon, label, cls, disabled }. */
+/**
+ * A small menu at a point (or under a button, «anchor»: clicking it again closes it): head and items
+ * { go(), icon, label, sub?, cls, disabled }.
+ */
 let closeCtx = null
-function popMenu(x, y, head, items, { alignRight = false } = {}) {
+let ctxAnchor = null
+function popMenu(x, y, head, items, { alignRight = false, anchor = null } = {}) {
   closeCtx?.()
   const menu = document.createElement('div')
   menu.className = 'ctx'
   menu.setAttribute('role', 'menu')
   menu.innerHTML = `<div class="ctx-head">${head}</div>` +
     items.map((i, n) => `<button class="ctx-item ${i.cls ?? ''}" type="button" role="menuitem" data-n="${n}" ${i.disabled ? 'disabled' : ''}>
-      ${icon(i.icon)}<span>${esc(i.label)}</span></button>`).join('')
+      ${icon(i.icon)}<span>${esc(i.label)}${i.sub ? `<small>${esc(i.sub)}</small>` : ''}</span></button>`).join('')
+  ctxAnchor = anchor
   document.body.append(menu)
   const { width, height } = menu.getBoundingClientRect()
   const left = alignRight ? x - width : x
@@ -1137,8 +1175,9 @@ function popMenu(x, y, head, items, { alignRight = false } = {}) {
     removeEventListener('resize', close)
     removeEventListener('blur', close)
     closeCtx = null
+    ctxAnchor = null
   }
-  const outside = (e) => !menu.contains(e.target) && !e.target.closest('#kdBtn') && close()
+  const outside = (e) => !menu.contains(e.target) && !(anchor && e.target.closest(anchor)) && close()
   const key = (e) => e.key === 'Escape' && close()
   document.addEventListener('pointerdown', outside, true)
   document.addEventListener('keydown', key)
@@ -1256,11 +1295,18 @@ document.addEventListener('click', (e) => {
   // -- The click that ends a long press or a drag doesn't open the link.
   if ((justPressed() || Date.now() - dragEndedAt < 400) && cardAt(e.target)) return void e.preventDefault()
   if ((Date.now() - dragEndedAt < 400) && e.target.closest('#view a.kn-sec')) return void e.preventDefault()
-  const b = e.target.closest('[data-wake], [data-add], [data-add-kd], [data-edit], [data-unpin], [data-sec-edit], [data-new-section], [data-new-group], [data-grp-move], [data-grp-del], [data-home-image], #kdBtn')
+  // -- K-Desktop's icon opens its page; editing, its editor.
+  if (editing && e.target.closest('#kdBtn')) {
+    e.preventDefault()
+    return void editService(kdesktop())
+  }
+  const b = e.target.closest('[data-wake], [data-add], [data-add-kd], [data-edit], [data-unpin], [data-sec-edit], [data-new-section], [data-new-group], [data-grp-move], [data-grp-del], [data-home-image], #pcBtn, #where')
   if (b) {
     e.preventDefault()
     if (b.matches('[data-wake]')) return void wake()
-    if (b.matches('#kdBtn')) return void (closeCtx ? closeCtx() : kdMenu())
+    // -- Their menus: a second click on the same button closes it.
+    if (b.matches('#pcBtn')) return void (ctxAnchor === '#pcBtn' ? closeCtx() : pcMenu())
+    if (b.matches('#where')) return void (ctxAnchor === '#where' ? closeCtx() : whereMenu())
     if (b.matches('[data-add]')) return void editService(null, { ...NEW_DEFAULTS, category: b.dataset.cat ?? '', group: b.dataset.group ?? '' })
     if (b.matches('[data-add-kd]')) return void editService(null, KDESKTOP_DEFAULTS)
     if (b.matches('[data-edit]')) return void editService(state.services.find((x) => x.id === b.dataset.edit))
@@ -1481,35 +1527,71 @@ function editSection(name) {
 
 // ── settings (the gear): what used to be the edit mode's tools ─────
 
-function settingsSheet() {
+/** Settings: one panel, the list on the left and the chosen section on the right (on a phone, tabs on top). */
+const SETTINGS = [
+  ['where', 'link', 'Conexión', 'Local, remoto o automático'],
+  ['access', 'key', 'Accesos', 'K-Desktop, móviles y navegadores'],
+  ['wake', 'power', 'Encender desde fuera', 'Para K-Desktop'],
+  ['services', 'server', 'Servicios', 'Copia y Caddy'],
+  ['lang', 'globe', 'Idioma', 'Español · English'],
+]
+let settingsOpen = 'where'
+
+function settingsSheet(start = settingsOpen) {
+  const items = SETTINGS.filter(([id]) => id !== 'where' || state.pcLan)
+  if (!items.some(([id]) => id === start)) start = items[0][0]
   const { el, close } = openSheet(`
     <h2>${t('Ajustes')}</h2>
-    <div class="group">
-      <button class="row row-button" type="button" data-set="access"><span class="row-icon">${icon('key')}</span><span class="row-label">${t('Accesos')}<span class="row-sub">${t('K-Desktop, móviles y navegadores')}</span></span></button>
-      <button class="row row-button" type="button" data-set="wake"><span class="row-icon">${icon('power')}</span><span class="row-label">${t('Encender desde K-Desktop')}<span class="row-sub">${t('La dirección para encender el PC desde fuera')}</span></span></button>
-      <button class="row row-button" type="button" data-set="caddy"><span class="row-icon">${icon('refresh')}</span><span class="row-label">${t('Recargar Caddy')}<span class="row-sub">${t('Con el Caddyfile base y los servicios')}</span></span></button>
-      <button class="row row-button" type="button" data-set="export"><span class="row-icon">${icon('download')}</span><span class="row-label">${t('Exportar servicios')}</span></button>
-      <button class="row row-button" type="button" data-set="import"><span class="row-icon">${icon('upload')}</span><span class="row-label">${t('Importar servicios')}</span></button>
-    </div>
-    ${state.pcLan ? `<div class="field"><span>${t('Abrir los servicios del PC')}</span>${seg('where', [['auto', t('Automático')], ['home', t('En casa')], ['away', t('Fuera')]], whereMode)}
-      <small class="hint">${t('Automático: por la red de casa ({0}) cuando entras desde casa.', esc(state.pcLan))} ${detectedHome ? t('Ahora estás en casa.') : t('Ahora estás fuera.')}</small></div>` : ''}
-    <div class="field"><span>${t('Idioma')}</span>${seg('lang', [['es', 'Español'], ['en', 'English']], lang)}</div>
-    <div class="sheet-buttons"><button class="btn primary" type="button" data-close>${t('Hecho')}</button></div>`)
-  $('[data-close]', el).onclick = close
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-set]')
-    if (b) {
-      close()
-      ;({ access: accessSheet, wake: showWakeLink, caddy: reloadCaddy, export: exportServices, import: importServices })[b.dataset.set]()
+    <div class="kn-set">
+      <nav class="kn-set-nav">${items.map(([id, ic, name, sub]) => `
+        <button type="button" data-set="${id}">${icon(ic)}<span>${t(name)}<small>${t(sub)}</small></span></button>`).join('')}</nav>
+      <div class="kn-set-body" data-set-body></div>
+    </div>`, { wide: true })
+  const body = $('[data-set-body]', el)
+
+  const show = (id) => {
+    settingsOpen = id
+    el.querySelectorAll('[data-set]').forEach((b) => b.classList.toggle('on', b.dataset.set === id))
+    if (id === 'access') return void accessPanel(body)
+    if (id === 'wake') return void wakePanel(body)
+    if (id === 'where') {
+      body.innerHTML = `
+        <h3>${t('Conexión')}</h3>
+        <p>${t('Desde casa, los servicios del PC se abren por la red de casa ({0}), sin pasar por el VPS. Fuera, por {1}.', esc(state.pcLan), esc(location.hostname))}</p>
+        <div class="field"><span>${t('Abrir los servicios del PC')}</span>${seg('where', [['auto', t('Auto')], ['home', t('Local')], ['away', t('Remote')]], whereMode)}</div>
+        <div class="note">${detectedHome ? t('Ahora entras desde casa: en Auto, Local.') : t('Ahora entras desde fuera: en Auto, Remote.')}
+          ${t('Auto lo decide por tu IP: es la de casa si coincide con la del PC.')}</div>`
+      return
     }
+    if (id === 'services') {
+      body.innerHTML = `
+        <h3>${t('Servicios')}</h3>
+        <div class="group">
+          <button class="row row-button" type="button" data-do="export"><span class="row-icon">${icon('download')}</span><span class="row-label">${t('Exportar servicios')}<span class="row-sub">${t('Un archivo JSON con todos')}</span></span></button>
+          <button class="row row-button" type="button" data-do="import"><span class="row-icon">${icon('upload')}</span><span class="row-label">${t('Importar servicios')}<span class="row-sub">${t('Los que ya existen se sobrescriben')}</span></span></button>
+          <button class="row row-button" type="button" data-do="caddy"><span class="row-icon">${icon('refresh')}</span><span class="row-label">${t('Recargar Caddy')}<span class="row-sub">${t('Con el Caddyfile base y los servicios')}</span></span></button>
+        </div>`
+      return
+    }
+    if (id === 'lang') {
+      body.innerHTML = `<h3>${t('Idioma')}</h3><div class="field"><span>${t('Idioma de la página')}</span>${seg('lang', [['es', 'Español'], ['en', 'English']], lang)}</div>`
+    }
+  }
+
+  el.addEventListener('click', (e) => {
+    const nav = e.target.closest('[data-set]')
+    if (nav) return show(nav.dataset.set)
+    const act = e.target.closest('[data-do]')
+    if (act) return void ({ export: exportServices, import: importServices, caddy: reloadCaddy })[act.dataset.do]()
     const s = e.target.closest('[data-seg] button')
     if (s) {
       const group = s.closest('[data-seg]')
       group.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === s))
       if (group.dataset.seg === 'where') setWhere(s.dataset.value)
-      if (group.dataset.seg === 'lang') { setLang(s.dataset.value); close(); settingsSheet() }
+      if (group.dataset.seg === 'lang') { setLang(s.dataset.value); close(); settingsSheet('lang') }
     }
   })
+  show(start)
 }
 
 
@@ -1552,7 +1634,7 @@ async function fillCommands(el, s) {
   }
   fill([], t('Comando guardado'))
   if (!state.kdesktop?.paired) {
-    note.textContent = t('Empareja el hub con K-Desktop (botón «K-Desktop» en modo edición) para elegir sus comandos.')
+    note.textContent = t('Empareja el hub con K-Desktop (Ajustes → Accesos) para elegir sus comandos.')
     selects.forEach(([select]) => (select.disabled = true))
     return
   }
@@ -1577,6 +1659,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     <h2>${existing ? t('Editar {0}', esc(s.name)) : isKd ? t('Añadir K-Desktop') : t('Añadir servicio')}</h2>
     ${isKd ? `<div class="note">${t('En K-Desktop: <b>Ajustes → Web</b>, activa el acceso desde Internet y pon como dirección pública <b class="kd-url"></b>. Su emparejamiento ya protege el acceso: con Authelia delante, la app de Android no podría entrar.')}</div>` : ''}
     <form novalidate autocomplete="off">
+      <div class="kn-ed-cols"><div class="kn-ed-col">
       <label class="field" data-field="name"><span>${t('Nombre')}</span><input name="name" maxlength="40" value="${esc(s.name)}" placeholder="Navidrome" required></label>
 
       <div class="field" data-field="icon"><span>${t('Icono')}</span>
@@ -1617,6 +1700,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       ${switchRow('embed', t('Abrir dentro de KobaNet'), t('Como una página más, con «‹» para volver (las guías de juegos, por ejemplo). Si no, en una pestaña nueva.'), s.embed)}
       ${switchRow('pinned', t('Fijar en el inicio'), t('Arriba del todo, en «Fijados».'), !!existing && (state.layout?.pinned ?? []).includes(existing.id))}`}
 
+      </div><div class="kn-ed-col">
       ${isKd ? '' : `<div class="field" data-field="kind"><span>${t('Qué es')}</span>${seg('kind', [['web', t('Servicio')], ['link', t('Enlace')]], s.kind === 'link' ? 'link' : 'web')}
         <small class="hint" data-hint="link">${t('Solo una baldosa que abre esa web. No toca Caddy: para lo que ya tiene su propio bloque (Gitea, Vaultwarden…) o webs de fuera.')}</small></div>`}
 
@@ -1683,13 +1767,14 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       </details>`}
       </div>
 
+      </div></div>
       <p class="form-error" role="alert"></p>
       <div class="sheet-buttons">
         ${existing ? `<button class="btn-text danger" type="button" data-delete>${t('Quitar servicio')}</button><span class="grow"></span>` : ''}
         <button class="btn" type="button" data-cancel>${t('Cancelar')}</button>
         <button class="btn primary" type="submit">${existing ? t('Guardar') : t('Añadir')}</button>
       </div>
-    </form>`, { keepOpen: true })
+    </form>`, { keepOpen: true, wide: true })
 
   const form = $('form', el)
   const F = new Proxy({}, { get: (_, key) => form.elements.namedItem(key) })
@@ -1976,29 +2061,30 @@ function editService(existing, defaults = NEW_DEFAULTS) {
 
 // ── edit mode tools ─────────────────────────────────────────────────
 
-async function showWakeLink() {
+/** The settings' «Encender desde fuera»: what K-Desktop needs for its «Encender mediante URL». Drawn into `el`. */
+async function wakePanel(el) {
+  el.innerHTML = `<h3>${t('Encender desde fuera')}</h3><p class="muted">${t('Cargando…')}</p>`
   let info
   try {
     info = await api('api/wake-link')
   } catch (err) {
-    return toast('error', t('No disponible'), err.message)
+    el.innerHTML = `<h3>${t('Encender desde fuera')}</h3><div class="note">${esc(err.message)}</div>`
+    return
   }
   if (!info.enabled) {
-    return openSheet(`<h2>${t('Encender desde K-Desktop')}</h2><p>${t('Falta <code>WAKE_TOKEN</code> en <code>/etc/projectai/projectai.conf</code>. <code>install.sh</code> lo genera si está vacío.')}</p>
-      <div class="sheet-buttons"><button class="btn" type="button" onclick="this.closest('.sheet-back').click()">${t('Cerrar')}</button></div>`)
+    el.innerHTML = `<h3>${t('Encender desde fuera')}</h3><p>${t('Falta <code>WAKE_TOKEN</code> en <code>/etc/projectai/projectai.conf</code>. <code>install.sh</code> lo genera si está vacío.')}</p>`
+    return
   }
   const url = `${location.origin}${info.path}`
-  const { el, close } = openSheet(`
-    <h2>${t('Encender desde K-Desktop')}</h2>
+  el.innerHTML = `
+    <h3>${t('Encender desde fuera')}</h3>
     <p>${t('En K-Desktop: <b>Ajustes → Web → Encender mediante URL</b>. Así la app de Android enciende el PC desde fuera de casa, por la Raspberry.')}</p>
     <div class="kv">
       <div><span>URL</span><code>${esc(url)}<button type="button" data-copy="${esc(url)}">${t('Copiar')}</button></code></div>
       <div><span>${t('Método')}</span><code>POST</code></div>
       <div><span>${t('Cabecera')}</span><code>${esc(info.header)}<button type="button" data-copy="${esc(info.header)}">${t('Copiar')}</button></code></div>
       <div><span>${t('Valor')}</span><code>${esc(info.token)}<button type="button" data-copy="${esc(info.token)}">${t('Copiar')}</button></code></div>
-    </div>
-    <div class="sheet-buttons"><button class="btn primary" type="button" data-close>${t('Hecho')}</button></div>`)
-  $('[data-close]', el).onclick = close
+    </div>`
   el.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(b.dataset.copy)
@@ -2039,9 +2125,10 @@ async function copyText(button, text) {
   }
 }
 
-async function accessSheet() {
-  const { el, close } = openSheet(`
-    <h2>${t('Accesos')}</h2>
+/** The settings' «Accesos»: K-Desktop, the K-Mail phones and the browsers with the extension. Drawn into `el`. */
+async function accessPanel(el) {
+  el.innerHTML = (`
+    <h3>${t('Accesos')}</h3>
     <p>${t('Lo que está conectado con tu VPS: K-Desktop en el PC, los móviles con K-Mail y los navegadores con la extensión KobaNet. Cada uno tiene su propio acceso: quitar uno no afecta a los demás.')}</p>
     <div class="acc" data-acc-body><p class="muted">${t('Cargando…')}</p></div>`)
   const body = $('[data-acc-body]', el)
@@ -2051,7 +2138,8 @@ async function accessSheet() {
   let poll = null
   const stopPoll = () => { clearInterval(poll); poll = null }
   // -- The sheet closes in many ways (X, Escape, outside): stop polling when it leaves the page.
-  new MutationObserver((_, obs) => { if (!el.isConnected) { stopPoll(); obs.disconnect() } }).observe(document.body, { childList: true })
+  // -- It stops when the panel goes (another section of the settings, or the settings closed).
+  new MutationObserver((_, obs) => { if (!body.isConnected) { stopPoll(); obs.disconnect() } }).observe(document.body, { childList: true, subtree: true })
 
   // -- K-Desktop (the hub's own pairing) and the mail API's devices: each one can fail without the other.
   async function load() {
@@ -2393,13 +2481,7 @@ function setupChrome() {
   onScroll()
   $('#editToggle').onclick = () => setEditing(true)
   $('#editDone').onclick = () => setEditing(false)
-  $('#settingsBtn').onclick = settingsSheet
-  $('#where').onclick = () => {
-    // -- The opposite of now; back to automatic when that's what it would say anyway.
-    const want = atHome() ? 'away' : 'home'
-    setWhere((want === 'home') === detectedHome ? 'auto' : want)
-    toast('info', atHome() ? t('En casa') : t('Fuera'), atHome() ? t('Los servicios del PC se abren por la red de casa') : t('Los servicios se abren por {0}', location.hostname))
-  }
+  $('#settingsBtn').onclick = () => settingsSheet()
   applyTexts()
 }
 

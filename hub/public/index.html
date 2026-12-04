@@ -21,12 +21,13 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <!-- The bar: the name (home), where you are (‹ back), and on the right K-Desktop, home/away, edit and settings -->
+  <!-- The bar: the name (home), where you are (back + path), and on the right the PC, the Raspberry and K-Desktop,
+       Local / Remote, edit and settings -->
   <header class="kn-top" id="top">
     <a class="kn-brand" href="#/"><img src="icons/icon.svg" alt=""><span>KobaNet</span></a>
     <nav class="kn-crumb" id="crumb" hidden></nav>
     <span class="kn-grow"></span>
-    <div class="kn-kdbox" id="kd"></div>
+    <div class="kn-machines" id="machines"></div>
     <button class="kn-where" id="where" type="button" hidden></button>
     <button class="kn-ibtn" id="editToggle" type="button"></button>
     <button class="kn-done" id="editDone" type="button" hidden></button>
