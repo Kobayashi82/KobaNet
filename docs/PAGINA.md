@@ -4,15 +4,19 @@
 
 ## Qué se ve
 
-- **El inicio:** una portada con la fecha, el **PC** y la **Raspberry** (verde encendido o conectado, rojo apagado o
-  desconectado, amarillo si hay algo raro, dorado mientras se enciende; con el PC apagado sale **Encender**), el
-  **buscador**, los **fijados**, las tarjetas **sin sección** y las **secciones** como tarjetas grandes con su imagen.
+- **El inicio:** su portada, el **buscador**, los **fijados**, las tarjetas **sin sección** y las **secciones**
+  como tarjetas grandes con su imagen.
 - **Cada sección es una página** (se entra desde su tarjeta): su portada y sus tarjetas, repartidas en categorías.
-  Arriba a la izquierda, «‹» para volver.
+  Arriba, junto al nombre, dónde estás: un botón para volver, la sección (con su color) y la página abierta.
 - **Las tarjetas:** su imagen (o, sin imagen, su icono sobre su propio color), el nombre y una línea. Una tarjeta en
   gris con «Apagado» está caída (el servicio no responde, o está en el PC y el PC está apagado).
-- **Arriba a la derecha:** el botón de **K-Desktop** (abrirlo, abrir y cerrar programas, encender el PC),
-  **En casa / Fuera**, el **lápiz** y la **rueda** de ajustes.
+- **Arriba a la derecha:**
+  - el **PC** y la **Raspberry**, con un punto de su estado (verde encendido o conectada, rojo apagado o sin conexión,
+    amarillo si hay algo raro, dorado mientras se enciende; el detalle, pasando el ratón). Pulsando el PC: **Encender**
+    (por la Raspberry) o, encendido, **Apagar**, **Reiniciar**, **Suspender** y **Bloquear** (por K-Desktop: hace
+    falta el hub emparejado y, en K-Desktop, *Ajustes → Web*, permitir apagar desde la web);
+  - **K-Desktop**: abre su página (por la red de casa o por el dominio, como lo demás);
+  - **Local / Remote** (ver abajo), el **lápiz** y la **rueda** de ajustes.
 - Si se pierde la conexión con el VPS, sale un aviso rojo arriba hasta que vuelve.
 
 Pulsar una tarjeta abre su web en una pestaña nueva, o **dentro de KobaNet** si tiene marcado «Abrir dentro de
@@ -22,12 +26,12 @@ móvil, y desde él se **fija** una tarjeta en el inicio.
 
 Escribir en cualquier parte del inicio ya busca; **Enter** abre el primer resultado y **Esc** borra.
 
-## En casa o fuera
+## Local o remoto
 
 Desde casa, los servicios del PC se abren **por la red de casa** (`http://192.168.1.150:puerto`), sin pasar por el
 VPS. KobaNet lo sabe solo: si entras desde la misma IP pública desde la que se conecta el PC por WireGuard, estás en
-casa (`projectai-homeip` la apunta cada minuto). La pastilla **En casa / Fuera** de arriba lo dice, y pulsándola se
-cambia a mano en ese navegador; en **Ajustes** se vuelve a **Automático**.
+casa (`projectai-homeip` la apunta cada minuto). El botón **Local / Remote** de arriba dice cuál toca, con **Auto** al
+lado si lo ha decidido solo; pulsándolo se elige **Auto**, **Local** o **Remote** (en ese navegador).
 
 - La IP del PC en casa es `PC_LAN` en `/etc/projectai/projectai.conf`. Vacía, todo se abre siempre por el dominio.
 - Un enlace a una página de un servicio del PC (`jellyfin.tudominio.net/web/`) también se abre desde el PC.
@@ -58,9 +62,13 @@ En el editor de una tarjeta o de una sección, **Elegir imagen**:
 
 ## Ajustes (la rueda)
 
-**Accesos** (K-Desktop, los móviles con K-Mail y los navegadores con la extensión, ver [CORREO](CORREO.md)),
-**Encender desde K-Desktop** (los datos para su opción de encender por URL), **Recargar Caddy**, **Exportar** e
-**Importar** los servicios, **Abrir los servicios del PC** (automático, en casa o fuera) y el **idioma**.
+Un solo panel: la lista a la izquierda y lo elegido a la derecha.
+
+- **Conexión:** Auto, Local o Remote.
+- **Accesos:** K-Desktop, los móviles con K-Mail y los navegadores con la extensión (ver [CORREO](CORREO.md)).
+- **Encender desde fuera:** los datos para la opción «Encender mediante URL» de K-Desktop.
+- **Servicios:** exportar e importar los servicios, y recargar Caddy.
+- **Idioma.**
 
 ## Añadir un servicio
 
@@ -96,17 +104,17 @@ no lo acepta, no se guarda y ves el error.
 
 ## K-Desktop
 
-1. **Lápiz → K-Desktop** (arriba a la derecha). Queda en `tudominio.net/kdesktop/`, **sin Authelia** (K-Desktop tiene
+1. **Lápiz → «+» de K-Desktop** (arriba a la derecha). Queda en `tudominio.net/kdesktop/`, **sin Authelia** (K-Desktop tiene
    su propio emparejamiento, y con Authelia su app de Android no podría entrar). No es una tarjeta: es el botón de
    arriba.
 2. En K-Desktop, **Ajustes → Web**: activa el acceso desde Internet con la dirección `https://tudominio.net/kdesktop/`.
-3. **Rueda → Encender desde K-Desktop:** copia esos datos en la opción «Encender mediante URL» de K-Desktop. Así su
+3. **Rueda → Encender desde fuera:** copia esos datos en la opción «Encender mediante URL» de K-Desktop. Así su
    app enciende el PC desde fuera de casa.
 4. **Rueda → Accesos → K-Desktop → Emparejar**, con el código de *Ajustes → Web*. Con esto la página puede abrir y
    cerrar programas del PC.
 
 Para **abrir y cerrar un programa** desde su tarjeta, crea en K-Desktop los comandos de abrir y cerrar, y en el editor
-del servicio elige cuál es cuál. Entonces el menú de la tarjeta (y el botón de K-Desktop) ofrece:
+del servicio elige cuál es cuál. Entonces el menú de la tarjeta ofrece:
 
 - **Abrir programa** y **Cerrar programa**: la tarjeta dice «Abriendo…» o «Cerrando…» hasta que el servicio responde
   o deja de responder.
