@@ -29,7 +29,8 @@ KobaNet» (las guías de juegos, por ejemplo). Si el servicio está cerrado o el
 puede hacer (encender el PC, abrir el programa…). El mismo menú sale con **clic derecho**, o **dejando pulsado** en el
 móvil, y desde él se **fija** una tarjeta en el inicio.
 
-Escribir en cualquier parte del inicio ya busca; **Enter** abre el primer resultado y **Esc** borra.
+**Buscar:** la **lupa** de arriba, **/** o empezar a escribir en cualquier página abre un cuadro con lo que coincide, de
+todas las secciones; **↑ ↓** eligen, **Enter** abre y **Esc** cierra.
 
 ## Local o remoto
 

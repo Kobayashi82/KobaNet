@@ -90,6 +90,10 @@ body.framed { overflow: hidden; }
     linear-gradient(0deg, rgba(11, 15, 20, .75), transparent 45%);
 }
 .kn-hero-img.plain::after { content: none; }
+/* the picture ends where the panels end (not at the window's edge) */
+@media (min-width: 761px) {
+  .kn-hero-img:not(.plain) { right: max(40px, calc((100% - var(--kn-w)) / 2 + 40px)); }
+}
 .kn-hero-img .kn-collage { position: absolute; inset: 0; }
 .kn-hero-in { position: relative; z-index: 2; max-width: var(--kn-w); margin: 0 auto; padding: 54px 40px 0; }
 .kn-hero h1 { margin: 0; font: 700 42px/1.1 "IBM Plex Sans", sans-serif; letter-spacing: -.01em; text-shadow: 0 2px 24px rgba(0, 0, 0, .5); }
@@ -448,8 +452,33 @@ button.kn-mach:hover, .kn-where:hover, .kn-ibtn:hover { background: rgba(255, 25
 .kn-brand img { box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 16px rgba(61, 155, 255, .4); transition: transform .4s var(--spring); }
 .kn-brand:hover img { transform: rotate(-6deg) scale(1.05); }
 .kn-brand .kn-t2 { filter: drop-shadow(0 0 8px rgba(61, 155, 255, .45)); }
-/* the search box, in the middle */
-.kn-search { margin-left: auto; margin-right: auto; }
+/* ── the search: a box over the page, under the bar ── */
+#findBtn.on { color: var(--kn-text); background: rgba(255, 255, 255, .06); }
+.kn-find { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding: 74px 16px 16px; background: rgba(4, 7, 11, .55); backdrop-filter: blur(3px); animation: kn-fade .15s ease both; }
+@keyframes kn-fade { from { opacity: 0; } }
+.kn-find-box {
+  width: min(600px, 100%); max-height: min(560px, calc(100vh - 100px)); display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--kw-line-2); border-radius: 16px; background: rgba(18, 24, 32, .98); box-shadow: 0 24px 70px rgba(0, 0, 0, .6);
+  animation: kn-drop .18s var(--ease) both;
+}
+@keyframes kn-drop { from { opacity: 0; transform: translateY(-8px) scale(.985); } }
+.kn-find-in { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 18px; border-bottom: 1px solid var(--kw-line); }
+.kn-find-in svg { flex: none; width: 19px; height: 19px; fill: none; stroke: var(--kw-accent); stroke-width: 2; stroke-linecap: round; }
+.kn-find-in input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--kn-text); font: inherit; font-size: 16px; }
+.kn-find-in input::placeholder { color: var(--kn-faint); }
+.kn-find-list { overflow-y: auto; padding: 6px; }
+.kn-find-it { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; color: var(--kn-text); text-decoration: none; }
+.kn-find-it.on { background: rgba(245, 179, 53, .1); box-shadow: inset 2px 0 0 var(--kw-accent); }
+.kn-find-it:hover:not(.on) { background: rgba(255, 255, 255, .04); }
+.kn-find-ico { flex: none; width: 36px !important; height: 36px !important; border-radius: 10px !important; }
+.kn-find-tx { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.kn-find-tx b { font-size: 14.5px; font-weight: 600; }
+.kn-find-tx small { font-size: 12.5px; color: var(--kn-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kn-find-it em { flex: none; font-style: normal; font-size: 12px; color: var(--kn-faint); }
+.kn-find-it.down .kn-find-ico { filter: grayscale(1); opacity: .6; }
+.kn-find-hint { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 18px 14px; color: var(--kn-dim); font-size: 14px; }
+.kn-find-hint span { font-size: 12px; color: var(--kn-faint); }
+.kn-find kbd { font: 500 11px var(--kn-mono); padding: 1px 5px; margin: 0 1px; border: 1px solid var(--kw-line-2); border-radius: 4px; }
 @media (max-width: 760px) {
   .kn-title { font-size: 40px !important; gap: 14px !important; }
   .kn-title img { width: 44px; height: 44px; border-radius: 12px; }

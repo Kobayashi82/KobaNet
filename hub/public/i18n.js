@@ -22,6 +22,9 @@ export const EN = {
   [`Buscar`]: `Search`,
   [`Buscar servicios`]: `Search services`,
   [`abrir`]: `open`,
+  [`elegir`]: `choose`,
+  [`cerrar`]: `close`,
+  [`Escribe para buscar en todas las secciones`]: `Type to search every section`,
   [`Borrar búsqueda`]: `Clear search`,
   [`Recargar Caddy`]: `Reload Caddy`,
 

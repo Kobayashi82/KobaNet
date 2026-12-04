@@ -5,6 +5,7 @@ import { EN } from './i18n.js'
 const $ = (s, root = document) => root.querySelector(s)
 
 const ICONS = {
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/>',
   pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   rpi: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
   power: '<path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>',
@@ -620,8 +621,6 @@ function cardHTML(s, n) {
 // -- What the view is made of (not the services' state): when it doesn't change, only their state is updated,
 // -- so the cards don't play their entrance again every few seconds.
 let viewKey = ''
-// -- What is typed in the search box (home page).
-let query = ''
 
 function heroHomeHTML() {
   const img = state.layout?.home?.image
@@ -650,20 +649,8 @@ function sectionCardHTML(sec, n) {
 const label = (text, count, extra = '') => `<div class="kn-lbl"><span class="kn-lbl-name">${esc(text)}</span>${count === '' ? '' : `<em>${count}</em>`}<i></i>${extra}</div>`
 
 function homeHTML() {
-  const q = norm(query)
-  let body = `<label class="kn-search" id="finder">
-      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>
-      <input id="search" placeholder="${t('Buscar')}" value="${esc(query)}" autocomplete="off" spellcheck="false" aria-label="${t('Buscar servicios')}">
-      <span class="finder-hint" aria-hidden="true">${t('abrir')} <kbd>↵</kbd></span>
-    </label>`
+  let body = ''
   let n = 0
-  if (q && !editing) {
-    const hits = state.services.filter((s) => isCard(s) && [s.name, s.desc, s.nameEn, s.descEn, serviceWhere(s), s.category, s.group].some((v) => norm(v).includes(q)))
-    body += hits.length
-      ? `<div class="kn-cards">${hits.map((s) => cardHTML(s, n++)).join('')}</div>`
-      : `<p class="kn-empty">${t('Nada coincide con «{0}».', query.trim())}</p>`
-    return heroHomeHTML() + `<main class="kn-main">${body}</main>`
-  }
   const byId = new Map(state.services.map((s) => [s.id, s]))
   const pins = (state.layout?.pinned ?? []).map((id) => byId.get(id)).filter((s) => s && isCard(s))
   if (pins.length) {
@@ -749,7 +736,7 @@ function renderView() {
   renderCrumb(r, framed)
   document.body.classList.toggle('framed', !!framed)
   const view = $('#view')
-  const key = JSON.stringify([location.hash, editing, editing ? '' : norm(query), atHome(), lang, state.layout, newGroups.get(norm(r.sec?.name ?? '')) ?? [],
+  const key = JSON.stringify([location.hash, editing, atHome(), lang, state.layout, newGroups.get(norm(r.sec?.name ?? '')) ?? [],
     state.services.map((s) => [s.id, s.name, s.kind, s.mode, s.slug, s.url, s.icon, s.image, s.desc, s.embed, s.localUrl, catOf(s), s.group, favKey(s), hasProgram(s)])])
   if (key === viewKey) {
     // -- Only the state of what's on screen.
@@ -766,8 +753,6 @@ function renderView() {
     renderStatus()
     return
   }
-  // -- The search box keeps its focus and caret while the results are drawn again.
-  const focused = document.activeElement?.id === 'search' ? $('#search').selectionStart : null
   viewKey = key
   favRetried.clear()
   if (framed) {
@@ -778,11 +763,6 @@ function renderView() {
     view.innerHTML = r.sec ? sectionHTML(r.sec) : homeHTML()
   }
   armFavicons(view)
-  if (r.home && norm(query)) view.querySelector('a.kn-card[data-id]')?.classList.add('first')
-  if (focused !== null && $('#search')) {
-    $('#search').focus()
-    $('#search').setSelectionRange(focused, focused)
-  }
   renderStatus()
 }
 
@@ -813,6 +793,7 @@ function renderTop() {
     ? t('Los servicios del PC se abren por la red de casa ({0}).', state.pcLan)
     : t('Los servicios se abren por {0}.', location.hostname)
   where.title = whereMode === 'auto' ? `${t('Auto')} · ${home ? t('Local') : t('Remote')}. ${how}` : how
+  $('#findBtn').hidden = editing
   $('#editToggle').hidden = editing
   $('#editDone').hidden = !editing
   renderStatus()
@@ -852,8 +833,13 @@ async function saveLayoutData(next, okText = '') {
   }
 }
 /** The layout with every section listed (in the order on screen), ready to change and save. */
+// -- Only the English names of categories that still exist: a category emptied or renamed doesn't leave its own behind.
+const liveGroupsEn = (name, groupsEn = {}) => {
+  const live = groupsOf(inSection(name), name).filter(Boolean).map(norm)
+  return Object.fromEntries(Object.entries(groupsEn).filter(([g, en]) => en && live.includes(norm(g))))
+}
 const fullLayout = () => ({
-  sections: sections().map(({ name, sub, image, accent, nameEn, subEn, groupsEn }) => ({ name, sub, image, accent, nameEn: nameEn ?? '', subEn: subEn ?? '', groupsEn: groupsEn ?? {} })),
+  sections: sections().map(({ name, sub, image, accent, nameEn, subEn, groupsEn }) => ({ name, sub, image, accent, nameEn: nameEn ?? '', subEn: subEn ?? '', groupsEn: liveGroupsEn(name, groupsEn) })),
   pinned: [...(state.layout?.pinned ?? [])],
   home: { image: state.layout?.home?.image ?? '' },
 })
@@ -890,13 +876,13 @@ function renameGroup(sec, old, name) {
   // -- The same name as another one (but for upper case): they merge.
   name = groupsOf(list, sec).find((g) => g !== old && norm(g) === norm(name)) ?? name
   if (!list.some((s) => groupOf(s) === old)) return (viewKey = '', render())
+  // -- Its name in English goes with it (read before: once moved, the old one no longer exists).
+  const en = sectionNamed(sec)?.groupsEn?.[old]
   saveOrder(state.services.map((s) => (norm(catOf(s)) === norm(sec) && groupOf(s) === old ? { ...s, group: name } : s)), t('Categoría renombrada'))
-  // -- Its name in English goes with it.
   const lay = fullLayout()
   const entry = lay.sections.find((x) => norm(x.name) === norm(sec))
-  if (entry?.groupsEn?.[old] !== undefined) {
-    entry.groupsEn = { ...entry.groupsEn, [name]: entry.groupsEn[old] }
-    delete entry.groupsEn[old]
+  if (entry && en) {
+    entry.groupsEn = { ...entry.groupsEn, [name]: en }
     saveLayoutData(lay)
   }
 }
@@ -1242,7 +1228,7 @@ let press = null
 // -- When a long press opened the menu: the «contextmenu» and the click that come right after are ignored.
 let pressOpened = 0
 const justPressed = () => Date.now() - pressOpened < 900
-const cardAt = (target) => target.closest('#view a.kn-card[data-id], #view a.kn-pin[data-id]')
+const cardAt = (target) => target.closest('#view a.kn-card[data-id], #view a.kn-pin[data-id], .kn-find a.kn-find-it[data-id]')
 
 document.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' || editing) return
@@ -1290,33 +1276,88 @@ document.addEventListener('contextmenu', (e) => {
 function setEditing(on) {
   if (editing === on) return
   editing = on
-  // -- Editing shows every card (the order is saved from the screen): the search is cleared.
-  if (editing) query = ''
+  if (editing) closeFinder()
   if (!editing) newGroups.clear()
   viewKey = ''
   render()
 }
 
-// ── search (home page: typing anywhere searches, Enter opens the first one, Escape clears) ──
+// ── search: the magnifier at the top, «/» or typing anywhere; a box over the page with what matches, in every
+// ── section; ↑↓ choose, Enter opens, Esc closes ──
 
-document.addEventListener('input', (e) => {
-  if (e.target.id !== 'search') return
-  query = e.target.value
-  renderView()
-})
-document.addEventListener('keydown', (e) => {
-  if (e.target.id === 'search') {
-    if (e.key === 'Enter') {
-      const first = $('#view a.kn-card[data-id]')
-      if (first) { e.preventDefault(); first.click() }
+let findSel = 0
+
+function finderHits(q) {
+  q = norm(q)
+  if (!q) return []
+  const secName = (s) => (catOf(s) ? secLabel(sectionNamed(catOf(s)) ?? { name: catOf(s) }) : '')
+  const hits = state.services.filter((s) => isCard(s) && [s.name, s.nameEn, s.desc, s.descEn, serviceWhere(s), catOf(s), secName(s), s.group].some((v) => norm(v).includes(q)))
+  // -- Those whose name starts with it first.
+  const rank = (s) => (norm(nameOf(s)).startsWith(q) ? 0 : norm(nameOf(s)).includes(q) ? 1 : 2)
+  return hits.sort((a, b) => rank(a) - rank(b)).slice(0, 8).map((s) => ({ s, sec: secName(s) }))
+}
+
+function drawFinder() {
+  const box = $('.kn-find')
+  if (!box) return
+  const q = $('input', box).value
+  const hits = finderHits(q)
+  findSel = Math.min(findSel, Math.max(hits.length - 1, 0))
+  $('.kn-find-list', box).innerHTML = !q.trim()
+    ? `<p class="kn-find-hint">${t('Escribe para buscar en todas las secciones')}<span><kbd>↑</kbd><kbd>↓</kbd> ${t('elegir')} · <kbd>↵</kbd> ${t('abrir')} · <kbd>Esc</kbd> ${t('cerrar')}</span></p>`
+    : !hits.length
+      ? `<p class="kn-find-hint">${t('Nada coincide con «{0}».', esc(q.trim()))}</p>`
+      : hits.map(({ s, sec }, i) => `<a class="kn-find-it${i === findSel ? ' on' : ''}${s.up ? '' : ' down'}" href="${esc(cardHref(s))}"${s.embed ? '' : ' target="_blank" rel="noopener"'} data-id="${s.id}" draggable="false">
+          <span class="tile-icon kn-find-ico" style="--h:${hue(s.name)}">${iconHTML(s)}</span>
+          <span class="kn-find-tx"><b>${esc(nameOf(s))}</b><small>${esc([descOf(s), sec].filter(Boolean).join(' · '))}</small></span>
+          ${s.up ? '' : `<em>${t('Apagado')}</em>`}</a>`).join('')
+  armFavicons(box)
+}
+
+function openFinder() {
+  if ($('.kn-find')) return void $('.kn-find input').focus()
+  findSel = 0
+  const box = document.createElement('div')
+  box.className = 'kn-find'
+  box.innerHTML = `<div class="kn-find-box" role="dialog" aria-label="${t('Buscar')}">
+      <label class="kn-find-in">${icon('search')}<input placeholder="${t('Buscar servicios')}" autocomplete="off" spellcheck="false" aria-label="${t('Buscar servicios')}"></label>
+      <div class="kn-find-list"></div>
+    </div>`
+  document.body.append(box)
+  $('#findBtn').classList.add('on')
+  const input = $('input', box)
+  input.addEventListener('input', () => { findSel = 0; drawFinder() })
+  input.addEventListener('keydown', (e) => {
+    const items = box.querySelectorAll('.kn-find-it')
+    if (e.key === 'Escape') { e.preventDefault(); return closeFinder() }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (!items.length) return
+      findSel = (findSel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+      items.forEach((x, i) => x.classList.toggle('on', i === findSel))
+      items[findSel].scrollIntoView({ block: 'nearest' })
     }
-    if (e.key === 'Escape') { query = ''; e.target.value = ''; renderView(); e.target.blur() }
-    return
-  }
+    if (e.key === 'Enter' && items[findSel]) { e.preventDefault(); items[findSel].click() }
+  })
+  // -- Outside the box: closes. A result chosen: it opens (or its menu) and the box goes.
+  box.addEventListener('pointerdown', (e) => { if (e.target === box) closeFinder() })
+  box.addEventListener('click', (e) => { if (e.target.closest('.kn-find-it')) setTimeout(closeFinder) })
+  drawFinder()
+  input.focus()
+}
+
+function closeFinder() {
+  $('.kn-find')?.remove()
+  $('#findBtn')?.classList.remove('on')
+}
+
+document.addEventListener('keydown', (e) => {
   const a = document.activeElement
   if (editing || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName) || a?.isContentEditable) return
-  if (document.querySelector('.sheet-back, .ctx')) return
-  if (e.key.length === 1 && e.key !== ' ' && $('#search')) $('#search').focus()
+  if (document.querySelector('.sheet-back, .ctx, .kn-find')) return
+  if (e.key === '/') { e.preventDefault(); return void openFinder() }
+  // -- Any other letter: the box opens and it goes there.
+  if (e.key.length === 1 && e.key !== ' ') openFinder()
 })
 
 // -- Each card's light follows the pointer.
@@ -1374,7 +1415,9 @@ document.addEventListener('click', (e) => {
   if (s.openCmd || (s.target === 'pc' && !state.pc.online)) {
     e.preventDefault()
     const mouse = e.pointerType ? e.pointerType === 'mouse' : matchMedia('(hover: hover)').matches
-    if (mouse) menuAt(s, e.clientX, e.clientY)
+    // -- Opened with Enter (from the search): next to the card, not at the corner.
+    const r = card.getBoundingClientRect()
+    if (mouse) menuAt(s, e.clientX || r.left + 40, e.clientY || r.top + r.height / 2)
     else menuSheet(s)
   }
 })
@@ -2612,6 +2655,7 @@ function setupChrome() {
   const onScroll = () => top.classList.toggle('scrolled', scrollY > 4)
   addEventListener('scroll', onScroll, { passive: true })
   onScroll()
+  $('#findBtn').onclick = () => ($('.kn-find') ? closeFinder() : openFinder())
   $('#editToggle').onclick = () => setEditing(true)
   $('#editDone').onclick = () => setEditing(false)
   $('#settingsBtn').onclick = () => settingsSheet()
@@ -2621,6 +2665,9 @@ function setupChrome() {
 /** The fixed texts of the page (index.html and the top bar), in the current language. */
 function applyTexts() {
   document.documentElement.lang = lang
+  $('#findBtn').innerHTML = icon('search')
+  $('#findBtn').title = `${t('Buscar')} ( / )`
+  $('#findBtn').setAttribute('aria-label', t('Buscar'))
   $('#editToggle').innerHTML = icon('edit')
   $('#editToggle').title = t('Editar')
   $('#editToggle').setAttribute('aria-label', t('Editar'))
