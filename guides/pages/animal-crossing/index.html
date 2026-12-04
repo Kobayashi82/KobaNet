@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Animal Crossing · Lista</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M16 7c5 0 8 4 8 9 0 4-3 8-8 8s-8-4-8-8c0-5 3-9 8-9z' fill='none' stroke='%2363d297' stroke-width='2.2'/%3E%3Cpath d='M16 7v17M11 12l5 4 5-4' fill='none' stroke='%2363d297' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+  <style>
+    .hemi { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .hemi button { background: var(--card); color: inherit; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font: inherit; cursor: pointer; }
+    .hemi button.on { color: var(--accent); border-color: var(--accent); }
+  </style>
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script>
+'use strict';
+/* Animal Crossing: New Horizons (Switch). Datos en data.json, generado con  uv run tools/import_acnh.py
+   (paquete npm «animal-crossing», versión 2.0 del juego, con los nombres oficiales en español).
+   Cada casilla lleva id fijo (<tipo>:<id interno del juego>), así que regenerar los datos no pierde lo marcado.
+   Los textos: T('español', 'English'); los identificadores no dependen de ellos. */
+const T = (es, en) => ({ es, en });
+
+/* ---------- hemisferio (solo cambia cuándo aparece cada criatura) ---------- */
+const HEMI_KEY = 'acnh-hemisphere';
+const hemi = (() => { try { return localStorage.getItem(HEMI_KEY) === 's' ? 's' : 'n'; } catch { return 'n'; } })();
+const NOW = new Date(), MONTH = NOW.getMonth() + 1, HOUR = NOW.getHours();
+
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/* Tramos seguidos de una lista circular (meses 1–12 u horas 0–23): [[inicio, fin], …] */
+function runs(list, size, base) {
+  const on = new Set(list);
+  if (on.size === size) return 'all';
+  const out = [];
+  for (let i = 0; i < size; i++) {
+    const v = i + base, prev = ((i - 1 + size) % size) + base;
+    if (on.has(v) && !on.has(prev)) {
+      let j = i;
+      while (on.has(((j + 1) % size) + base) && j - i < size) j++;
+      out.push([v, (j % size) + base]);
+    }
+  }
+  return out;
+}
+const months = (m) => {
+  const r = runs(m, 12, 1);
+  if (r === 'all') return T('todo el año', 'all year');
+  const f = (names) => r.map(([a, b]) => (a === b ? names[a - 1] : `${names[a - 1]}–${names[b - 1]}`)).join(', ');
+  return T(f(MES), f(MON));
+};
+const hours = (h) => {
+  const r = runs(h, 24, 0);
+  if (r === 'all') return T('todo el día', 'all day');
+  const f = r.map(([a, b]) => `${a}–${(b + 1) % 24} h`).join(', ');
+  return T(f, f);
+};
+
+const WHERE = {
+  'Sea': 'Mar', 'River': 'Río', 'Pond': 'Estanque', 'Pier': 'Muelle', 'River (clifftop)': 'Río (en lo alto de un acantilado)', 'River (mouth)': 'Desembocadura del río',
+  'Sea (rainy days)': 'Mar (días de lluvia)', 'On the ground': 'En el suelo', 'On trees (any kind)': 'En los árboles', 'Flying near flowers': 'Volando cerca de flores',
+  'On palm trees': 'En palmeras', 'On hardwood/cedar trees': 'En árboles frondosos o cedros', 'Flying near water': 'Volando cerca del agua', 'Flying': 'Volando',
+  'On tree stumps': 'En tocones', 'On flowers': 'En flores', 'On rivers/ponds': 'En ríos y estanques', 'Shaking trees (hardwood or cedar only)': 'Sacudiendo árboles (frondosos o cedros)',
+  'From hitting rocks': 'Golpeando rocas', 'On rotten turnips or candy': 'En nabos podridos o caramelos', 'Pushing snowballs': 'Empujando bolas de nieve',
+  'On villagers': 'Sobre los vecinos', 'Flying near trash (boots, tires, cans, used fountain fireworks) or rotten turnips': 'Volando cerca de basura o nabos podridos',
+  'Disguised on shoreline': 'Camuflado en la orilla', 'Underground (dig where noise is loudest)': 'Bajo tierra (cava donde más suene)',
+  'Flying near light sources': 'Volando cerca de luces', 'On white flowers': 'En flores blancas', 'Flying near blue/purple/black flowers': 'Volando cerca de flores azules, moradas o negras',
+  'On rocks/bushes': 'En rocas y arbustos', 'Disguised under trees': 'Camuflado bajo los árboles', 'Shaking trees': 'Sacudiendo árboles', 'On beach rocks': 'En las rocas de la playa',
+};
+const SHADOW = { 'X-Small': 'muy pequeña', 'Small': 'pequeña', 'Medium': 'mediana', 'Large': 'grande', 'X-Large': 'muy grande', 'XX-Large': 'enorme',
+  'X-Large w/Fin': 'muy grande con aleta', 'Long': 'alargada' };
+const SPEED = { 'Stationary': 'quieta', 'Very slow': 'muy lenta', 'Slow': 'lenta', 'Medium': 'media', 'Fast': 'rápida', 'Very fast': 'muy rápida' };
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+/* Etiquetas según el hemisferio y la fecha de hoy */
+const TAG_NOW = T('Ahora', 'Now'), TAG_MONTH = T('Este mes', 'This month'), TAG_LAST = T('Último mes', 'Last month');
+function timeTags(c) {
+  const d = c[hemi], tags = [];
+  if (!d.m.includes(MONTH)) return tags;
+  if (d.h.includes(HOUR)) tags.push(TAG_NOW); else tags.push(TAG_MONTH);
+  if (d.m.length < 12 && !d.m.includes((MONTH % 12) + 1)) tags.push(TAG_LAST);
+  return tags;
+}
+function creature(prefix, c) {
+  const d = c[hemi], bells = c.sell.toLocaleString('es-ES');
+  const place = prefix === 'sea'
+    ? T(`Sombra ${SHADOW[c.shadow] || c.shadow}, ${SPEED[c.speed] || c.speed}`, `${c.shadow} shadow, ${c.speed}`)
+    : T((WHERE[c.where] || c.where) + (c.shadow ? `, sombra ${SHADOW[c.shadow] || c.shadow}` : ''), c.where + (c.shadow ? `, ${c.shadow} shadow` : ''));
+  return { id: `${prefix}:${c.id}`, num: c.num, tags: timeTags(c), img: c.img, label: T(cap(c.es), cap(c.en)),
+    detail: [place, months(d.m), hours(d.h), T(`${bells} bayas`, `${bells} bells`)] };
+}
+
+const SPECIES = { Cat: 'Gatos', Rabbit: 'Conejos', Squirrel: 'Ardillas', Frog: 'Ranas', 'Bear cub': 'Oseznos', Dog: 'Perros', Duck: 'Patos', Mouse: 'Ratones',
+  Pig: 'Cerdos', Horse: 'Caballos', Bear: 'Osos', Bird: 'Pájaros', Penguin: 'Pingüinos', Sheep: 'Ovejas', Elephant: 'Elefantes', Deer: 'Ciervos', Wolf: 'Lobos',
+  Ostrich: 'Avestruces', Gorilla: 'Gorilas', Koala: 'Koalas', Eagle: 'Águilas', Hamster: 'Hámsteres', Chicken: 'Gallinas', Monkey: 'Monos', Alligator: 'Cocodrilos',
+  Anteater: 'Osos hormigueros', Kangaroo: 'Canguros', Goat: 'Cabras', Rhinoceros: 'Rinocerontes', Tiger: 'Tigres', Hippo: 'Hipopótamos', Lion: 'Leones',
+  Bull: 'Toros', Octopus: 'Pulpos', Cow: 'Vacas' };
+const PERS = { Lazy: T('perezoso', 'lazy'), Normal: T('normal', 'normal'), Jock: T('atlético', 'jock'), Cranky: T('gruñón', 'cranky'), Snooty: T('presumida', 'snooty'),
+  Peppy: T('alegre', 'peppy'), Smug: T('creído', 'smug'), 'Big Sister': T('dura', 'big sister') };
+const RECIPE_CAT = { Housewares: T('Muebles', 'Housewares'), Equipment: T('Equipamiento', 'Equipment'), Miscellaneous: T('Objetos decorativos', 'Miscellaneous'),
+  Savory: T('Cocina: platos salados', 'Savory'), 'Wall-mounted': T('Objetos de pared', 'Wall-mounted'), Other: T('Otros', 'Other'),
+  Sweet: T('Cocina: dulces', 'Sweet'), Wallpaper: T('Papeles pintados', 'Wallpaper'), Tools: T('Herramientas', 'Tools'), Floors: T('Suelos', 'Floors'),
+  Rugs: T('Alfombras', 'Rugs'), 'Ceiling Decor': T('Decoración de techo', 'Ceiling Decor') };
+const MILES_CAT = { Communication: T('Vecinos y comunicación', 'Communication'), Event: T('Eventos y días de juego', 'Events'), Money: T('Bayas', 'Bells'),
+  HHA: T('Academia de Decoración (ADH)', 'HHA'), Plant: T('Plantas y flores', 'Plants'), LandMaking: T('Isla y paisajismo', 'Island'), Fish: T('Pesca', 'Fishing'),
+  Smartphone: T('NookPhone', 'NookPhone'), Insect: T('Bichos', 'Bugs'), DIY: T('Bricolaje', 'DIY'), Negative: T('Contratiempos', 'Mishaps'),
+  MyDesign: T('Diseños', 'Custom designs'), Seafood: T('Buceo', 'Diving'), Vegetable: T('Huerto', 'Farming'), Cooking: T('Cocina', 'Cooking') };
+
+async function build() {
+  const d = await (await fetch('data.json')).json();
+  const byKey = (list, key) => { const m = new Map(); for (const x of list) { if (!m.has(x[key])) m.set(x[key], []); m.get(x[key]).push(x); } return m; };
+  const sortEs = (a, b) => a.es.localeCompare(b.es, 'es');
+
+  const museum = [
+    { id: 'fish', title: T('Peces', 'Fish'), items: d.fish.map((c) => creature('fish', c)) },
+    { id: 'bugs', title: T('Bichos', 'Bugs'), items: d.bugs.map((c) => creature('bug', c)) },
+    { id: 'sea', title: T('Criaturas marinas', 'Sea creatures'), note: T('40. Se cogen buceando con el traje de neopreno.', '40. Caught while diving.'), items: d.sea.map((c) => creature('sea', c)) },
+    { id: 'fossils', title: T('Fósiles', 'Fossils'), note: T('73 piezas. Sócrates las tasa gratis.', '73 pieces. Blathers assesses them for free.'),
+      items: [...byKey(d.fossils, 'group')].sort((a, b) => a[0].localeCompare(b[0])).flatMap(([g, list]) => [
+        ...(list.length > 1 ? [{ h: T(g, g) }] : []), ...list.sort(sortEs).map((f) => ({ id: `fossil:${f.id}`, img: f.img, label: T(cap(f.es), cap(f.en)) }))]) },
+    { id: 'art', title: T('Arte', 'Art'), note: T('43 obras auténticas; Ladino las vende en su barco y a veces son falsas.', '43 genuine pieces; Redd sometimes sells fakes.'),
+      items: d.art.sort(sortEs).map((a) => ({ id: `art:${a.id}`, img: a.img, label: T(cap(a.es), cap(a.en)), detail: [a.title, a.artist] })) },
+  ];
+
+  const villagers = [...byKey(d.villagers, 'species')].sort((a, b) => (SPECIES[a[0]] || a[0]).localeCompare(SPECIES[b[0]] || b[0], 'es')).map(([sp, list]) => ({
+    id: `v-${sp.toLowerCase().replace(/\W+/g, '-')}`, title: T(SPECIES[sp] || sp, sp),
+    items: list.sort(sortEs).map((v) => {
+      const [m, day] = (v.bday || '').split('/'), p = PERS[v.pers] || T(v.pers, v.pers);
+      return { id: `villager:${v.id}`, img: v.img, label: T(v.es, v.en), detail: [p, T(`Cumpleaños: ${day} ${MES[m - 1] || ''}`, `Birthday: ${MON[m - 1] || ''} ${day}`)] };
+    }) }));
+
+  const recipes = [...byKey(d.recipes, 'cat')].sort((a, b) => (RECIPE_CAT[a[0]]?.es || a[0]).localeCompare(RECIPE_CAT[b[0]]?.es || b[0], 'es')).map(([cat, list]) => ({
+    id: `r-${cat.toLowerCase().replace(/\W+/g, '-')}`, title: RECIPE_CAT[cat] || T(cat, cat),
+    items: list.sort(sortEs).map((r) => ({ id: `recipe:${r.id}`, img: r.img, label: T(cap(r.es), cap(r.en)), detail: [r.src] })) }));
+
+  const music = [{ id: 'kk', title: T('Canciones de K.K.', 'K.K. songs'),
+    note: T('Los sábados por la noche en la plaza. Las marcadas como secretas solo salen pidiéndolas por su nombre (no se venden).',
+      'Saturday nights in the plaza. Secret ones only come by request (not sold).'),
+    items: d.music.sort(sortEs).map((s) => ({ id: `song:${s.id}`, img: s.img, label: T(s.es, s.en), ...(s.hidden ? { tags: [T('Secreta', 'Secret')] } : {}) })) }];
+
+  const miles = [...byKey(d.miles, 'cat')].map(([cat, list]) => ({
+    id: `m-${cat.toLowerCase()}`, title: MILES_CAT[cat] || T(cat, cat),
+    items: list.map((a) => {
+      const req = a.req.filter((x) => x && x !== '0');
+      return a.tiers > 1
+        ? { c: `miles-${a.id}`, label: a.en, detail: [a.desc, req.length > 1 ? req.join(' / ') : ''], max: a.tiers }
+        : { id: `miles:${a.id}`, label: a.en, detail: [a.desc] };
+    }) }));
+
+  const other = [
+    { id: 'gyroids', title: T('Gyroides', 'Gyroids'), note: T('Se desentierran después de llover (al día siguiente) o salen en las islas misteriosas.', 'Dug up the day after rain or found on mystery islands.'),
+      items: d.gyroids.sort(sortEs).map((g) => ({ id: `gyroid:${g.id}`, img: g.img, label: T(cap(g.es), cap(g.en)) })) },
+    { id: 'reactions', title: T('Gestos', 'Reactions'), items: d.reactions.sort(sortEs).map((r) => ({ id: `reaction:${r.id}`, img: r.img, label: T(r.es, r.en), detail: [r.src] })) },
+  ];
+  return { museum, villagers, recipes, music, miles, other };
+}
+const DATA = build();
+
+/* Selector de hemisferio en el panel del museo (en el idioma elegido arriba; se vuelve a pintar al cambiarlo) */
+const HEMI_TEXT = {
+  es: { label: 'Hemisferio:', n: 'Norte', s: 'Sur', note: '«Ahora», «Este mes» y «Último mes» según la fecha y la hora de este dispositivo.' },
+  en: { label: 'Hemisphere:', n: 'North', s: 'South', note: '«Now», «This month» and «Last month» use this device’s date and time.' },
+};
+function hemiPicker(el, api) {
+  const tx = HEMI_TEXT[api.lang] || HEMI_TEXT.es;
+  el.innerHTML = `<div class="hemi"><span>${tx.label}</span>
+    <button data-h="n" class="${hemi === 'n' ? 'on' : ''}">${tx.n}</button><button data-h="s" class="${hemi === 's' ? 'on' : ''}">${tx.s}</button>
+    <span>${tx.note}</span></div>`;
+  el.onclick = (e) => {
+    const b = e.target.closest('button[data-h]');
+    if (!b || b.dataset.h === hemi) return;
+    try { localStorage.setItem(HEMI_KEY, b.dataset.h); } catch { /* sin almacenamiento */ }
+    location.reload();
+  };
+}
+
+Tracker.init({
+  store: 'animal-crossing',
+  title: 'Animal Crossing',
+  langs: ['es', 'en'],
+  sectionsLabel: 'secciones',
+  searchPlaceholder: 'Buscar…',
+  tagClass(t) {
+    if (t === TAG_NOW.es || t === TAG_NOW.en) return 't-green';
+    if (t === TAG_MONTH.es || t === TAG_MONTH.en) return 't-teal';
+    if (t === TAG_LAST.es || t === TAG_LAST.en) return 't-red';
+    return 't-purple';
+  },
+  games: [
+    { id: 'acnh', name: 'Animal Crossing: New Horizons', short: 'ACNH', panels: [
+      { id: 'museum', name: T('Museo', 'Museum'), sectionsLabel: 'colecciones', extra: hemiPicker, sections: async () => (await DATA).museum,
+        notes: T(`<ul>
+          <li>Cada pez, bicho y criatura marina dice dónde y cuándo aparece en tu hemisferio, y cuánto vale en la tienda.</li>
+          <li>Las etiquetas «Último mes» avisan de lo que desaparece el mes que viene: dónalo antes.</li>
+          <li>Completar cada colección del museo da una placa en su sala.</li></ul>`, `<ul>
+          <li>Each fish, bug and sea creature shows where and when it appears in your hemisphere, and its shop price.</li>
+          <li>«Last month» tags warn about what leaves next month.</li></ul>`) },
+      { id: 'villagers', name: T('Vecinos', 'Villagers'), sectionsLabel: 'especies', sections: async () => (await DATA).villagers,
+        notes: T('<p>413 vecinos por especie. Márcalos como prefieras: los que han vivido en tu isla, o los que te han dado su foto (amistad máxima).</p>',
+          '<p>413 villagers by species. Tick them however you like: those who lived on your island, or those whose photo you have.</p>') },
+      { id: 'recipes', name: T('Recetas', 'DIY recipes'), sectionsLabel: 'categorías', sections: async () => (await DATA).recipes,
+        notes: T('<p>924 recetas de bricolaje y cocina, con dónde se consiguen (en inglés, como en los datos).</p>', '<p>924 DIY and cooking recipes, with their source.</p>') },
+      { id: 'music', name: T('Música', 'Music'), sections: async () => (await DATA).music },
+      { id: 'miles', name: T('Millas Nook', 'Nook Miles'), sectionsLabel: 'categorías', sections: async () => (await DATA).miles,
+        notes: T('<p>Los 96 logros de Millas Nook. Los que tienen varios niveles son un contador (un punto por nivel); debajo, lo que pide cada nivel. Nombres en inglés.</p>',
+          '<p>The 96 Nook Miles achievements; multi-tier ones are counters (one point per tier).</p>') },
+      { id: 'other', name: T('Otras colecciones', 'Other collections'), sections: async () => (await DATA).other },
+    ] },
+  ],
+});
+</script>
+</body>
+</html>

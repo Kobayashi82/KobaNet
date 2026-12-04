@@ -1,0 +1,202 @@
+/* KobaWeb — plantilla de mapa interactivo. Se usa junto a page.css, tracker.css (barra superior),
+   leaflet.css y map.js */
+
+:root { --pw: 320px; }
+body.map-page { height: 100vh; height: 100dvh; overflow: hidden; padding: 0; }
+body.map-page::before, body.map-page::after { display: none; }
+
+/* barra superior: la de tracker.css, más el selector de juego y el botón del panel */
+.map-page .topbar { gap: 12px; }
+.icon-btn {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card); color: var(--muted); transition: .2s;
+}
+.icon-btn:hover { color: var(--accent); border-color: var(--accent-line); }
+
+/* ---------- distribución: panel + mapa ---------- */
+.mwrap { position: relative; display: flex; height: calc(100% - var(--top)); isolation: isolate; }  /* las capas de Leaflet no tapan la barra */
+.mwrap.empty .mpanel, .mwrap.empty .mmap { display: none; }
+.map-page:has(.mwrap.empty) #panelBtn, .mwrap.empty .mopen { display: none; }
+/* botón del panel: junto al buscador; con el panel oculto, sobre el mapa (arriba a la izquierda) */
+.msrow { display: flex; gap: 8px; align-items: center; }
+.msrow .msearch { flex: 1; min-width: 0; }
+.msrow .icon-btn { flex: none; width: 40px; height: 40px; }
+.mopen { position: absolute; top: 10px; left: 10px; z-index: 1000; display: none; background: var(--panel); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.mwrap.closed .mopen { display: grid; }
+.mwrap.closed .leaflet-top.leaflet-left { top: 50px; }   /* el zoom, debajo del botón */
+.mnomap { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; }
+.mnomap > div { max-width: 380px; }
+.mnomap svg { width: 46px; height: 46px; fill: none; stroke: var(--faint); stroke-width: 1.4; stroke-linejoin: round; }
+.mnomap h2 { margin: 14px 0 6px; color: var(--text); text-wrap: balance; font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
+.mnomap p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.mpanel {
+  width: var(--pw); flex: none; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 30px;
+  background: var(--panel); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 12px; transition: margin-left .25s var(--ease);
+  scrollbar-width: thin; scrollbar-color: var(--ctl) transparent;
+}
+.mpanel > * { flex-shrink: 0; }
+.mwrap.closed .mpanel { margin-left: calc(-1 * var(--pw)); }
+.mmap { flex: 1; min-width: 0; }
+
+/* ---------- buscador ---------- */
+.msearch {
+  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 12px; border-radius: 11px;
+  background: var(--field); border: 1px solid var(--line); color: var(--faint); transition: border-color .2s;
+}
+.msearch:focus-within { border-color: var(--accent-line); }
+.msearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 14px; color: var(--text); }
+.msearch input::-webkit-search-cancel-button { display: none; }
+.msearch button { display: grid; place-items: center; border: 0; background: none; color: var(--muted); padding: 4px; }
+.mresults { list-style: none; margin: -4px 0 0; padding: 4px; max-height: 46vh; overflow-y: auto; border-radius: 11px; background: var(--field); border: 1px solid var(--line); }
+.mresults button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; text-align: left; }
+.mresults button:hover { background: var(--card); }
+.mresults button.done { opacity: .5; }
+.mresults b { display: block; font-size: 13.5px; font-weight: 550; line-height: 1.3; }
+.mresults small { display: block; font-size: 12px; color: var(--faint); line-height: 1.3; }
+.mresults .none { padding: 8px; font-size: 13px; color: var(--faint); }
+
+/* ---------- opciones y total ---------- */
+.mopts { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.mcheck { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.mcheck input, .mcat input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; cursor: pointer; }
+.mtotal { padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.mtotal div { display: flex; align-items: baseline; gap: 6px; margin-bottom: 7px; font-size: 13px; color: var(--muted); }
+.mtotal b { font-size: 20px; color: var(--text); font-weight: 650; letter-spacing: -.02em; }
+.mtotal span { margin-left: auto; font-weight: 600; color: var(--accent); }
+.mbar { display: block; height: 4px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.mbar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width .5s var(--ease); }
+
+/* ---------- categorías ---------- */
+.mgroup + .mgroup { margin-top: 6px; }
+.mghead { display: flex; align-items: center; gap: 6px; }
+.mgtoggle { flex: 1; display: flex; align-items: center; gap: 6px; padding: 4px 2px; border: 0; background: none; color: var(--faint); font-size: 11.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; text-align: left; }
+.mgtoggle:hover { color: var(--text); }
+.mgtoggle .chev { width: 14px; height: 14px; transition: transform .2s; }
+.mgroup.closed .chev { transform: rotate(-90deg); }
+.mgroup.closed .mglist { display: none; }
+.mgall { border: 0; background: none; color: var(--faint); font-size: 12px; padding: 2px 6px; border-radius: 6px; }
+.mgall:hover { color: var(--accent); background: var(--accent-soft); }
+.mglist { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; }
+.mcat {
+  position: relative; display: grid; grid-template-columns: 15px 26px 1fr auto; align-items: center; gap: 9px;
+  padding: 6px 8px 8px; border-radius: 9px; cursor: pointer; user-select: none; transition: background .15s;
+}
+.mcat:hover { background: var(--card); }
+.mcat .mname { font-size: 13.5px; line-height: 1.25; }
+.mcat .mcount { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.mcat .mbar { position: absolute; left: 58px; right: 8px; bottom: 3px; height: 2px; background: transparent; }
+.mcat.complete .mcount { color: var(--ok); }
+.mcat.complete .mbar i { background: var(--ok); }
+.mcat:has(input:not(:checked)) .mname, .mcat:has(input:not(:checked)) .mic { opacity: .45; }
+.mic { display: grid; place-items: center; width: 26px; height: 22px; }
+.mic img { max-width: 26px; max-height: 22px; }
+.mk-dot { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 2px solid #1c1400; }
+
+.mcredit { margin: 4px 2px 0; font-size: 12px; line-height: 1.5; color: var(--faint); }
+.mcredit a { color: var(--muted); }
+
+/* ---------- mapa (Leaflet) ---------- */
+/* selector de mapa (capas): siempre un desplegable */
+.seg.layers.many { padding: 0; background: none; border: 0; }
+.seg.layers select {
+  width: 100%; padding: 9px 36px 9px 12px; border-radius: 12px; border: 1px solid var(--line); cursor: pointer;
+  background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 16px;
+  color: var(--text); font-size: 13.5px; font-weight: 600; -webkit-appearance: none; appearance: none;
+}
+.seg.layers select:hover { border-color: var(--line-2); }
+.seg.layers select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seg.layers option { background: var(--card-2); color: var(--text); font-weight: 500; }
+
+.leaflet-container { background: var(--bg); font: inherit; }
+/* Teselas con fondo negro pintado (Map Genie): un filtro sube el negro al tono del fondo de la
+   página (#131313 → sale ≈ #141414) y deja el blanco igual; los demás colores apenas cambian.
+   Va en cada tesela, NO en el panel de teselas: un efecto (filter, mix-blend-mode) sobre el panel
+   entero, que es lo que se anima por GPU al hacer zoom, dejaba restos sin repintar. */
+img.leaflet-tile { filter: contrast(.851) brightness(1.081); }
+.leaflet-marker-icon.done { opacity: .35; filter: grayscale(1); }
+.leaflet-marker-icon { transition: opacity .2s, filter .2s; }
+.leaflet-control-zoom a { background: var(--card) !important; color: var(--muted) !important; border-color: var(--line) !important; }
+.leaflet-control-zoom a:hover { color: var(--accent) !important; }
+.leaflet-bar { border: 1px solid var(--line) !important; box-shadow: 0 6px 20px rgba(0,0,0,.4) !important; }
+
+.mlabel { pointer-events: none; }
+.mlabel span {
+  display: block; transform: translate(-50%, -50%); white-space: nowrap;
+  font-size: 12px; font-weight: 600; color: #fff; letter-spacing: .01em;
+  text-shadow: 0 0 3px #000, 0 0 6px #000, 0 1px 2px #000;
+}
+.mlabel.z0 span { font-size: 17px; letter-spacing: .12em; text-transform: uppercase; color: #ffe6a6; }
+.mlabel.z2 span { font-size: 14px; letter-spacing: .04em; }
+
+.leaflet-popup-content-wrapper { background: var(--card-2); color: var(--text); border: 1px solid var(--line-2); border-radius: 13px; box-shadow: 0 14px 40px rgba(0,0,0,.55); }
+.leaflet-popup-tip { background: var(--card-2); }
+.leaflet-popup-content { margin: 12px 14px; font-size: 13px; line-height: 1.45; }
+.leaflet-container a.leaflet-popup-close-button { color: var(--faint); }
+.leaflet-container a.leaflet-popup-close-button:hover { color: var(--text); }
+.mpop { display: flex; flex-direction: column; gap: 2px; padding-right: 10px; }
+.mpop > b { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.msub { color: var(--muted); }
+.mmeta { color: var(--faint); font-size: 11.5px; }
+.mpop-btns { display: flex; gap: 6px; margin-top: 9px; }
+.mdesc { margin-top: 6px; max-height: 220px; overflow-y: auto; color: var(--muted); overscroll-behavior: contain; }
+.mdesc p, .mdesc ul { margin: 0 0 6px; }
+.mdesc ul { padding-left: 18px; }
+.mdesc b { color: var(--text); font-weight: 600; }
+.leaflet-container .mdesc a { color: var(--accent); }
+/* imágenes del marcador: la primera de borde a borde arriba (como Map Genie), el resto en miniatura */
+.mimgs { margin: -12px -24px 10px -14px; }   /* anula el margen del contenido y el padding de .mpop */
+.mimgs button { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.mimg-main { width: 100%; }
+.mimg-main img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 13px 13px 0 0; background: var(--field); }
+.mthumbs { display: flex; gap: 6px; padding: 8px 14px 0; overflow-x: auto; }
+.mthumbs img { display: block; width: 64px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line-2); }
+.mthumbs button:hover img { border-color: var(--accent); }
+.leaflet-popup:has(.mpop.has-img) .leaflet-popup-close-button {   /* la × sobre la imagen: en un círculo */
+  top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; line-height: 24px;
+}
+
+/* visor a pantalla completa */
+.mlight { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: rgba(0,0,0,.88); cursor: zoom-out; }
+.mlight img { max-width: 94vw; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.6); cursor: default; }
+.mlight button { position: absolute; border: 0; background: rgba(255,255,255,.1); color: #fff; cursor: pointer; border-radius: 50%; display: grid; place-items: center; }
+.mlight button:hover { background: rgba(255,255,255,.22); }
+.ml-prev, .ml-next { top: 50%; width: 48px; height: 48px; margin-top: -24px; font-size: 30px; line-height: 1; }
+.ml-prev { left: 16px; } .ml-next { right: 16px; }
+.ml-x { top: 16px; right: 16px; width: 40px; height: 40px; }
+.ml-x .i { width: 20px; height: 20px; }
+.ml-n { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,.75); font-size: 13px; }
+.mbtn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+  border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent); text-decoration: none;
+}
+.mbtn:hover { background: var(--accent); color: var(--accent-ink); }
+.mbtn.ghost { border-color: var(--line-2); background: none; color: var(--muted); }
+.mbtn.ghost:hover { color: var(--text); background: var(--ctl); }
+.mbtn .i { width: 14px; height: 14px; }
+.leaflet-container .mbtn.ghost { color: var(--muted); }
+.mbtn:disabled { opacity: .45; cursor: default; }
+.mbtn.ghost:disabled:hover { color: var(--muted); background: none; }
+.mbtn.danger { border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.mbtn.danger:hover { background: var(--bad); color: #fff; }
+/* Reiniciar progreso: al final del panel; al pulsarlo pregunta antes */
+.mreset { margin-top: 6px; }
+.mreset-ask { padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent); background: var(--card); }
+.mreset-ask p { margin: 0 0 9px; font-size: 13px; line-height: 1.45; color: var(--text); }
+.mreset-ask p span { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
+.mreset-ask div { display: flex; flex-wrap: wrap; gap: 6px; }
+.mpop.is-done .mbtn:not(.ghost) { border-color: rgba(74,222,128,.4); background: rgba(74,222,128,.12); color: var(--ok); }
+
+/* ---------- móvil: el panel se superpone al mapa ---------- */
+@media (max-width: 760px) {
+  :root { --pw: min(86vw, 340px); }
+  .map-page .topbar { padding: 0 8px; gap: 6px; }
+  .map-page .tb-title, .map-page .save { display: none; }
+}
+@media (max-width: 440px) {
+  /* poco sitio: «← Inicio» se queda en la flecha */
+  .map-page .topbar .back { font-size: 0; padding: 0 8px; }
+  .map-page .topbar .back::before { content: "←"; font-size: 16px; }
+  .map-page .modes a { padding: 5px 7px; }
+  .mpanel { position: absolute; top: 0; bottom: 0; left: 0; z-index: 900; box-shadow: 12px 0 40px rgba(0,0,0,.5); }
+}

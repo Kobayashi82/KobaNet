@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Red Dead Redemption 2 · Mapa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M9 22V10h7a4 4 0 0 1 0 8h-7M16 18l5 4' fill='none' stroke='%23ff6b6b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+  <link rel="stylesheet" href="/guias/static/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/guias/static/map.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script src="/guias/static/leaflet/leaflet.js"></script>
+<script src="/guias/static/map.js"></script>
+<script>
+/* Datos: mapdata/rdr2/map.json, generado con  uv run tools/import_mapgenie.py rdr2
+   (marcadores: exportación de rdr2map.com en Descargas, ver tools/mapgenie-export.user.js) */
+/* Vínculo con la lista (/guias/red-dead-redemption-2/): peces legendarios uno a uno y contadores por categoría */
+const RDR2_FISH = {
+  'Legendary Bluegill': 'fish:bluegill', 'Legendary Bullhead Catfish': 'fish:bullhead', 'Legendary Chain Pickerel': 'fish:chain-pickerel',
+  'Legendary Lake Sturgeon': 'fish:sturgeon', 'Legendary Largemouth Bass': 'fish:largemouth', 'Legendary Longnose Gar': 'fish:gar',
+  'Legendary Muskie': 'fish:muskie', 'Legendary Perch': 'fish:perch', 'Legendary Redfin Pickerel': 'fish:redfin', 'Legendary Rock Bass': 'fish:rock-bass',
+  'Legendary Smallmouth Bass': 'fish:smallmouth', 'Legendary Sockeye Salmon': 'fish:salmon', 'Legendary Steelhead Trout': 'fish:trout',
+};
+const RDR2_COUNTS = { event: 'n:encounters', dreamcatcher: 'n:dreamcatchers' };
+/* Casillas con nombre en la lista (Tracker.fromMap allí): una por marcador */
+const RDR2_LISTED = new Set(['stranger', 'bounty', 'gang_hideout-46', 'homestead', 'grave', 'hunting', 'item_request', 'bone', 'rock_carving',
+  'legendary_animal', 'treasure', 'cigarette_card', 'weapon', 'house', 'landmark', 'point_of_interest', 'cheat_code', 'easter_egg']);
+
+KobaMap.init({
+  links: { store: 'red-dead-redemption-2', version: 2, games: { rdr2: (m) => (m.c === 'legendary_fish' ? RDR2_FISH[m.n] : RDR2_LISTED.has(m.c) ? 'm:' + m.id : RDR2_COUNTS[m.c]) } },
+  store: 'red-dead-redemption-2-mapa',
+  title: 'Red Dead Redemption 2',
+  langs: ['en', 'es'],   // inglés (el original) por defecto
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/red-dead-redemption-2/' }, { id: 'map', name: 'Mapa', href: '/guias/red-dead-redemption-2/mapa/' }],
+  games: [{ id: 'rdr2', name: 'Red Dead Redemption 2', short: 'RDR2', data: '/guias/mapdata/rdr2/' }],
+});
+</script>
+</body>
+</html>

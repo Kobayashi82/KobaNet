@@ -52,7 +52,7 @@ The guides are in Spanish.
 | [VAULTWARDEN](docs/VAULTWARDEN.md) | Your passwords, with the Bitwarden apps |
 | [FILEBROWSER](docs/FILEBROWSER.md) | A files folder at `drive.yourdomain.net` |
 | [KLOG](docs/KLOG.md) | Your films and games at `log.yourdomain.net`, synced with K-Movies |
-| [KOBAWEB](docs/KOBAWEB.md) | KobaWeb's game guides and maps, with your progress, at `kobaweb.yourdomain.net` |
+| [GUIAS](docs/GUIAS.md) | The game guides and maps, with your progress, inside the page |
 | [COPIAS](docs/COPIAS.md) | Daily backups and how to restore on a new VPS |
 | [AVISOS](docs/AVISOS.md) | Notices by email and Telegram, and automatic updates |
 

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Death Stranding · Encargos</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M9 12h14v11H9z' fill='none' stroke='%23ffc83d' stroke-width='2'/%3E%3Cpath d='M9 12l3-4h8l3 4M16 8v4' fill='none' stroke='%23ffc83d' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script>
+'use strict';
+/* Los encargos están en orders-ds1.json / orders-ds2.json: {title, orders: [{n, name, tags, loc, done}]}.
+   Cada lugar es una sección y cada encargo una tarjeta con su número. */
+async function orders(file) {
+  const data = await (await fetch(file)).json();
+  const locs = new Map();
+  for (const o of data.orders) {
+    if (!locs.has(o.loc)) locs.set(o.loc, []);
+    locs.get(o.loc).push({
+      num: o.n, label: o.name, done: o.done,   // done: lo que ya venía marcado en la lista original
+      tags: o.tags.map((t) => t.toLowerCase() === 're-order' ? 'Re-order' : t),
+    });
+  }
+  return [...locs].map(([loc, items]) => ({ id: loc, title: loc, items }));
+}
+
+/* Segundo panel de cada juego: historia y mundo. Los episodios van escritos (nombres de los trofeos, PowerPyx);
+   instalaciones, refugios, encargos principales (DS2)… salen del mapa (Tracker.fromMap, ids «m:<marcador>»). */
+const T = (en, es) => ({ en, es });
+const ep = (list) => list.map((name, i) => ({ id: `ep:${i}`, label: name }));
+const DS1_EPISODES = ['Prologue: Delivering Is What I Do', 'Episode 1: Rebuilding America', 'Episode 2: We Need You', 'Episode 3: I Won’t Break', 'Episode 4: BB…',
+  'Episode 5: We’re Whole Again', 'Episode 6: BBs: A Bridge Between This World and the One Beyond', 'Episode 7: “BB”', 'Episode 8: Sixty Deaths and Sixty Births in a Day',
+  'Episode 9: The Particle of God', 'Episode 10: I’m Your Die-Hardman', 'Episode 11: Bring Back My Baby', 'Episode 12: She’s waiting for you on the Beach.',
+  'Episode 13: Thank You, Sam', 'Episode 14: Thanks for Everything'];
+const DS2_EPISODES = ['Episode 1: Sam', 'Episode 2: Lou', 'Episode 3: Drawbridge', 'Episode 4: Raindrops', 'Episode 5: Conflagration', 'Episode 6: Chrysalis',
+  'Episode 7: Pod', 'Episode 8: Deluge', 'Episode 9: Puppets', 'Episode 10: Isolation', 'Episode 11: Quake', 'Episode 12: Fragile', 'Episode 13: Die Hard',
+  'Episode 14: Last Stranding', 'Episode 15: On the Beach', 'Episode 16: Tomorrow'];
+async function ds1World() {
+  const [uca, preppers, mule, springs, poi, pavers] = await Tracker.fromMap('/guias/mapdata/ds1/', [
+    { id: 'm-uca', title: T('UCA facilities', 'Instalaciones UCA'), cats: ['uca_facility'] },
+    { id: 'm-preppers', title: T('Prepper shelters', 'Refugios de preppers'), cats: ['prepper_shelter'] },
+    { id: 'm-mule', title: T('MULE territories', 'Territorios MULA'), cats: ['mule_territory'] },
+    { id: 'm-springs', title: T('Hot springs', 'Aguas termales'), cats: ['hot_spring'] },
+    { id: 'm-poi', title: T('Points of interest', 'Puntos de interés'), cats: ['point_of_interest', 'easter_egg'] },
+    { id: 'm-pavers', title: T('Auto-pavers', 'Pavimentadoras'), cats: ['auto_paver'] },
+  ]);
+  return [
+    { group: T('Story', 'Historia'), id: 'story-g', sections: [{ id: 'episodes', title: T('Episodes', 'Episodios'), items: ep(DS1_EPISODES) }] },
+    { group: T('Connect America', 'Conectar América'), id: 'world-g', sections: [uca, preppers, mule, springs, pavers, poi] },
+  ];
+}
+async function ds2World() {
+  const R = { mexico: 'Mexico', australia: 'Australia' }, reg = (m) => R[m.l] || '', order = ['Mexico', 'Australia'];
+  const S = (id, title, cats) => ({ id, title, cats, group: reg, order });
+  const [main, sub, apac, preppers, docks, mines, springs, enemies, bts, poi, pavers, rails, photos] = await Tracker.fromMap('/guias/mapdata/ds2/', [
+    S('m-main', T('Main orders', 'Encargos principales'), ['main_order']),
+    S('m-sub', T('Sub orders', 'Encargos especiales'), ['sub_order']),
+    S('m-apac', T('APAC facilities', 'Instalaciones APAC'), ['apac_facility', 'location']),
+    S('m-preppers', T('Prepper shelters', 'Refugios de preppers'), ['prepper_shelter']),
+    S('m-docks', T('Magellan docks', 'Atraques del Magallanes'), ['magellan_dock']),
+    S('m-mines', T('Mines', 'Minas'), ['mine']),
+    S('m-springs', T('Hot springs', 'Aguas termales'), ['hot_spring']),
+    S('m-enemies', T('Enemy territories', 'Territorios enemigos'), ['enemy_territory']),
+    S('m-bts', T('BT territories', 'Territorios de EV'), ['bt_territory']),
+    S('m-poi', T('Points of interest', 'Puntos de interés'), ['point_of_interest', 'miscellaneous']),
+    S('m-pavers', T('Auto-pavers', 'Pavimentadoras'), ['auto_paver']),
+    S('m-rails', T('Tracklayers', 'Tendedores de vía'), ['tracklayer']),
+    S('m-photos', T('Photo spots', 'Puntos fotográficos'), ['photo_spot']),
+  ]);
+  return [
+    { group: T('Story', 'Historia'), id: 'story-g', sections: [{ id: 'episodes', title: T('Episodes', 'Episodios'), items: ep(DS2_EPISODES) }, main, sub] },
+    { group: T('Connect Mexico and Australia', 'Conectar México y Australia'), id: 'world-g', sections: [apac, preppers, docks, mines, springs, rails, pavers] },
+    { group: T('Places', 'Lugares'), id: 'places-g', sections: [enemies, bts, poi, photos] },
+  ];
+}
+
+Tracker.init({
+  store: 'death-stranding',
+  title: 'Death Stranding',
+  modes: [{ id: 'list', name: { es: 'Encargos', en: 'Orders' }, href: '/guias/death-stranding/' }, { id: 'map', name: 'Mapa', href: '/guias/death-stranding/mapa/' }],
+  langs: ['en', 'es'],
+  sectionsLabel: 'lugares',
+  games: [
+    { id: 'ds1', name: 'Death Stranding', short: 'DS', panels: [
+      { id: 'orders', name: T('Orders', 'Encargos'), view: 'cards', sections: () => orders('orders-ds1.json') },
+      { id: 'world', name: T('Story and world', 'Historia y mundo'), view: 'list', sectionsLabel: 'secciones', sections: ds1World }] },
+    { id: 'ds2', name: 'Death Stranding 2', short: 'DS2', panels: [
+      { id: 'orders', name: T('Orders', 'Encargos'), view: 'cards', sections: () => orders('orders-ds2.json') },
+      { id: 'world', name: T('Story and world', 'Historia y mundo'), view: 'list', sectionsLabel: 'secciones', sections: ds2World }] },
+  ],
+  tagClass(t) {
+    const k = t.toLowerCase();
+    if (k.includes('express')) return 't-amber';
+    if (k.includes('hazard') || k.includes('vog')) return 't-red';
+    if (k.includes('breakable') || k.includes('flat')) return 't-blue';
+    if (k.includes('chill')) return 't-cyan';
+    if (k.includes('elimination')) return 't-purple';
+    if (k.includes('submerge')) return 't-teal';
+    return '';
+  },
+  /* Antes se guardaba en /api/store/ds-orders como {ds1: [números], ds2: [...]}: se trae la primera vez */
+  async migrate(saved) {
+    if (saved.ds1 || saved.ds2) return saved;
+    try {
+      const old = await (await fetch('/guias/api/store/ds-orders')).json();
+      for (const g of ['ds1', 'ds2']) {
+        if (Array.isArray(old[g])) saved[g] = { checks: Object.fromEntries(old[g].map((n) => [n, true])), counts: {} };
+      }
+      if (Array.isArray(old.closed) && !saved.closed) saved.closed = old.closed;
+    } catch { /* sin datos antiguos */ }
+    return saved;
+  },
+});
+</script>
+</body>
+</html>

@@ -15,6 +15,11 @@ export const config = {
     dataDir: env('HUB_DATA', '/data'),
     publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
 
+    // -- The game guides: their pages and markers (guides/ of the repo, next to the hub), and the maps' packs (big,
+    // -- not in git or in the backups: scripts/mapas-al-vps.ps1 uploads them).
+    guidesDir: env('GUIDES_DIR', fileURLToPath(new URL('../../guides/', import.meta.url))).replace(/[/\\]+$/, ''),
+    mapsDir: env('MAPS_DIR', '/var/lib/projectai-maps'),
+
     // -- Caddy: the base Caddyfile (with the @hub markers) and its admin API (loopback only).
     caddyfile: env('CADDYFILE', '/etc/caddy/Caddyfile'),
     caddyAdmin: env('CADDY_ADMIN', 'http://127.0.0.1:2019').replace(/\/+$/, ''),

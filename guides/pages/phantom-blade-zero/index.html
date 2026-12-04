@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Phantom Blade Zero · 100 %</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M23 6 11 20M9 18l5 5M8 24l3-3' fill='none' stroke='%23ff6b6b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script>
+'use strict';
+/* Phantom Blade Zero: el 100 % es el platino «Defy Destiny» (36 trofeos, sin DLC, una sola partida).
+   Fuente: guía de trofeos de PowerPyx (oct. 2026). Los nombres de trofeos y jefes van en inglés (los oficiales en
+   español no están verificados). Cada texto: T('English', 'Español'). Los identificadores van fijados con id.
+   Las casillas de jefes y tesoros, y el contador de accesorios, se vinculan con el mapa (/guias/phantom-blade-zero/mapa/). */
+const T = (en, es) => ({ en, es });
+const B = (id, en, es) => ({ id: `boss:${id}`, label: T(en, es || en) });
+const M = T('Missable', 'Se puede perder');
+
+const SECTIONS = [
+  { group: T('Story', 'Historia'), id: 'story-g', sections: [
+  { id: 'story', title: T('Story and endings', 'Historia y finales'),
+    note: T('The true ending needs every purple-icon tale done (see the tales below) plus Zhu Yuan and Bi Feng defeated.',
+      'El final verdadero necesita todos los relatos de icono morado (ver los relatos más abajo) y haber vencido a Zhu Yuan y Bi Feng.'),
+    items: [
+      { id: 'story:heart-journey', label: T('The Heart\'s Journey: escape the Pursuers on the Main Road', 'The Heart\'s Journey: escapa de los perseguidores en el Camino principal') },
+      { id: 'story:true-ending', label: T('With Heart and Blood: reach the true ending (All Comes to Light)', 'With Heart and Blood: consigue el final verdadero (All Comes to Light)'), tags: [M] }] },
+  ] },
+
+  { group: T('Bosses', 'Jefes'), id: 'bosses-g', note: T('Mark them here or on the map: they are linked.', 'Márcalos aquí o en el mapa: están vinculados.'), sections: [
+  { id: 'bosses-story', title: T('One boss per trophy', 'Un jefe por trofeo'), items: [
+    { h: T('Weeping Creek Valley', 'Weeping Creek Valley') },
+    B('peng-meng', 'The Axe\'s Grudge: Peng Meng, the Axemaster'),
+    B('hua', 'Scarlet Wraithblade: Hua, the Bride (optional)', 'Scarlet Wraithblade: Hua, la Novia (opcional)'),
+    B('the-hunt', 'The Hunt: the Hunt, Hunter of the Order'),
+    B('puppet-scavenger', 'Nothing Goes to Waste: the Puppet Scavenger (optional, Crimson Manor)', 'Nothing Goes to Waste: el Puppet Scavenger (opcional, Crimson Manor)'),
+    { h: T('Crimson Forest', 'Crimson Forest') },
+    B('hua-qianxiao', 'A Thousand Cups Drained: Hua Qianxiao, the Sword Fanatic'),
+    B('bai-chilian', 'The Shattered Mirror: Bai Chilian, Lady of the Twin Serpents'),
+    { h: T('Village of Lu', 'Village of Lu') },
+    B('mu-xiaokui', 'Will We Meet Again?: Mu Xiaokui, Young Mistress of the Order'),
+    { h: T('Pangzhen', 'Pangzhen') },
+    B('flame', 'The Lion\'s Spirit Lives On: Flame, the Lion Dance Grandmaster'),
+    B('lei-dang', 'All Return to Dust: Lei Dang (end of Mirage Estate)', 'All Return to Dust: Lei Dang (final de Mirage Estate)'),
+    { h: T('Mandate Encampment', 'Mandate Encampment') },
+    B('seven-stars', 'Sword Against the Seven-Stars: Chief Disciple of the Seven-Stars (optional)', 'Sword Against the Seven-Stars: discípulo jefe de las Siete Estrellas (opcional)'),
+    { h: T('Meigu Lake', 'Meigu Lake') },
+    B('blizzard', 'The White Shadow: Blizzard Blademaster (optional, Phantom Illusionist Ruins)', 'The White Shadow: Blizzard Blademaster (opcional, Phantom Illusionist Ruins)'),
+    { h: T('Mountain of Imprisonment', 'Mountain of Imprisonment') },
+    B('huangxing', 'Crossroads of Blood: Huangxing, the Kunlun Renegade (optional)', 'Crossroads of Blood: Huangxing, el Renegado de Kunlun (opcional)'),
+    { h: T('Mount Soulrend', 'Mount Soulrend') },
+    B('saw-crusher', 'Saw It Through: the Saw and the Crusher', 'Saw It Through: la Sierra y el Triturador'),
+    B('meng-hua', 'All Dreams Must End: Meng Hua, the Merciful Lady of the Blossom Veil')] },
+
+  { id: 'bosses-multi', title: T('Several bosses per trophy', 'Varios jefes por trofeo'), items: [
+    { h: T('Master of the Misty Waters (Meigu Lake; the You Loong in Pangzhen does not count)', 'Master of the Misty Waters (Meigu Lake; el You Loong de Pangzhen no cuenta)') },
+    B('you-loong', 'You Loong, Blackwater Crew Leader'),
+    B('yan-qiansui', 'Yan Qiansui, the Zither Maiden'),
+    B('one-eyed-archer', 'One-Eyed Archer'),
+    { h: T('The Four Freed: the Great Puppets', 'The Four Freed: los Grandes Títeres') },
+    B('yuzan', 'Yuzan, No. 3 Musician Puppet (Village of Lu)'),
+    B('yubi', 'Yubi, No. 21 Swordfighter Puppet (optional, Mandate Encampment)', 'Yubi, No. 21 Swordfighter Puppet (opcional, Mandate Encampment)'),
+    B('yuding', 'Yuding, No. 12 Crescent Blade Puppet (Mirage Estate)'),
+    B('yucong', 'Yucong, No. 34 Twisted Puppet (optional, frozen lake in Crimson Forest; Triple Threat tale)', 'Yucong, No. 34 Twisted Puppet (opcional, lago helado de Crimson Forest; relato Triple Threat)'),
+    { h: T('The Two Blade Masters (both needed for the true ending)', 'The Two Blade Masters (los dos hacen falta para el final verdadero)') },
+    B('zhu-yuan', 'Zhu Yuan (Sha-Chi Tower, Meigu Lake)'),
+    B('bi-feng', 'Commander Bi Feng (Mountain of Imprisonment)', 'Comandante Bi Feng (Mountain of Imprisonment)'),
+    { h: T('Three Wardens Fall: the Shadow Wardens', 'Three Wardens Fall: los Shadow Wardens') },
+    B('cavalrybane', 'Cavalrybane (Pangzhen)'),
+    B('soulclaimer', 'Soulclaimer (Meigu Lake entrance, Pangzhen)', 'Soulclaimer (entrada a Meigu Lake, Pangzhen)'),
+    B('heartpiercer', 'Heartpiercer (White Serpent House, Meigu Lake)')] },
+  ] },
+
+  { group: T('Tales', 'Relatos'), id: 'tales-g',
+    note: T('Most tales are lost as the story moves on: finish each region\'s tales before leaving it and keep a manual save at the start and end of each region. Entering Mirage Estate is the main point of no return.',
+      'Casi todos los relatos se pierden al avanzar la historia: termina los de cada región antes de irte y guarda a mano al empezar y al acabar cada región. Entrar en Mirage Estate es el gran punto sin retorno.'),
+    sections: [
+  { id: 'tales', title: T('Tale trophies', 'Trofeos de relatos'), items: [
+    { id: 'tale:mindseal', label: T('Spectral Blade: [A Severed Mindseal] (Shadow Warden atop the Valley Sha-Chi Tower; do the first step before leaving Weeping Creek Valley)', 'Spectral Blade: [A Severed Mindseal] (Shadow Warden en lo alto de la Torre Sha-Chi del valle; haz el primer paso antes de salir de Weeping Creek Valley)'), tags: [M] },
+    { id: 'tale:baishan', label: T('The Last of Baishan: [Secrets of the Baishan Sect] (Lanlan, Crimson Forest; accept before Bai Chilian, examine the body in the flowers, finish after Yubi)', 'The Last of Baishan: [Secrets of the Baishan Sect] (Lanlan, Crimson Forest; acéptalo antes de Bai Chilian, examina el cuerpo entre las flores, termina tras Yubi)'), tags: [M] },
+    { id: 'tale:lake', label: T('Forbidden Arts Beneath the Lake: [Secrets at the Heart of the Lake] (Firefly Memory Flower in Village of Lu; true ending)', 'Forbidden Arts Beneath the Lake: [Secrets at the Heart of the Lake] (flor de memoria de luciérnaga en Village of Lu; final verdadero)'), tags: [M] },
+    { id: 'tale:journey-home', label: T('Together Till the End: [The Journey Home] (Old Man Gen, Village of Lu; accept before Pangzhen)', 'Together Till the End: [The Journey Home] (el viejo Gen, Village of Lu; acéptalo antes de Pangzhen)'), tags: [M] },
+    { id: 'tale:lan', label: T('A Wanderer\'s Honor: [Young Master Lan] (Lan Manor, Pangzhen; accept before Pangzhen)', 'A Wanderer\'s Honor: [Young Master Lan] (Lan Manor, Pangzhen; acéptalo antes de Pangzhen)'), tags: [M] },
+    { id: 'tale:pillars', label: T('Phantom and Blade: [Bloodline Awakening], all 5 Long Pillar encounters', 'Phantom and Blade: [Bloodline Awakening], los 5 encuentros de Long Pillar') },
+    { id: 'tale:banyan', label: T('Even Trees Know Sorrow: [Heart of the Banyan], all 5 Banyan Tree Challenges', 'Even Trees Know Sorrow: [Heart of the Banyan], los 5 desafíos del baniano') },
+    { id: 'tale:quick-hand', label: T('Lost and Found: all [Quick Hand\'s Requests] (17 treasures, below)', 'Lost and Found: todos los [Quick Hand\'s Requests] (17 tesoros, abajo)') }] },
+
+  { id: 'healer', title: T('The Healer\'s Legacy: three tales', 'The Healer\'s Legacy: tres relatos'), items: [
+    { id: 'healer:flesh-lily', label: T('[Flesh Lily] parts 1 and 2 (the lily is in Hua\'s arena)', '[Flesh Lily] partes 1 y 2 (el lirio está en la arena de Hua)'), tags: [M] },
+    { id: 'healer:apprentice', label: T('[Apprentice Healer]: 3 herbs in Weeping Creek Valley for Yu\'er, before defeating Jing Ye', '[Apprentice Healer]: 3 hierbas en Weeping Creek Valley para Yu\'er, antes de vencer a Jing Ye'), tags: [M] },
+    { id: 'healer:mercy', label: T('[A Healer\'s Mercy]: heal the 4 thieves in Crimson Forest, before defeating Bai Chilian', '[A Healer\'s Mercy]: cura a los 4 ladrones de Crimson Forest, antes de vencer a Bai Chilian'), tags: [M] }] },
+
+  { id: 'pillars', title: T('Long Pillar encounters', 'Encuentros de Long Pillar'), items: [
+    { id: 'pillar:wcv', label: T('Weeping Creek Valley', 'Weeping Creek Valley') },
+    { id: 'pillar:crimson', label: T('Crimson Forest', 'Crimson Forest') },
+    { id: 'pillar:meigu-east', label: T('Meigu Lake (east)', 'Meigu Lake (este)') },
+    { id: 'pillar:ruins', label: T('Meigu Lake (Phantom Illusionist Ruins)', 'Meigu Lake (Phantom Illusionist Ruins)') },
+    { id: 'pillar:pangzhen', label: T('Pangzhen', 'Pangzhen') }] },
+
+  { id: 'banyan', title: T('Banyan Tree Challenges', 'Desafíos del baniano'), items: [
+    { id: 'banyan:crimson', label: T('Crimson Forest', 'Crimson Forest') },
+    { id: 'banyan:pangzhen', label: T('Pangzhen', 'Pangzhen') },
+    { id: 'banyan:mandate', label: T('Mandate Encampment', 'Mandate Encampment') },
+    { id: 'banyan:meigu', label: T('Meigu Lake', 'Meigu Lake') },
+    { id: 'banyan:mountain', label: T('Mountain of Imprisonment', 'Mountain of Imprisonment') }] },
+
+  { id: 'quick-hand', title: T('Quick Hand Zhang\'s treasures', 'Tesoros para Quick Hand Zhang'),
+    note: T('Hand them to Quick Hand Zhang in each region. Linked with the map. The guide counts 4 in Meigu Lake but the map only has 3: the last box is for the missing one.',
+      'Entrégaselos a Quick Hand Zhang en cada región. Vinculados con el mapa. La guía cuenta 4 en Meigu Lake pero el mapa solo tiene 3: la última casilla es para el que falta.'),
+    items: [
+      { h: T('Crimson Forest', 'Crimson Forest') },
+      { id: 'qh:snuff-bottle', label: T('Sect Leader\'s Snuff Bottle', 'Sect Leader\'s Snuff Bottle') },
+      { id: 'qh:bloodstained-seal', label: T('Bloodstained Seal', 'Bloodstained Seal') },
+      { id: 'qh:ancient-crossbow', label: T('Ancient Crossbow', 'Ancient Crossbow') },
+      { h: T('Village of Lu', 'Village of Lu') },
+      { id: 'qh:wedding-candles', label: T('Wedding Candles', 'Wedding Candles') },
+      { id: 'qh:white-jade-twins', label: T('White Jade Twins', 'White Jade Twins') },
+      { id: 'qh:unveiled-statue', label: T('Unveiled Statue', 'Unveiled Statue') },
+      { h: T('Pangzhen and Mirage Estate', 'Pangzhen y Mirage Estate') },
+      { id: 'qh:tiger-paperweight', label: T('Tiger Paperweight', 'Tiger Paperweight') },
+      { id: 'qh:ink-stick', label: T('Ink Stick', 'Ink Stick') },
+      { id: 'qh:inkstone', label: T('Carved-Edge Inkstone', 'Carved-Edge Inkstone') },
+      { id: 'qh:brush-rest', label: T('Jade Brush Rest', 'Jade Brush Rest') },
+      { id: 'qh:bronze-mirror', label: T('General\'s Bronze Mirror', 'General\'s Bronze Mirror') },
+      { id: 'qh:sachet', label: T('Gold-and-Silver Sachet', 'Gold-and-Silver Sachet') },
+      { id: 'qh:hairpin', label: T('Golden Cloud-Moon Hairpin', 'Golden Cloud-Moon Hairpin') },
+      { h: T('Meigu Lake', 'Meigu Lake') },
+      { id: 'qh:compass', label: T('Blue Blossom Compass', 'Blue Blossom Compass') },
+      { id: 'qh:astrolabe', label: T('Blight Astrolabe', 'Blight Astrolabe') },
+      { id: 'qh:sundial', label: T('Sundial of Impermanence', 'Sundial of Impermanence') },
+      { id: 'qh:meigu-4', label: T('Fourth Meigu Lake treasure (not on the map)', 'Cuarto tesoro de Meigu Lake (no está en el mapa)') }] },
+  ] },
+
+  { group: T('Collections and upgrades', 'Colecciones y mejoras'), id: 'collect-g', sections: [
+  { id: 'collect', title: T('Collections', 'Colecciones'), items: [
+    T('Collector’s Notes: 30 accessories (listed one by one above)', 'Collector’s Notes: 30 accesorios (van uno a uno arriba)'),
+    { c: 'flowers', label: T('Listen to Every Flower: 10 full Memory Flowers (2-6 petals each)', 'Listen to Every Flower: 10 flores de memoria completas (de 2 a 6 pétalos cada una)'), max: 10 }] },
+  { id: 'upgrades', title: T('Forge and Soul Tempering', 'Forja y templado de alma'),
+    note: T('Soul Tempering is done with Myst in Pangzhen; each weapon once, each with its own material.', 'El templado de alma lo hace Myst en Pangzhen; cada arma una vez, cada una con su propio material.'),
+    items: [
+      { c: 'tempered-weapons', label: T('A Tempered Ten: Soul Temper 10 weapons', 'A Tempered Ten: templa el alma de 10 armas'), max: 10 },
+      { c: 'tempered-edges', label: T('Phantom Arsenal: Soul Temper 10 Phantom Edges', 'Phantom Arsenal: templa el alma de 10 Phantom Edges'), max: 10 },
+      { id: 'up:weapon-30', label: T('Overwhelming Force: one weapon to level 30', 'Overwhelming Force: un arma a nivel 30') },
+      { id: 'up:edge-30', label: T('Skill Over Strength: one Phantom Edge to level 30', 'Skill Over Strength: un Phantom Edge a nivel 30') }] },
+  ] },
+];
+
+/* Lista completa: todos los relatos (PowerPyx, nov. 2026) y, del mapa (Tracker.fromMap, ids «m:<marcador>»), accesorios, armas,
+   Phantom Edges, libros, flores de memoria, campanas… uno a uno y por región, en el orden del juego. */
+const REGIONS = ['Weeping Creek Valley', 'Crimson Forest', 'Village of Lu', 'Pangzhen', 'Mandate Encampment', 'Meigu Lake', 'Mountain of Imprisonment', 'Mount Soulrend'];
+const LAYER_REGION = { 'weeping-creek-valley': 'Weeping Creek Valley', 'crimson-forest': 'Crimson Forest', 'village-of-lu': 'Village of Lu', pangzhen: 'Pangzhen',
+  'the-mandates-encampment': 'Mandate Encampment', 'meigu-lake': 'Meigu Lake', 'meigu-lake-mirror-realm': 'Meigu Lake', 'mountain-of-imprisonment': 'Mountain of Imprisonment',
+  'mount-soulrend': 'Mount Soulrend' };
+const byRegion = (m) => LAYER_REGION[m.l] || m.l;
+/* Relatos: [región, nombre, quién lo da, se puede perder] */
+const TALES = [
+  ['Weeping Creek Valley', 'Triple Threat', T('starts at The Lady’s Rift Bell trial', 'empieza en la prueba de la campana The Lady’s Rift')],
+  ['Weeping Creek Valley', 'Flesh Lily', 'Yu’er', 1], ['Weeping Creek Valley', 'Four Fierce Axes', T('after picking up the first book', 'al coger el primer libro'), 1],
+  ['Weeping Creek Valley', 'Purge the Sect', 'Brooding Old Archer', 1], ['Weeping Creek Valley', 'Festering Secret', T('after talking to Forge', 'al hablar con Forge'), 1],
+  ['Weeping Creek Valley', 'Apprentice Healer', 'Yu’er', 1], ['Weeping Creek Valley', 'A Severed Mindseal', 'Shadow Warden', 1],
+  ['Crimson Forest', 'Honor Among Thieves', T('after defeating the Nimble Thief', 'tras vencer al Nimble Thief'), 1], ['Crimson Forest', 'Secrets of the Baishan Sect', 'Lanlan', 1],
+  ['Crimson Forest', 'A Healer’s Mercy', 'Yu’er', 1], ['Crimson Forest', 'The Wily Hare’s Three Dens', 'Quick Hand Zhang'], ['Crimson Forest', 'Quick Hand’s Request', 'Quick Hand Zhang'],
+  ['Crimson Forest', 'Heart of the Banyan', 'Illusion of Inanis'], ['Crimson Forest', 'Use it Against Them', 'Jade Dancer'], ['Crimson Forest', 'Heart of the Fist', 'Iron Fiend'],
+  ['Village of Lu', 'The Journey Home', 'Old Man Gen', 1], ['Village of Lu', 'Leave None Alive', T('starts automatically', 'empieza solo'), 1],
+  ['Village of Lu', 'Young Master Lan', 'Young Master Lan', 1], ['Village of Lu', 'Young Mistress', T('the headbands', 'las cintas de la cabeza')],
+  ['Village of Lu', 'A Puppet’s Wooden Heart', 'Songstress Puppet'], ['Village of Lu', 'Dahuang', T('house near the Survivors’ Courtyard Bell', 'casa junto a la campana del Survivors’ Courtyard')],
+  ['Village of Lu', 'Cui', 'Cui'], ['Village of Lu', 'Secrets at the Heart of the Lake', T('Firefly Memory Flower', 'flor de memoria de luciérnaga'), 1],
+  ['Village of Lu', 'Bloodline Awakening', T('the five Long Pillar encounters', 'los cinco encuentros de Long Pillar')],
+  ['Pangzhen', 'The Sword and the Way', 'Daoist Bi Di'], ['Pangzhen', 'The Undying Heroic Spirit', 'Purple-Robed “Wolf” Leader'],
+  ['Pangzhen', 'The Star Performer', 'Leading Opera Actress'], ['Pangzhen', 'The Cube', 'Fisherman'],
+  ['Pangzhen', 'A Brother Once More', T('Memory Flower', 'flor de memoria')], ['Pangzhen', 'Kin Against Kin', T('Memory Flower', 'flor de memoria')],
+  ['Pangzhen', 'A Mother’s Heart', T('Memory Flower', 'flor de memoria')], ['Pangzhen', 'Don’t Forget Me', T('bed past the Illusory Pipa barrier', 'cama tras la barrera de la Illusory Pipa')],
+  ['Pangzhen', 'A Dream of Motherhood', T('only on Fextralife', 'solo en Fextralife')],
+  ['Mandate Encampment', 'Xue, Admirer of Heroes', T('after defeating Corpse-Eating Xue', 'tras vencer a Corpse-Eating Xue')],
+  ['Mandate Encampment', 'Daughter of the Dark Sect', T('dying man by the Dovecote Bell', 'moribundo junto a la campana del Dovecote'), 1],
+  ['Mountain of Imprisonment', 'The Broad Saber', 'Wulin Fighter'], ['Mountain of Imprisonment', 'Hero’s Lament', 'Liu Yi'],
+  ['Mountain of Imprisonment', 'Ledger of Atonement', 'Agonized Ironmask'],
+  ['Mountain of Imprisonment', 'Bai Xue', T('puppet near the Agonized Ironmask (right answer in Ledger of Atonement)', 'títere junto al Agonized Ironmask (respuesta correcta en Ledger of Atonement)'), 1],
+];
+const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const TALE_SECTION = { id: 'all-tales', title: T('All tales', 'Todos los relatos'),
+  note: T('By region, in the order they are accepted. The ones in red are lost if you move on.', 'Por región, en el orden en que se aceptan. Los rojos se pierden si sigues adelante.'),
+  items: REGIONS.flatMap((r) => {
+    const list = TALES.filter((t) => t[0] === r);
+    return list.length ? [{ h: r }, ...list.map(([, name, who, miss]) => ({ id: `tale-all:${slugify(name)}`,
+      label: typeof who === 'string' ? T(`${name} · ${who}`, `${name} · ${who}`) : T(`${name} · ${who.en}`, `${name} · ${who.es}`), ...(miss ? { tags: [M] } : {}) }))] : [];
+  }) };
+const STORY_SECTION = { id: 'chapters', title: T('Story chapters', 'Capítulos de la historia'),
+  note: T('Fextralife only lists the first five; the rest follow the regions.', 'Fextralife solo recoge los cinco primeros; el resto sigue las regiones.'),
+  items: ['Prologue', 'Against the Flow', 'Steel And Steam', 'Snake’s Reflection', 'Heartless Remnants'].map((n) => ({ id: `chapter:${slugify(n)}`, label: n })) };
+
+const SECTIONS_ALL = async () => {
+  const opt = (id, title, cats, note) => ({ id, title, cats, group: byRegion, order: REGIONS, ...(note ? { note } : {}) });
+  const [acc, weapons, edges, flowers, books, keys, quest, amber, blackstone, soul, medicine, frags, talis, bells, characters, merchants] = await Tracker.fromMap('/guias/mapdata/pbz/', [
+    opt('m-acc', T('Accessories', 'Accesorios'), ['accessory'], T('30 for Collector’s Notes.', '30 para Collector’s Notes.')),
+    opt('m-weapons', T('Weapons', 'Armas'), ['weapon']),
+    opt('m-edges', T('Phantom Edges', 'Phantom Edges'), ['phantom_edge']),
+    opt('m-flowers', T('Memory Flower petals', 'Pétalos de flor de memoria'), ['memory_flower'], T('10 full flowers for Listen to Every Flower.', '10 flores completas para Listen to Every Flower.')),
+    opt('m-books', T('Books', 'Libros'), ['book']),
+    opt('m-keys', T('Keys', 'Llaves'), ['key']),
+    opt('m-quest', T('Quest items', 'Objetos de misión'), ['progression']),
+    opt('m-amber', T('Sha-Chi Amber', 'Ámbar Sha-Chi'), ['sha_chi_amber']),
+    opt('m-blackstone', T('Blackstones', 'Piedras negras'), ['blackstone']),
+    opt('m-soul', T('Soul Tempering materials', 'Materiales de templado de alma'), ['soul_tempering_material']),
+    opt('m-medicine', T('Medicines', 'Medicinas'), ['medicine']),
+    opt('m-frags', T('Accessory fragments', 'Fragmentos de accesorio'), ['accessory_fragment']),
+    opt('m-talis', T('Talismans', 'Talismanes'), ['talisman', 'talisman2', 'talisman3']),
+    opt('m-bells', T('Bells', 'Campanas'), ['bell']),
+    opt('m-characters', T('Characters', 'Personajes'), ['character']),
+    opt('m-merchants', T('Merchants and blacksmiths', 'Mercaderes y herreros'), ['merchant', 'blacksmith']),
+  ]);
+  return [
+    { group: T('Story', 'Historia'), id: 'story-g', sections: [SECTIONS[0].sections[0], STORY_SECTION] },
+    ...SECTIONS.slice(1, 2),
+    { group: T('Tales', 'Relatos'), id: 'tales-g', note: SECTIONS[2].note, sections: [TALE_SECTION, ...SECTIONS[2].sections] },
+    { group: T('Collectibles', 'Coleccionables'), id: 'collect-map-g', note: T('From the map; mark them here or there.', 'Sacados del mapa; márcalos aquí o allí.'),
+      sections: [acc, weapons, edges, flowers, books, amber, blackstone, soul, frags, talis, medicine] },
+    { group: T('Key items and places', 'Objetos clave y lugares'), id: 'places-g', sections: [keys, quest, bells, characters, merchants] },
+    ...SECTIONS.slice(3),
+  ];
+};
+
+Tracker.init({
+  store: 'phantom-blade-zero',
+  title: 'Phantom Blade Zero',
+  langs: ['en', 'es'],
+  sectionsLabel: 'secciones',
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/phantom-blade-zero/' }, { id: 'map', name: 'Mapa', href: '/guias/phantom-blade-zero/mapa/' }],
+  tagClass: () => 't-red',
+  games: [
+    { id: 'pbz', name: 'Phantom Blade Zero', short: 'PBZ', sections: SECTIONS_ALL, notes: T(`
+      <ul>
+        <li>The 100% is the platinum, Defy Destiny: 36 trophies, no DLC, one playthrough, no difficulty trophies.</li>
+        <li>Seven are missable (marked in red): the true ending and the tales. Finish each region's tales before moving on and keep manual saves.</li>
+        <li>After the story you can go back to every area for what you missed, except the missable tales.</li>
+      </ul>`, `
+      <ul>
+        <li>El 100 % es el platino, Defy Destiny: 36 trofeos, sin DLC, una sola partida y sin trofeos de dificultad.</li>
+        <li>Siete se pueden perder (en rojo): el final verdadero y los relatos. Termina los relatos de cada región antes de seguir y guarda a mano.</li>
+        <li>Tras la historia se puede volver a todas las zonas a por lo que falte, salvo los relatos que se pierden.</li>
+      </ul>`) },
+  ],
+});
+</script>
+</body>
+</html>

@@ -1,3 +1,9 @@
 /projectai.conf
 node_modules/
 __pycache__/
+
+# The guides' maps (tiles, photos, icons): one pack per map, built by guides/tools/pack_maps.py, not in git.
+guides/mapdata/*/pack.sqlite*
+guides/mapdata/*/tiles/
+guides/mapdata/*/media/
+guides/mapdata/*/icons/

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Kingdom Come: Deliverance II · 100 %</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M16 6 24 9v7c0 5-3.5 8-8 10-4.5-2-8-5-8-10V9z' fill='none' stroke='%23e0b061' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script>
+'use strict';
+/* Kingdom Come: Deliverance II no tiene contador del 100 %: el 100 % es el platino del juego base (48 logros).
+   Fuente: guía de trofeos de PowerPyx. No hay coleccionables obligatorios; el DLC tiene logros aparte y no cuenta.
+   Los nombres de logros y misiones van en inglés (los oficiales en español no están verificados). Cada texto: T('English', 'Español').
+   Los identificadores salen del inglés (primer idioma). */
+const T = (en, es) => ({ en, es });
+
+/* Lista completa: misiones (wiki de Fextralife, ago. 2026; nombres en inglés) y, del mapa (Tracker.fromMap, ids «m:<marcador>»),
+   libros, recetas, tesoros, hierbas raras, maestros, lugares… separados por región. */
+const QUESTS = {
+  trosky: {
+    main: ['Last Rites (Godwin)', 'Easy Riders', 'Fortuna', 'Laboratores', 'Wedding Crashers', 'For Whom the Bell Tolls', 'Back in the Saddle', 'Necessary Evil',
+      'For Victory', 'Divine Messenger', 'The Finger of God', 'Storm'],
+    side: ['Bad Blood', 'Battle of the Frogs and Mice', 'Combat Training I', 'Combat Training II', 'Forbidden Fruit', 'Frogs', 'Invaders', 'Lackey', 'Materia Prima',
+      'Mice', 'Miri Fajta', 'Mutt', 'Opus Magnum', 'The Blacksmith\'s Son', 'The Hermit', 'The Jaunt', 'Troubadours', 'The Lion\'s Crest (pre-order)'],
+    tasks: ['A Sinful Soul', 'Birds of Prey', 'Canker', 'Casper', 'Carrot on a Stick', 'Demons of Trosky', 'Handsome Charlie', 'Hunting the Werewolf', 'Johnny the Gob',
+      'Melee at the Mill', 'More Melee at the Mill', 'Pilgrimage', 'Sheep Among Wolves', 'The Axe from the Lake', 'The Best for Last', 'The Lost Sheep',
+      'The Voivode\'s Curse', 'Quarrel of the Horse Dealers', 'Wine, Women and Blood'],
+  },
+  kuttenberg: {
+    main: ['The Sword and the Quill', 'Speak of the Devil', 'The Devil\'s Pack', 'Into the Underworld', 'Via Argentum', 'Taking French Leave', 'The King\'s Gambit',
+      'The Feast', 'Exodus', 'The Lion\'s Den', 'Dancing with the Devil', 'Oratores', 'The Italian Job', 'Civitas Pragensis', 'So It Begins', 'Besieged',
+      'Hunger and Despair', 'Reckoning', 'Last Rites', 'Judgment Day'],
+    side: ['A Good Scrub', 'All\'s Fair', 'Ars Dimicatoria', 'Bellatores', 'Combat Training II (Kuttenberg)', 'Dragon\'s Lair', 'Feast for the Poor', 'Hush, My Darling',
+      'Ill Repute', 'In Vino Veritas', 'Kuttenberg Tournament', 'Lost Honour', 'Post Scriptum', 'Ransom', 'Spoils of War', 'Striped Tonies', 'The Fifth Commandment',
+      'The Heirloom', 'The Magic Arrow', 'The Mouth of Hell', 'The Spark', 'The Thunderstone', 'Thou Art but Dust', 'Victimised', 'Yackers \'n\' Fash'],
+    tasks: ['A Moment of Fame', 'Absolver', 'Arrow-head', 'Attila', 'Beyond the Grave', 'Civic Duty', 'Damsel in Distress', 'Enough', 'Fight Dirty', 'Hammer and Tongs',
+      'High Toll', 'Last Will', 'Like Old Times', 'Mark of the Brotherhood', 'Master Schindel\'s Toys', 'Nail in the Coffin', 'Pilgrimage', 'Popinjay Shoot',
+      'Primum Nil Nocere', 'Rosa\'s Book', 'Seeking Justice', 'Skeleton in the Closet', 'Something Rotten', 'Teeth in the Bag', 'The Collector',
+      'The German\'s Treasure', 'The Peasants\' Revolt', 'The Reliquary', 'The Stalker', 'The Thieves\' Code', 'The White Roebuck', 'Tragedy in Danemark',
+      'Under the Straw Hat', 'Warding Off Evil', 'X Marks the Spot'],
+  },
+};
+const REGION = { trosky: T('Trosky', 'Trosky'), kuttenberg: T('Kuttenberg', 'Kuttenberg') };
+const KIND = { main: T('Main quests', 'Misiones principales'), side: T('Side quests', 'Misiones secundarias'), tasks: T('Tasks', 'Tareas') };
+const QUEST_SECS = ['main', 'side', 'tasks'].map((k) => ({ id: `q-${k}`, title: KIND[k],
+  items: ['trosky', 'kuttenberg'].flatMap((r) => [{ h: REGION[r] }, ...QUESTS[r][k].map((n) => ({ id: `q-${k}:${r}:${n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, label: n }))]) }));
+
+const KCD2_MAP_CATS = ['skill_book', 'recipe', 'treasure_map', 'treasure_chest', 'rare_herb', 'skill_teacher', 'interesting_site', 'point_of_interest', 'city',
+  'fast_travel', 'easter_egg', 'lore_book', 'weapon', 'equipment', 'item', 'grave', 'woodland_garden', 'horse'];
+const byRegion = (m) => REGION[m.l] || '';
+const SECTIONS_ALL = async () => {
+  const [books, recipes, tmaps, chests, herbs, teachers, sites, poi, cities, travel, eggs, lore, weapons, equipment, items, graves, gardens, horses] = await Tracker.fromMap('/guias/mapdata/kcd2/', [
+    { id: 'm-books', title: T('Skill books', 'Libros de habilidad'), cats: ['skill_book'], group: byRegion },
+    { id: 'm-recipes', title: T('Recipes', 'Recetas'), cats: ['recipe'], group: byRegion },
+    { id: 'm-tmaps', title: T('Treasure maps', 'Mapas del tesoro'), cats: ['treasure_map'], group: byRegion },
+    { id: 'm-chests', title: T('Treasure chests', 'Cofres del tesoro'), cats: ['treasure_chest'], group: byRegion },
+    { id: 'm-herbs', title: T('Rare herbs', 'Hierbas raras'), cats: ['rare_herb'], group: byRegion },
+    { id: 'm-teachers', title: T('Skill teachers', 'Maestros'), cats: ['skill_teacher'], group: byRegion },
+    { id: 'm-sites', title: T('Interesting sites', 'Lugares de interés'), cats: ['interesting_site'], group: byRegion },
+    { id: 'm-poi', title: T('Points of interest', 'Puntos de interés'), cats: ['point_of_interest'], group: byRegion },
+    { id: 'm-cities', title: T('Towns and villages', 'Ciudades y pueblos'), cats: ['city'], group: byRegion },
+    { id: 'm-travel', title: T('Fast travel points', 'Puntos de viaje rápido'), cats: ['fast_travel'], group: byRegion },
+    { id: 'm-eggs', title: T('Easter eggs', 'Secretos'), cats: ['easter_egg'], group: byRegion },
+    { id: 'm-lore', title: T('Lore books', 'Libros de historia'), cats: ['lore_book'], group: byRegion },
+    { id: 'm-weapons', title: T('Weapons', 'Armas'), cats: ['weapon'], group: byRegion },
+    { id: 'm-equipment', title: T('Equipment', 'Equipo'), cats: ['equipment'], group: byRegion },
+    { id: 'm-items', title: T('Items', 'Objetos'), cats: ['item'], group: byRegion },
+    { id: 'm-graves', title: T('Graves', 'Tumbas'), cats: ['grave'], group: byRegion },
+    { id: 'm-gardens', title: T('Woodland gardens', 'Huertos del bosque'), cats: ['woodland_garden'], group: byRegion },
+    { id: 'm-horses', title: T('Horses', 'Caballos'), cats: ['horse'], group: byRegion },
+  ]);
+  return [
+    { group: T('Quests', 'Misiones'), id: 'quest-list-g',
+      note: T('129 quests (Fextralife): 32 main, 43 side, 54 tasks, by region.', '129 misiones (Fextralife): 32 principales, 43 secundarias y 54 tareas, por región.'),
+      sections: QUEST_SECS },
+    { group: T('Collectibles', 'Coleccionables'), id: 'collect-g', note: T('From the map; mark them here or there.', 'Sacados del mapa; márcalos aquí o allí.'),
+      sections: [books, recipes, tmaps, chests, lore, weapons, equipment, items] },
+    { group: T('Places and people', 'Lugares y personajes'), id: 'places-g', sections: [cities, travel, sites, poi, teachers, eggs, graves, gardens, herbs, horses] },
+    ...SECTIONS,
+  ];
+};
+
+const SECTIONS = [
+  { group: T('Achievements · quests', 'Logros · misiones'), id: 'quests-g', sections: [
+    { id: 'quests', title: T('Quest log achievements', 'Logros del diario'),
+      note: T('Been There, Done That asks for about 90% of all quests (112: 32 main, 38 side, 42 tasks). Don\'t fail or abandon quests and don\'t kill peaceful villagers.',
+        'Been There, Done That pide cerca del 90 % de todas las misiones (112: 32 principales, 38 secundarias y 42 tareas). No falles ni abandones misiones y no mates a aldeanos pacíficos.'),
+      items: [
+        T('Been There, Done That: about 90% of all quests', 'Been There, Done That: cerca del 90 % de todas las misiones'),
+        T('The End: finish the story', 'The End: termina la historia')] },
+  ] },
+
+  { group: T('Story achievements', 'Logros de la historia'), id: 'story-g',
+    note: T('Each main quest has a permanent save at its start (chapter select), so a missed one can be redone. Points of no return: Necessary Evil (Trosky) and Oratores (Kuttenberg).',
+      'Cada misión principal tiene un guardado permanente al empezar (selección de capítulo), así que un logro perdido se puede repetir. Puntos sin retorno: Necessary Evil (Trosky) y Oratores (Kuttenberg).'),
+    sections: [
+      { id: 'story-auto', title: T('Automatic', 'Automáticos'), items: [
+        T('This Won\'t End Well: main quest 4', 'This Won\'t End Well: misión principal 4'),
+        T('A Bird in the Hand: save Capon from the gallows (main quest 6)', 'A Bird in the Hand: salva a Capon de la horca (misión principal 6)'),
+        T('Vengeance: kill Istvan Toth (Storm)', 'Vengeance: mata a Istvan Toth (Storm)'),
+        T('New Horizons: reach the Kuttenberg region', 'New Horizons: llega a la región de Kuttenberg'),
+        T('The Dirty Seven: find all of Dry Devil\'s comrades', 'The Dirty Seven: encuentra a todos los compañeros de Dry Devil'),
+        T('Martyr: main quest 24', 'Martyr: misión principal 24')] },
+      { id: 'story-missable', title: T('Missable', 'Se pueden perder'), items: [
+        T('Déjà Vu: beat Hans Capon in the practice fight (Easy Riders)', 'Déjà Vu: gana a Hans Capon en el combate de práctica (Easy Riders)'),
+        T('Old Raven: find the real Lord Nebak in the Nebakov cell and report to von Bergow', 'Old Raven: encuentra al verdadero señor Nebak en la celda de Nebakov y avisa a von Bergow'),
+        T('Silence is Golden: send the raid to Nebakov without revealing Semine', 'Silence is Golden: que el asalto vaya a Nebakov sin delatar a Semine'),
+        T('Rock and Stone!: kill an enemy with a boulder from the battlements (The Finger of God)', 'Rock and Stone!: mata a un enemigo con una roca desde las almenas (The Finger of God)'),
+        T('Die Another Day: keep Brother Christopher Oderin alive at Raborsch (The Feast)', 'Die Another Day: mantén con vida al hermano Christopher Oderin en Raborsch (The Feast)'),
+        T('The Hydra\'s Heads: kill the three camp commanders (The Lion\'s Den)', 'The Hydra\'s Heads: mata a los tres comandantes del campamento (The Lion\'s Den)'),
+        T('No Good Deed: beat Dry Devil and open Maleshov\'s gate unseen (Dancing with the Devil)', 'No Good Deed: vence a Dry Devil y abre la puerta de Maleshov sin que te vean (Dancing with the Devil)'),
+        T('True Cardinal: get through the church council without raising suspicion (The Italian Job)', 'True Cardinal: supera el concilio sin levantar sospechas (The Italian Job)'),
+        T('Face to Face: meet Markvart von Aulitz in the guarded tavern (Reckoning)', 'Face to Face: reúnete con Markvart von Aulitz en la taberna vigilada (Reckoning)')] },
+  ] },
+
+  { group: T('Side achievements', 'Logros secundarios'), id: 'side-g', sections: [
+    { id: 'side-ach', title: T('Side quests', 'Misiones secundarias'), items: [
+      T('Man\'s Best Friend: finish Mutt', 'Man\'s Best Friend: termina Mutt'),
+      T('An Old Friend: get Pebbles back from the Semine horse trader (pay or persuade)', 'An Old Friend: recupera a Pebbles del tratante de Semine (pagando o convenciéndolo)'),
+      T('Penitent One: finish a priest\'s Pilgrimage', 'Penitent One: termina una Peregrinación de un cura'),
+      T('A Knight\'s Word: pay Bozhena 150 groschen before Hans repays you', 'A Knight\'s Word: paga a Bozhena 150 groschen antes de que Hans te los devuelva'),
+      T('Truce: persuade Bailiff Thrush to end the Battle of the Frogs and Mice', 'Truce: convence al alguacil Thrush de que acabe con la Batalla de las Ranas y los Ratones'),
+      T('Henry the Matchmaker: carry Black out of the camp to Victoria (Hush, My Darling)', 'Henry the Matchmaker: saca a Black del campamento a cuestas hasta Victoria (Hush, My Darling)'),
+      T('Under a Brown Flag: agree to hang the used underwear (Yackers \'n\' Fash)', 'Under a Brown Flag: acepta colgar la ropa interior usada (Yackers \'n\' Fash)'),
+      T('Tales of Kuttenberg: finish Rosa\'s Book during Taking French Leave', 'Tales of Kuttenberg: termina el libro de Rosa durante Taking French Leave'),
+      T('Master of Masters: beat Zavish in all three duels (Lost Honor)', 'Master of Masters: gana a Zavish los tres duelos (Lost Honor)'),
+      T('Remember, Remember…: let Goliath die and place the barrel at the guild fire (The Spark)', 'Remember, Remember…: deja morir a Goliath y pon el barril en el incendio del gremio (The Spark)')] },
+    { id: 'activities', title: T('Activities', 'Actividades'), items: [
+      T('Jack of All Trades: play every minigame (dice, alchemy, smithing, sharpening, pickpocketing, lockpicking, archery)', 'Jack of All Trades: juega a todos los minijuegos (dados, alquimia, herrería, afilar, robar, forzar cerraduras, tiro con arco)'),
+      T('Shiny: win a dice game with a gold badge', 'Shiny: gana una partida de dados con una insignia de oro'),
+      T('Henry the Bruiser: beat the best brawler (Melee at the Mill › Wine, Women and Blood › The Best for Last)', 'Henry the Bruiser: vence al mejor púgil (Melee at the Mill › Wine, Women and Blood › The Best for Last)'),
+      T('Canny Shooter: win an archery contest without missing', 'Canny Shooter: gana un concurso de tiro con arco sin fallar'),
+      T('Hic-Hic-Boom: make gunpowder while very drunk', 'Hic-Hic-Boom: fabrica pólvora muy borracho'),
+      T('Reforged: forge Radzig\'s longsword with 3 Toledo steel', 'Reforged: forja la espada larga de Radzig con 3 de acero de Toledo'),
+      T('Nimble Fingers: pick a very hard lock', 'Nimble Fingers: fuerza una cerradura muy difícil')] },
+  ] },
+
+  { group: T('Combat and others', 'Combate y otros'), id: 'misc-g', sections: [
+    { id: 'combat', title: T('Combat', 'Combate'), items: [
+      T('Fancy Fighting: kill with the last hit of a combo', 'Fancy Fighting: mata con el último golpe de un combo'),
+      T('Lights Out: stealth-kill a guard who is searching for you', 'Lights Out: mata en sigilo a un guardia que te está buscando'),
+      T('High Noon: shoot a gunman with a gun', 'High Noon: dispara con un arma de fuego a un enemigo que lleve una'),
+      T('Bohemian Sniper: long-range crossbow headshot on a bandit', 'Bohemian Sniper: tiro en la cabeza con ballesta a un bandido desde lejos'),
+      T('Original Gunslinger: carry four loaded guns at once', 'Original Gunslinger: lleva cuatro armas de fuego cargadas a la vez'),
+      T('Without Protection: break an enemy\'s shield', 'Without Protection: rompe el escudo de un enemigo'),
+      T('Under Pressure: win three fights while bleeding', 'Under Pressure: gana tres combates sangrando'),
+      T('Weapon of Choice: kill with every weapon type', 'Weapon of Choice: mata con cada tipo de arma')] },
+    { id: 'misc', title: T('Miscellaneous', 'Varios'),
+      note: T('Lent must hold for the whole story: do Overkill after the ending.', 'Lent tiene que cumplirse en toda la historia: haz Overkill después del final.'),
+      items: [
+        T('Lent: finish the story without eating meat or killing animals', 'Lent: termina la historia sin comer carne ni matar animales'),
+        T('Overkill: kill a rabbit with a gunshot', 'Overkill: mata un conejo de un disparo'),
+        T('Groschen Must Flow: spend 10,000 groschen in shops', 'Groschen Must Flow: gasta 10.000 groschen en tiendas'),
+        T('The Lord Taketh Away: lose groschen paying fines', 'The Lord Taketh Away: pierde groschen pagando multas'),
+        T('Slip the Noose: talk your way out of an execution', 'Slip the Noose: líbrate de una ejecución hablando'),
+        T('My Shoes!: have your shoes stolen while passed out drunk', 'My Shoes!: que te roben los zapatos estando borracho inconsciente')] },
+  ] },
+];
+
+Tracker.init({
+  store: 'kingdom-come-deliverance-2',
+  title: 'Kingdom Come: Deliverance II',
+  langs: ['en', 'es'],
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/kingdom-come-deliverance-2/' }, { id: 'map', name: 'Mapa', href: '/guias/kingdom-come-deliverance-2/mapa/' }],
+  games: [
+    { id: 'kcd2', name: 'Kingdom Come: Deliverance II', short: 'KCD2', sections: SECTIONS_ALL, notes: T(`
+      <ul>
+        <li>One playthrough on Standard difficulty is enough; DLC achievements are separate.</li>
+        <li>The two that span the whole game are Been There, Done That and Lent: plan them from the start.</li>
+      </ul>`, `
+      <ul>
+        <li>Basta una partida en dificultad normal; los logros del DLC van aparte.</li>
+        <li>Los dos que abarcan todo el juego son Been There, Done That y Lent: tenlos en cuenta desde el principio.</li>
+      </ul>`) },
+  ],
+});
+</script>
+</body>
+</html>

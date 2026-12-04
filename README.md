@@ -49,7 +49,7 @@ y un solo inicio de sesión. Y si quieres, tu correo, tus repos, tus contraseña
 | [VAULTWARDEN](docs/VAULTWARDEN.md) | Tus contraseñas, con las apps de Bitwarden |
 | [FILEBROWSER](docs/FILEBROWSER.md) | Una carpeta de archivos en `drive.tudominio.net` |
 | [KLOG](docs/KLOG.md) | Tus películas y juegos en `log.tudominio.net`, sincronizado con K-Movies |
-| [KOBAWEB](docs/KOBAWEB.md) | Las guías y mapas de juegos de KobaWeb, con tu progreso, en `kobaweb.tudominio.net` |
+| [GUIAS](docs/GUIAS.md) | Las guías y mapas de juegos, con tu progreso, dentro de la página |
 | [COPIAS](docs/COPIAS.md) | Las copias de seguridad diarias y cómo restaurar en un VPS nuevo |
 | [AVISOS](docs/AVISOS.md) | Avisos por correo y Telegram, y actualizaciones automáticas |
 

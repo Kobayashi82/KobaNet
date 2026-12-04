@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Zelda · 100 %</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4 28 26H4z' fill='%23ffc83d'/%3E%3Cpath d='M16 26 10 15h12z' fill='%23131313'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script>
+'use strict';
+/* Contenido: texto = casilla · {h} = subtítulo · {c, label, max} = contador.
+   Cada texto va en los dos idiomas con T('español', 'English'). Los identificadores salen del español
+   (primer idioma de langs): corregir un texto en español pierde lo marcado salvo que lleve id fijo. */
+const T = (es, en) => ({ es, en });
+
+/* Lo que tiene marcador en el mapa lleva id fijo: el mapa (/guias/zelda/mapa/) lo marca con ese id (OOT_LINKS allí).
+   Los contadores con map: true los cuenta el mapa y aquí no se cambian a mano. */
+const OOT = [
+  { group: T('Historia', 'Story'), id: 'historia-g', sections: [
+    { id: 'historia', title: T('Niño: las piedras espirituales', 'Child: the Spiritual Stones'), items: [
+      { id: 'historia:esmeralda', label: T('Esmeralda de los Kokiri', 'Kokiri\'s Emerald') },
+      { id: 'historia:rubi', label: T('Rubí de los Goron', 'Goron\'s Ruby') },
+      { id: 'historia:zafiro', label: T('Zafiro de los Zora', 'Zora\'s Sapphire') },
+      { id: 'historia:ocarina', label: T('Recuperar la Ocarina del Tiempo y aprender la Canción del Tiempo', 'Get the Ocarina of Time and learn the Song of Time') },
+      { id: 'historia:espada-maestra', label: T('Sacar la Espada Maestra', 'Draw the Master Sword') }] },
+    { id: 'templos', title: T('Adulto: los templos', 'Adult: the temples'), items: [
+      { id: 'historia:bosque', label: T('Templo del Bosque (Medallón del Bosque)', 'Forest Temple (Forest Medallion)') },
+      { id: 'historia:fuego', label: T('Templo del Fuego (Medallón del Fuego)', 'Fire Temple (Fire Medallion)') },
+      T('Templo del Agua (Medallón del Agua)', 'Water Temple (Water Medallion)'),
+      T('Templo de las Sombras (Medallón de las Sombras)', 'Shadow Temple (Shadow Medallion)'),
+      T('Templo del Espíritu (Medallón del Espíritu)', 'Spirit Temple (Spirit Medallion)'),
+      { id: 'historia:luz', label: T('Medallón de la Luz y Flechas de Luz', 'Light Medallion and Light Arrows') },
+      { h: T('Mazmorras secundarias', 'Mini-dungeons') },
+      T('Caverna de Hielo (Botas de Hierro)', 'Ice Cavern (Iron Boots)'), T('Fondo del Pozo (Lente de la Verdad)', 'Bottom of the Well (Lens of Truth)'),
+      { h: T('Final', 'Finale') },
+      T('Castillo de Ganon completado', 'Ganon\'s Castle cleared'), T('Derrotar a Ganondorf y a Ganon', 'Defeat Ganondorf and Ganon')] },
+  ] },
+
+  { group: T('Coleccionables', 'Collectibles'), id: 'colec', sections: [
+    { id: 'salud', title: T('Corazones', 'Hearts'),
+      note: T('20 corazones: 3 iniciales, 8 contenedores de jefes y 36 fragmentos (9 corazones). Los fragmentos de minijuegos (Bolera Bombchu, Cofre del Tesoro, Dampé, Ranas) están entre los 36.',
+        '20 hearts: 3 to start, 8 boss Heart Containers and 36 Pieces of Heart (9 hearts). The minigame pieces (Bombchu Bowling, Treasure Chest Game, Dampé, frogs) are among the 36.'),
+      items: [
+        { c: 'fragmentos', label: T('Fragmentos de Corazón', 'Pieces of Heart'), max: 36, map: true },
+        { c: 'contenedores', label: T('Contenedores de Corazón de jefes', 'Boss Heart Containers'), max: 8 }] },
+    { id: 'skulltulas', title: T('Skulltulas Doradas', 'Gold Skulltulas'), items: [
+      { c: 'skulltulas', label: T('Skulltulas Doradas', 'Gold Skulltulas'), max: 100, map: true },
+      { h: T('Recompensas de la Casa de las Skulltulas', 'House of Skulltula rewards') },
+      { id: 'skulltulas:10', label: T('10 tokens: Cartera de adulto', '10 tokens: Adult\'s Wallet') },
+      { id: 'skulltulas:20-tokens-piedra-de-agonia', label: T('20 tokens: Gema del Eco (antes la Piedra de Agonía)', '20 tokens: Echo Gem (formerly the Stone of Agony)') },
+      { id: 'skulltulas:30', label: T('30 tokens: Cartera gigante', '30 tokens: Giant\'s Wallet') },
+      T('40 tokens: Bombchus', '40 tokens: Bombchus'), T('50 tokens: Fragmento de Corazón', '50 tokens: Piece of Heart'), T('100 tokens: 200 rupias', '100 tokens: 200 Rupees')] },
+    { id: 'poes', title: T('Grandes Poes', 'Big Poes'),
+      note: T('Se cazan de adulto a caballo en la Llanura de Hyrule y se venden en el puesto de la Ciudadela. La botella de los cinco primeros está en Botellas.',
+        'Hunted as an adult on horseback in Hyrule Field and sold at the stall in Castle Town. The bottle for the first five is under Bottles.'),
+      items: [
+        { c: 'poes', label: T('Grandes Poes capturados', 'Big Poes captured'), max: 10, map: true },
+        T('Vender los 10 Grandes Poes (Rupia Dorada de 200)', 'Sell all 10 Big Poes (200-Rupee Gold Rupee)')] },
+    { id: 'botellas', title: T('Botellas', 'Bottles'), note: T('5 huecos en el remake.', '5 slots in the remake.'), items: [
+      { id: 'botellas:1', label: T('Encargo del bicho en la tienda de pociones del Mercado', 'Bug request at the Market Potion Shop') },
+      { id: 'botellas:2', label: T('Super Cuccos de Talon', 'Talon\'s Super Cucco game') },
+      { id: 'botellas:3', label: T('Señora de los Cuccos', 'Cucco Lady') },
+      { id: 'botellas:4', label: T('Carta de Ruto', 'Ruto\'s Letter') },
+      { id: 'botellas:5', label: T('Vender cinco Grandes Poes', 'Sell five Big Poes') }] },
+    { id: 'canciones', title: T('Canciones', 'Songs'), items: [
+      { id: 'canciones:zelda', label: T('Canción de Zelda', 'Zelda\'s Lullaby') }, { id: 'canciones:saria', label: T('Canción de Saria', 'Saria\'s Song') },
+      { id: 'canciones:epona', label: T('Canción de Epona', 'Epona\'s Song') }, { id: 'canciones:sol', label: T('Canción del Sol', 'Sun\'s Song') },
+      { id: 'canciones:tiempo', label: T('Canción del Tiempo', 'Song of Time') }, { id: 'canciones:tormenta', label: T('Canción de la Tormenta', 'Song of Storms') },
+      { id: 'canciones:minueto', label: T('Minueto del Bosque', 'Minuet of Forest') }, { id: 'canciones:bolero', label: T('Bolero del Fuego', 'Bolero of Fire') },
+      { id: 'canciones:serenata', label: T('Serenata del Agua', 'Serenade of Water') }, { id: 'canciones:nocturno', label: T('Nocturno de las Sombras', 'Nocturne of Shadow') },
+      { id: 'canciones:requiem', label: T('Réquiem del Espíritu', 'Requiem of Spirit') }, { id: 'canciones:preludio', label: T('Preludio de la Luz', 'Prelude of Light') },
+      { id: 'canciones:espantapajaros', label: T('Canción del Espantapájaros (melodía propia)', 'Scarecrow\'s Song (your own melody)') }] },
+    { id: 'judias', title: T('Judías mágicas', 'Magic Beans'),
+      note: T('Cada judía plantada es una parcela de tierra blanda del mapa. El 100 % incluye plantar las 10 y volver de adulto. Puedes saltarte las 4 inútiles (Kokiri Forest, Gerudo Valley, Lake Hylia con la Canción del Espantapájaros, y la primera de Lost Woods) y ahorrar 340 rupias.',
+        'Each planted bean is a soft soil patch on the map. 100% means planting all 10 and coming back as an adult. You can skip the 4 useless ones (Kokiri Forest, Gerudo Valley, Lake Hylia with the Scarecrow\'s Song, and the first one in the Lost Woods) and save 340 Rupees.'),
+      items: [
+        { c: 'judias', label: T('Judías plantadas (tierra blanda)', 'Beans planted (soft soil)'), max: 10, map: true },
+        T('Recompensas recogidas en las plataformas de adulto', 'Rewards collected from the bean platforms as an adult')] },
+  ] },
+
+  { group: T('Equipo', 'Equipment'), id: 'equipo-g', sections: [
+    { id: 'equipo', title: T('Armas y objetos', 'Weapons and items'), items: [
+      { h: T('Espadas', 'Swords') },
+      { id: 'equipo:espada-kokiri', label: T('Espada Kokiri', 'Kokiri Sword') }, { id: 'equipo:cuchillo-gigante', label: T('Cuchillo del Gigante', 'Giant\'s Knife') },
+      { id: 'equipo:espada-biggoron', label: T('Espada de Biggoron (secuencia de intercambio completa)', 'Biggoron\'s Sword (full trading sequence)') },
+      { h: T('Escudos', 'Shields') },
+      { id: 'equipo:escudo-deku', label: T('Escudo Deku', 'Deku Shield') }, { id: 'equipo:escudo-hyliano', label: T('Escudo Hyliano', 'Hylian Shield') }, T('Escudo Espejo', 'Mirror Shield'),
+      { h: T('Túnicas y botas', 'Tunics and boots') },
+      { id: 'equipo:tunica-goron', label: T('Túnica Goron', 'Goron Tunic') }, { id: 'equipo:tunica-zora', label: T('Túnica Zora', 'Zora Tunic') },
+      { id: 'equipo:botas-hierro', label: T('Botas de Hierro', 'Iron Boots') }, T('Botas Voladoras', 'Hover Boots'),
+      { h: T('Armas y herramientas', 'Weapons and tools') },
+      { id: 'equipo:tirachinas', label: T('Tirachinas', 'Fairy Slingshot') }, { id: 'equipo:bumeran', label: T('Bumerán', 'Boomerang') },
+      { id: 'equipo:bombas', label: T('Bolsa de bombas', 'Bomb Bag') }, T('Bombchus', 'Bombchus'),
+      { id: 'equipo:arco', label: T('Arco', 'Fairy Bow') }, { id: 'equipo:flecha-fuego', label: T('Flecha de Fuego', 'Fire Arrow') }, { id: 'equipo:flecha-hielo', label: T('Flecha de Hielo', 'Ice Arrow') },
+      { id: 'equipo:gancho', label: T('Gancho', 'Hookshot') }, T('Gancho largo', 'Longshot'), { id: 'equipo:martillo', label: T('Martillo Megatón', 'Megaton Hammer') },
+      { id: 'equipo:lente', label: T('Lente de la Verdad', 'Lens of Truth') }, { id: 'equipo:ocarina-hada', label: T('Ocarina de hada', 'Fairy Ocarina') },
+      { h: T('Fuerza y buceo', 'Strength and diving') },
+      { id: 'equipo:brazalete', label: T('Brazalete Goron', 'Goron\'s Bracelet') }, { id: 'equipo:guanteletes-plata', label: T('Guanteletes de Plata', 'Silver Gauntlets') }, T('Guanteletes de Oro', 'Golden Gauntlets'),
+      { id: 'equipo:escama-plata', label: T('Escama de Plata', 'Silver Scale') }, { id: 'equipo:escama-oro', label: T('Escama de Oro', 'Golden Scale') }] },
+    { id: 'hadas', title: T('Grandes Hadas', 'Great Fairies'), items: [
+      { id: 'hadas:din', label: T('Fuego de Din', 'Din\'s Fire') }, { id: 'hadas:farore', label: T('Viento de Farore', 'Farore\'s Wind') }, T('Amor de Nayru', 'Nayru\'s Love'),
+      T('Medidor de magia', 'Magic Meter'), { id: 'hadas:magia-doble', label: T('Magia doble', 'Double Magic') },
+      { id: 'hadas:giro', label: T('Giro mejorado (remake)', 'Improved Spin (remake)') }, T('Doble defensa', 'Double Defense')] },
+    { id: 'capacidad', title: T('Mejoras de capacidad', 'Capacity upgrades'), note: T('Las carteras están en las recompensas de Skulltulas.', 'The wallets are under the Skulltula rewards.'), items: [
+      { id: 'capacidad:semillas-40', label: T('Bolsa de semillas: 40', 'Deku Seed Bag: 40') }, { id: 'capacidad:semillas-50', label: T('Bolsa de semillas: 50', 'Deku Seed Bag: 50') },
+      { id: 'capacidad:palos-20', label: T('Palos Deku: 20', 'Deku Sticks: 20') }, { id: 'capacidad:palos-30', label: T('Palos Deku: 30', 'Deku Sticks: 30') },
+      { id: 'capacidad:nueces-30', label: T('Nueces Deku: 30', 'Deku Nuts: 30') }, { id: 'capacidad:nueces-40', label: T('Nueces Deku: 40', 'Deku Nuts: 40') },
+      { id: 'capacidad:bombas-30', label: T('Bolsa de bombas: 30', 'Bomb Bag: 30') }, { id: 'capacidad:bombas-40', label: T('Bolsa de bombas: 40', 'Bomb Bag: 40') },
+      { id: 'capacidad:carcaj-40', label: T('Carcaj: 40 flechas', 'Quiver: 40 arrows') }, { id: 'capacidad:carcaj-50', label: T('Carcaj: 50 flechas', 'Quiver: 50 arrows') },
+      T('Cartera: 1000 rupias', 'Wallet: 1000 Rupees')] },
+    { id: 'mascaras', title: T('Máscaras', 'Masks'), items: [
+      { id: 'mascaras:keaton', label: T('Máscara de Keaton', 'Keaton Mask') }, { id: 'mascaras:calavera', label: T('Máscara de Calavera', 'Skull Mask') },
+      { id: 'mascaras:espanto', label: T('Máscara de Espanto', 'Spooky Mask') }, { id: 'mascaras:conejo', label: T('Capucha de Conejo', 'Bunny Hood') },
+      { id: 'mascaras:goron', label: T('Máscara Goron', 'Goron Mask') }, { id: 'mascaras:zora', label: T('Máscara Zora', 'Zora Mask') },
+      { id: 'mascaras:gerudo', label: T('Máscara Gerudo', 'Gerudo Mask') },
+      { id: 'mascaras:verdad', label: T('Máscara de la Verdad (cadena del Vendedor de Máscaras)', 'Mask of Truth (Happy Mask Salesman chain)') }] },
+  ] },
+
+  { group: T('Misiones', 'Quests'), id: 'misiones-g', sections: [
+    { id: 'secundarias', title: T('Misiones secundarias', 'Side quests'), items: [
+      { id: 'secundarias:epona', label: T('Rescatar a Epona', 'Rescue Epona') }, T('Premio del recorrido de obstáculos de Malon', 'Malon\'s obstacle course prize'),
+      T('Ambas recompensas de pesca', 'Both fishing rewards'), T('Ambos premios de tiro con arco a caballo', 'Both horseback archery prizes'), T('Vaca para la casa de Link', 'Cow for Link\'s house')] },
+  ] },
+];
+
+const TOTK_STATIC_COLEC =
+{ group: T('Coleccionables', 'Collectibles'), id: 'colec-g', sections: [
+    { id: 'colec', title: T('Por todo Hyrule', 'All over Hyrule'), items: [
+      { c: 'carteles', label: T('Carteles de Construcciones Karid', 'Addison\'s Hudson Construction signs'), max: 81, map: true },
+      { c: 'mapas', label: T('Mapas antiguos (tesoros en el subsuelo)', 'Old maps (treasure in the Depths)'), max: 31, map: true },
+      T('Todas las telas de paravela que quieras de los establos', 'Any paraglider fabrics you want from the stables')] },
+    { id: 'enciclopedia', title: T('Compendio de Hyrule', 'Hyrule Compendium'),
+      note: T('509 entradas: 92 criaturas, 110 monstruos, 126 materiales, 175 equipo y 6 tesoros. Se pueden comprar las fotos a Rotver en la Atalaya.',
+        '509 entries: 92 creatures, 110 monsters, 126 materials, 175 equipment and 6 treasures. You can buy the photos from Robbie at Lookout Landing.'),
+      items: [{ c: 'compendio', label: T('Entradas del compendio', 'Compendium entries'), max: 509 }] },
+  ] };
+const TOTK_STATIC_LINK =
+{ group: T('Link', 'Link'), id: 'link-g', sections: [
+    { id: 'salud', title: T('Corazones, vigor y batería', 'Hearts, stamina and battery'), items: [
+      T('4 Contenedores de Corazón de los templos', '4 Heart Containers from the temples'), T('Canjear las 152 bendiciones de luz', 'Redeem all 152 Lights of Blessing'),
+      T('Batería al máximo (16 celdas: 8 baterías dobles)', 'Battery maxed out (16 cells: 8 double batteries)'),
+      { c: 'sabios', label: T('Voluntades de sabio (4 por mejora)', 'Sage\'s Wills (4 per upgrade)'), max: 20, map: true },
+      T('Juramentos de los 5 sabios mejorados', 'All 5 sages\' vows upgraded')] },
+    { id: 'hadas', title: T('Grandes Hadas', 'Great Fairies'),
+      note: T('Hay que llevarles a la compañía musical de Establo en establo.', 'You have to bring them the Stable Trotters band.'),
+      items: [
+        T('Tera', 'Tera'), T('Kaysa', 'Kaysa'), T('Mija', 'Mija'), T('Cotera', 'Cotera'), T('Malanya, la deidad de los caballos', 'Malanya, the Horse God'),
+        T('Todas las armaduras mejoradas al máximo (4 estrellas)', 'All armor fully upgraded (4 stars)')] },
+    { id: 'inventario', title: T('Inventario', 'Inventory'), items: [
+      T('Escudo hyliano', 'Hylian Shield'),
+      { h: T('Habilidades', 'Abilities') },
+      T('Ultramano', 'Ultrahand'), T('Fusión', 'Fuse'), T('Infiltración', 'Ascend'), T('Retroceso', 'Recall'), T('Esquema (autoconstrucción)', 'Autobuild'),
+      T('Cámara', 'Camera'), T('Sensor y sensor +', 'Sensor and Sensor+'), T('Medallones de teletransporte (3)', 'Travel Medallions (3)')] },
+    { id: 'armaduras', title: T('Armaduras', 'Armor'),
+      note: T('Las de la saga están en cofres de cuevas y del subsuelo; sigue los mapas antiguos.', 'The legacy sets are in chests in caves and the Depths; follow the old maps.'),
+      items: [
+        { h: T('Conjuntos', 'Sets') },
+        T('Hyliano', 'Hylian'), T('Soldado', 'Soldier\'s'), T('Sigilo', 'Stealth'), T('Zora', 'Zora'), T('Ignífugo', 'Flamebreaker'), T('Orni (invernal)', 'Snowquill (Rito)'),
+        T('Trepador', 'Climbing'), T('Aislante', 'Rubber'), T('Bárbaro', 'Barbarian'), T('Luminoso', 'Radiant'),
+        T('Planeador', 'Glide'), T('Bubufrog', 'Froggy'), T('Minero', 'Miner\'s'), T('Zonnan', 'Zonaite'), T('Abisal', 'Depths'), T('Ígneo', 'Ember'), T('Gélido', 'Frostbite'),
+        T('Eléctrico', 'Charged'), T('Yiga', 'Yiga'), T('Diabólico', 'Evil Spirit'), T('Místico (Kolog Koltin)', 'Mystic (Koltin)'),
+        { h: T('De la saga', 'Legacy sets') },
+        T('Tiempo', 'Time'), T('Viento', 'Wind'), T('Crepúsculo', 'Twilight'), T('Cielo', 'Sky'), T('Despertar', 'Awakening'), T('Salvaje', 'Wild'), T('Fantasma', 'Phantom'),
+        T('Fiera Deidad', 'Fierce Deity'), T('Tingle', 'Tingle'), T('Túnica del héroe (clásica)', 'Hero\'s tunic (classic)'),
+        { h: T('Piezas sueltas', 'Single pieces') },
+        T('Túnica del Elegido', 'Champion\'s Leathers'), T('Yelmo de trueno', 'Thunder Helm'), T('Diadema ancestral', 'Ancient circlet'), T('Máscaras de monstruo de Kilton', 'Kilton\'s monster masks')] },
+  ] };
+
+/* BotW y TotK: misiones, santuarios, torres, jefes… salen de los marcadores del mapa (Tracker.fromMap): una casilla
+   por marcador con id «m:<marcador>», y el mapa (/guias/zelda/mapa/) las marca una a una. Los nombres van en inglés (los del mapa).
+   La región de cada uno es la de la torre más cercana. Lo que no tiene marcador sigue escrito aquí.
+   Cifras: PowerPyx, Nintendo Life y los datos del mapa. */
+const towerRegion = (re) => (m, near) => (near(m, 'torres')?.n || '').replace(re, '');
+const keepOrder = () => 0;
+
+const BOTW_LINK = [
+  { group: T('Link', 'Link'), id: 'link-g', sections: [
+    { id: 'salud', title: T('Corazones y vigor', 'Hearts and stamina'),
+      note: T('Los 120 santuarios dan 30 mejoras; con los 4 de las Bestias Divinas no llegan para tener a la vez 30 corazones y 3 ruedas de vigor.',
+        'The 120 shrines give 30 upgrades; with the 4 from the Divine Beasts that isn\'t enough for 30 hearts and 3 stamina wheels at once.'),
+      items: [
+        T('4 Contenedores de Corazón de las Bestias Divinas', '4 Heart Containers from the Divine Beasts'), T('Canjear los 120 símbolos de valía', 'Redeem all 120 Spirit Orbs')] },
+    { id: 'hadas', title: T('Grandes Hadas', 'Great Fairies'), items: [
+      { id: 'hadas:cotera', label: T('Cotera (Kakariko)', 'Cotera (Kakariko)') }, { id: 'hadas:kaysa', label: T('Kaysa (Tabanta)', 'Kaysa (Tabantha)') },
+      { id: 'hadas:mija', label: T('Mija (Akkala)', 'Mija (Akkala)') }, { id: 'hadas:tera', label: T('Tera (Desierto Gerudo)', 'Tera (Gerudo Desert)') },
+      { id: 'hadas:malanya', label: T('Malanya, la deidad de los caballos', 'Malanya, the Horse God') },
+      T('Todas las armaduras mejoradas al máximo (4 estrellas)', 'All armor fully upgraded (4 stars)')] },
+    { id: 'inventario', title: T('Inventario', 'Inventory'), items: [
+      T('Escudo hyliano (Castillo de Hyrule)', 'Hylian Shield (Hyrule Castle)'), T('Arco de Luz en la batalla final', 'Bow of Light in the final battle'),
+      { h: T('Módulos sheikah', 'Sheikah Slate runes') },
+      T('Mejora de bombas remotas', 'Remote Bomb+'), T('Mejora de Paralizador', 'Stasis+'), T('Mejora del sensor', 'Sensor+'),
+      T('Todas las fotos de la cámara guardadas donde toca', 'Every camera photo saved where it belongs')] },
+    { id: 'armaduras', title: T('Armaduras', 'Armor'), items: [
+      { h: T('Conjuntos', 'Sets') },
+      T('Hyliano', 'Hylian'), T('Soldado', 'Soldier\'s'), T('Sigilo (Sheikah)', 'Stealth (Sheikah)'), T('Zora', 'Zora'), T('Ignífugo', 'Flamebreaker'),
+      T('Orni (invernal)', 'Snowquill (Rito)'), T('Gerudo', 'Gerudo'), T('Vai gerudo', 'Desert Voe'), T('Trepador', 'Climbing'), T('Aislante', 'Rubber'), T('Bárbaro', 'Barbarian'),
+      T('Luminoso', 'Radiant'), T('Ancestral', 'Ancient'), T('Salvaje (los 120 santuarios)', 'Wild (all 120 shrines)'), T('Oscuro (Kilton)', 'Dark (Kilton)'),
+      { h: T('Piezas sueltas', 'Single pieces') },
+      T('Túnica del Elegido', 'Champion\'s Tunic'), T('Jubón viejo y calzas raídas', 'Old Shirt and Well-Worn Trousers'), T('Jersey térmico', 'Warm Doublet'),
+      T('Pendientes y diademas de Gerudo (ámbar, ópalo, topacio, rubí, zafiro, diamante)', 'Gerudo earrings and circlets (amber, opal, topaz, ruby, sapphire, diamond)'),
+      T('Botas de arena y botas de nieve', 'Sand Boots and Snow Boots'), T('Yelmo de trueno', 'Thunder Helm'), T('Máscaras de monstruo de Kilton', 'Kilton\'s monster masks')] },
+    { id: 'enciclopedia', title: T('Compendio de Hyrule', 'Hyrule Compendium'),
+      note: T('Se puede completar comprando las fotos en el Laboratorio de Akkala.', 'It can be completed by buying the photos at the Akkala Ancient Tech Lab.'),
+      items: [{ c: 'compendio', label: T('Entradas del compendio', 'Compendium entries'), max: 385 }] },
+  ] },
+];
+
+const BOTW = async () => {
+  const reg = towerRegion(/ Tower$/);
+  const base = (cat) => (m) => m.c === cat && !m.t?.length;
+  const dlc = (cat) => (m) => m.c === cat && !!m.t?.includes('DLC') && !m.t.includes('Master Mode');
+  const [main, mem, side, shrineQ, shrines, towers, talus, hinox, stalnox, molduga, lynel, ex, mainDlc, shrinesDlc, memDlc] = await Tracker.fromMap('/guias/mapdata/botw/', [
+    { id: 'principales', title: T('Misiones principales', 'Main quests'), filter: base('principales'), sort: keepOrder },
+    { id: 'recuerdos', title: T('Recuerdos', 'Captured Memories'), filter: base('recuerdos') },
+    { id: 'secundarias', title: T('Misiones secundarias', 'Side quests'), filter: base('secundarias'), group: reg },
+    { id: 'santuario', title: T('Desafíos de santuario', 'Shrine quests'), filter: base('desafios'), group: reg },
+    { id: 'santuarios', title: T('Santuarios', 'Shrines'), filter: (m) => base('santuarios')(m) && m.n !== 'Shrine of Resurrection', group: reg },
+    { id: 'torres', title: T('Torres sheikah', 'Sheikah Towers'), cats: ['torres'] },
+    { id: 'petraroks', title: T('Petraroks', 'Taluses'), cats: ['petraroks'], group: reg },
+    { id: 'hinox', title: T('Hinox', 'Hinoxes'), cats: ['hinox'], group: reg },
+    { id: 'stalnox', title: T('Stalnox', 'Stalnoxes'), cats: ['mg-stalnox-6870'], group: reg },
+    { id: 'moldoras', title: T('Moldoras', 'Moldugas'), cats: ['moldoras'] },
+    { id: 'centaleones', title: T('Centaleones', 'Lynels'), cats: ['centaleones'], group: reg },
+    { id: 'ex', title: T('Misiones EX', 'EX quests'), filter: dlc('secundarias') },
+    { id: 'balada', title: T('Misiones de la balada', 'Ballad quests'), filter: dlc('principales'), sort: keepOrder },
+    { id: 'santuarios-dlc', title: T('Santuarios de la balada', 'Ballad shrines'), filter: dlc('santuarios'), group: reg },
+    { id: 'recuerdos-dlc', title: T('Recuerdos de la balada', 'Ballad memories'), filter: dlc('recuerdos') },
+  ]);
+  return [
+    { group: T('Historia', 'Story'), id: 'historia-g', sections: [
+      { id: 'historia', title: T('Resumen de la historia', 'Story overview'), items: [
+        T('La Gran Meseta: los 4 santuarios y la paravela', 'Great Plateau: the 4 shrines and the paraglider'), T('Hablar con Impa en Kakariko', 'Talk to Impa in Kakariko'),
+        T('Laboratorio de Hatelia: restaurar la piedra sheikah', 'Hateno Ancient Tech Lab: restore the Sheikah Slate'),
+        { h: T('Bestias Divinas', 'Divine Beasts') },
+        { id: 'historia:ruta', label: T('Bestia Divina Vah Ruta (Zora)', 'Divine Beast Vah Ruta (Zora)') },
+        { id: 'historia:rudania', label: T('Bestia Divina Vah Rudania (Goron)', 'Divine Beast Vah Rudania (Goron)') },
+        { id: 'historia:medoh', label: T('Bestia Divina Vah Medoh (Orni)', 'Divine Beast Vah Medoh (Rito)') },
+        { id: 'historia:naboris', label: T('Bestia Divina Vah Naboris (Gerudo)', 'Divine Beast Vah Naboris (Gerudo)') },
+        { h: T('Final', 'Finale') },
+        T('Conseguir la Espada Maestra (13 corazones)', 'Get the Master Sword (13 hearts)'), T('Derrotar a Ganon', 'Defeat Ganon')] },
+      main, mem] },
+    { group: T('Misiones', 'Quests'), id: 'misiones-g', sections: [side, shrineQ,
+      { id: 'destacadas', title: T('Destacadas', 'Highlights'), items: [
+        T('De cero: construir Arkadia', 'From the Ground Up: build Tarrey Town'), T('Comprar y amueblar la casa de Hatelia', 'Buy and furnish the house in Hateno')] }] },
+    { group: T('Mapa', 'Map'), id: 'mapa-g',
+      note: T('El porcentaje del mapa del juego solo cuenta santuarios, semillas Kolog, Bestias Divinas y lugares con nombre (torres incluidas). Las misiones, el compendio y el DLC no suman.',
+        'The in-game map percentage only counts shrines, Korok seeds, Divine Beasts and named locations (towers included). Quests, the compendium and the DLC don\'t add to it.'),
+      sections: [shrines, towers,
+        { id: 'lugares', title: T('Lugares', 'Locations'), items: [
+          T('Descubrir todos los lugares con nombre del mapa (pueblos, puentes, ruinas…)', 'Discover every named location on the map (villages, bridges, ruins…)')] },
+        { id: 'kolog', title: T('Semillas Kolog', 'Korok Seeds'), items: [
+          { c: 'kolog', label: T('Semillas Kolog', 'Korok Seeds'), max: 900, map: true },
+          T('Ampliar al máximo armas, arcos y escudos con Obab (441 semillas)', 'Max out weapon, bow and shield slots with Hestu (441 seeds)'),
+          T('Recompensa de Obab al entregar las 900 semillas', 'Hestu\'s reward for all 900 seeds')] }] },
+    ...BOTW_LINK,
+    { group: T('Jefes del mundo', 'Overworld bosses'), id: 'jefes-g',
+      note: T('Kilton da una medalla por cada especie derrotada al completo.', 'Kilton gives a medal for each species you defeat in full.'),
+      sections: [talus, hinox, stalnox, molduga, lynel,
+        { id: 'jefes', title: T('Medallas y otros', 'Medals and others'), items: [
+          T('Medalla de Petrarok', 'Talus Medal'), T('Medalla de Hinox', 'Hinox Medal'), T('Medalla de Moldora', 'Molduga Medal'),
+          T('Montar los tres dragones: Dinraal, Naydra y Farosh', 'Ride the three dragons: Dinraal, Naydra and Farosh'),
+          { id: 'jefes:senor-montana', label: T('Señor de la Montaña', 'Lord of the Mountain') }] }] },
+    { group: T('Contenido descargable', 'DLC'), id: 'dlc-g', note: T('Pase de expansión.', 'Expansion Pass.'), sections: [
+      { id: 'dlc', title: T('Las pruebas legendarias', 'The Master Trials'), items: [
+        T('Prueba de la espada: nivel inicial', 'Trial of the Sword: beginning trials'), T('Prueba de la espada: nivel medio', 'Trial of the Sword: middle trials'),
+        T('Prueba de la espada: nivel final (Espada Maestra a 60)', 'Trial of the Sword: final trials (Master Sword at 60)'),
+        T('Máscara Kolog', 'Korok Mask'), T('Amuleto de teletransporte', 'Travel Medallion'), T('Modo experto', 'Master Mode'),
+        T('Armaduras de los cofres de EX (Majora, Midna, Tingle, Espectro, Zant, Ravio…)', 'Armor from the EX chests (Majora, Midna, Tingle, Phantom, Zant, Ravio…)')] },
+      ex, mainDlc, shrinesDlc, memDlc,
+      { id: 'balada-extra', title: T('La balada de los elegidos: resto', 'The Champions\' Ballad: the rest'), items: [
+        T('Los 4 retos de la Gran Meseta (Tetrapotencia)', 'The 4 Great Plateau trials (One-Hit Obliterator)'),
+        T('Canción de Mipha', 'Mipha\'s Song'), T('Canción de Daruk', 'Daruk\'s Song'), T('Canción de Revali', 'Revali\'s Song'), T('Canción de Urbosa', 'Urbosa\'s Song'),
+        T('Prueba final y Monje Maz Koshia', 'Final trial and Monk Maz Koshia'), T('Moto Hyliana Alfa', 'Master Cycle Zero')] }] },
+  ];
+};
+
+const TOTK = async () => {
+  const reg = towerRegion(/ Skyview Tower$/);
+  const sky = (m) => (m.l === 'sky' ? { tags: [T('Cielo', 'Sky')] } : {});
+  const [main, mem, adv, side, shrineQ, shrines, roots, towers, wells, chasms, talus, hinox, gleeok, molduga, frox, flux, lynel] = await Tracker.fromMap('/guias/mapdata/totk/', [
+    { id: 'principales', title: T('Misiones principales', 'Main quests'), note: T('Tras el combate final se quedan en 21/23.', 'After the final battle they stay at 21/23.'), cats: ['mg-main_quest-9017'] },
+    { id: 'recuerdos', title: T('Recuerdos (lágrimas del dragón)', 'Memories (Dragon\'s Tears)'), cats: ['mg-memory-9020'] },
+    { id: 'aventuras', title: T('Aventuras secundarias', 'Side adventures'), cats: ['mg-side_adventure-9021'], group: reg },
+    { id: 'secundarias', title: T('Misiones secundarias', 'Side quests'), cats: ['mg-side_quest-9018'], group: reg },
+    { id: 'santuario', title: T('Desafíos de santuario', 'Shrine quests'), cats: ['mg-shrine_quest-9019'], group: reg },
+    { id: 'santuarios', title: T('Santuarios', 'Shrines'), note: T('Los del cielo llevan la etiqueta Cielo.', 'Sky shrines are tagged Sky.'), cats: ['santuarios'], group: reg, extra: sky },
+    { id: 'raices', title: T('Raíces de luz', 'Lightroots'), note: T('Cada una está justo debajo de un santuario de la superficie.', 'Each one is right below a surface shrine.'), cats: ['raices'], group: reg },
+    { id: 'torres', title: T('Atalayas', 'Skyview Towers'), cats: ['torres'] },
+    { id: 'pozos', title: T('Pozos', 'Wells'), cats: ['pozos'], group: reg },
+    { id: 'simas', title: T('Simas', 'Chasms'), cats: ['simas'], group: reg },
+    { id: 'petraroks', title: T('Petraroks', 'Taluses'), cats: ['petraroks'], group: reg, extra: sky },
+    { id: 'hinox', title: T('Hinox (con los Stalnox)', 'Hinoxes (including Stalnoxes)'), cats: ['hinox'], group: reg },
+    { id: 'grioks', title: T('Grioks', 'Gleeoks'), cats: ['grioks'], group: reg, extra: sky },
+    { id: 'moldoras', title: T('Moldoras', 'Moldugas'), cats: ['moldoras'] },
+    { id: 'gomugomas', title: T('Gomugomas', 'Froxes'), cats: ['gomugomas'], group: reg },
+    { id: 'colgaroks', title: T('Colgaroks', 'Flux Constructs'), cats: ['colgaroks'], group: reg, extra: sky },
+    { id: 'centaleones', title: T('Centaleones', 'Lynels'), cats: ['centaleones'], group: reg },
+  ]);
+  return [
+    { group: T('Historia', 'Story'), id: 'historia-g', sections: [
+      { id: 'historia', title: T('Resumen de la historia', 'Story overview'), items: [
+        T('Isla de los Albores: los 4 santuarios', 'Great Sky Island: the 4 shrines'), T('Atalaya de Hyrule y la paravela', 'Lookout Landing and the paraglider'),
+        { h: T('Templos', 'Temples') },
+        { id: 'historia:viento', label: T('Templo del Viento (Tureli)', 'Wind Temple (Tulin)') },
+        { id: 'historia:fuego', label: T('Templo del Fuego (Yunobo)', 'Fire Temple (Yunobo)') },
+        { id: 'historia:agua', label: T('Templo del Agua (Sidon)', 'Water Temple (Sidon)') },
+        { id: 'historia:rayo', label: T('Templo del Rayo (Riju)', 'Lightning Temple (Riju)') },
+        { id: 'historia:espiritu', label: T('Templo del Espíritu (Mineru)', 'Spirit Temple (Mineru)') },
+        { h: T('Final', 'Finale') },
+        { id: 'historia:castillo', label: T('Crisis en el Castillo de Hyrule', 'Crisis at Hyrule Castle') },
+        T('Recuperar la Espada Maestra', 'Recover the Master Sword'), T('Los 12 geoglifos y la última lágrima', 'The 12 geoglyphs and the final tear'), T('Derrotar a Ganondorf', 'Defeat Ganondorf')] },
+      main, mem] },
+    { group: T('Misiones', 'Quests'), id: 'misiones-g', sections: [adv, side, shrineQ,
+      { id: 'destacadas', title: T('Destacadas', 'Highlights'), items: [
+        T('Construir la casa de Link en Arkadia', 'Build Link\'s house in Tarrey Town'),
+        { c: 'lagrimas', label: T('Lágrimas del dragón', 'Dragon\'s Tears'), max: 12, map: true }] }] },
+    { group: T('Mapa', 'Map'), id: 'mapa-g',
+      note: T('El porcentaje del mapa del juego cuenta santuarios, raíces, atalayas, postas, Grandes Hadas, lágrimas, dispensadores, laboratorios, estatuas del trueque, semillas Kolog, pozos, cuevas, simas y lugares con nombre. Las misiones, el compendio, los cofres y los jefes no suman.',
+        'The in-game map percentage counts shrines, Lightroots, Skyview Towers, stables, Great Fairies, Dragon\'s Tears, Device Dispensers, Tech Labs, Bargainer Statues, Korok seeds, wells, caves, chasms and named locations. Quests, the compendium, chests and bosses don\'t add to it.'),
+      sections: [shrines, towers, wells, chasms,
+        { id: 'mapa', title: T('Otros lugares', 'Other places'), items: [
+          { c: 'dispensadores', label: T('Dispensadores zonnan', 'Device Dispensers'), max: 30, map: true },
+          { c: 'cuevas', label: T('Cuevas (gemas de Bubufrog)', 'Caves (Bubbul Gems)'), max: 147 },
+          T('Descubrir todos los lugares con nombre del mapa (postas, pueblos, laboratorios…)', 'Discover every named location on the map (stables, villages, tech labs…)')] },
+        { id: 'kolog', title: T('Semillas Kolog', 'Korok Seeds'), note: T('El mapa marca 998 (las parejas de Kolog cuentan 2).', 'The map marks 998 (Korok pairs count as 2).'), items: [
+          { c: 'kolog', label: T('Semillas Kolog', 'Korok Seeds'), max: 1000, map: true },
+          T('Ampliar al máximo armas, arcos y escudos con Obab (421 semillas)', 'Max out weapon, bow and shield slots with Hestu (421 seeds)'),
+          T('Recompensa de Obab al entregar las 1000 semillas', 'Hestu\'s reward for all 1000 seeds')] }] },
+    { group: T('Subsuelo', 'Depths'), id: 'subsuelo-g', sections: [roots,
+      { id: 'subsuelo', title: T('Resto del subsuelo', 'Rest of the Depths'), items: [
+        { c: 'trueque', label: T('Estatuas del trueque', 'Bargainer Statues'), max: 7, map: true },
+        { c: 'yiga', label: T('Planos del clan Yiga', 'Yiga Clan schematics'), max: 34, map: true },
+        { c: 'esquemas', label: T('Piedras de esquemas', 'Schema Stones'), max: 12, map: true },
+        T('Las minas abandonadas y sus planos', 'The abandoned mines and their schematics'), T('Coliseos del subsuelo', 'Depths coliseums')] }] },
+    TOTK_STATIC_COLEC, TOTK_STATIC_LINK,
+    { group: T('Jefes del mundo', 'Overworld bosses'), id: 'mundo-g',
+      note: T('Kilton y Koltin entregan una medalla por cada especie derrotada al completo.', 'Kilton and Koltin give a medal for each species you defeat in full.'),
+      sections: [talus, hinox, gleeok, molduga, frox, flux, lynel,
+        { id: 'jefes', title: T('Medallas y otros', 'Medals and others'), items: [
+          T('Medalla de Hinox', 'Hinox Medal'), T('Medalla de Petrarok', 'Talus Medal'), T('Medalla de Moldora', 'Molduga Medal'), T('Medalla de Griok', 'Gleeok Medal'),
+          T('Medalla de Gólem (Colgarok)', 'Flux Construct Medal'), T('Medalla de Gomugoma (Frox)', 'Frox Medal'),
+          T('Los 3 Grioks reales', 'The 3 King Gleeoks'), T('Montar los cuatro dragones (incluido el Dragón Blanco)', 'Ride the four dragons (including the Light Dragon)'),
+          T('Las 5 batallas contra el Fantasma de Ganon', 'The 5 Phantom Ganon battles')] }] },
+  ];
+};
+
+Tracker.init({
+  store: 'zelda',
+  title: 'Zelda',
+  langs: ['es', 'en'],   // español primero: de él salen los identificadores de lo guardado
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/zelda/' }, { id: 'map', name: 'Mapa', href: '/guias/zelda/mapa/' }],
+  games: [
+    { id: 'oot', name: 'Ocarina of Time', short: 'OoT', sections: OOT, notes: T(`
+      <ul>
+        <li>Puedes volver a ser niño dejando la Espada Maestra en su pedestal.</li>
+        <li>Las judías se compran y plantan de niño y se aprovechan de adulto.</li>
+      </ul>`, `
+      <ul>
+        <li>You can become a child again by putting the Master Sword back in its pedestal.</li>
+        <li>Beans are bought and planted as a child and used as an adult.</li>
+      </ul>`) },
+    { id: 'botw', name: 'Breath of the Wild', short: 'BotW', sections: BOTW, notes: T(`
+      <ul>
+        <li>El contador del mapa solo aparece tras vencer a Ganon.</li>
+        <li>La máscara Kolog (DLC) y el sensor de la piedra sheikah ahorran muchas horas con semillas y santuarios.</li>
+      </ul>`, `
+      <ul>
+        <li>The map completion counter only appears after defeating Ganon.</li>
+        <li>The Korok Mask (DLC) and the Sheikah Slate sensor save hours with seeds and shrines.</li>
+      </ul>`) },
+    { id: 'totk', name: 'Tears of the Kingdom', short: 'TotK', sections: TOTK, notes: T(`
+      <ul>
+        <li>Cada raíz de luz está justo debajo de un santuario de la superficie, y al revés.</li>
+        <li>El contador del mapa solo aparece tras vencer a Ganondorf.</li>
+      </ul>`, `
+      <ul>
+        <li>Every Lightroot is right below a surface shrine, and vice versa.</li>
+        <li>The map completion counter only appears after defeating Ganondorf.</li>
+      </ul>`) },
+  ],
+  /* El progreso de Ocarina estaba en /api/store/ocarina-100 con otro formato: se trae la primera vez */
+  async migrate(saved) {
+    if (saved.oot) return saved;
+    try {
+      const old = await (await fetch('/guias/api/store/ocarina-100')).json();
+      if (old.checks || old.counts) {
+        saved.oot = { checks: old.checks || {}, counts: old.counts || {} };
+        saved.closed = [...(saved.closed || []), ...(old.closed || []).map((k) => 'oot:' + k)];
+        if (old.hide && !saved.filter) saved.filter = 'todo';
+      }
+    } catch { /* sin datos antiguos */ }
+    return saved;
+  },
+});
+</script>
+</body>
+</html>

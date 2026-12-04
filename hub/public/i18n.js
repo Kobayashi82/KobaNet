@@ -360,7 +360,7 @@ export const EN = {
   [`Imagen de la tarjeta`]: `Card picture`,
   [`Sin imagen, la tarjeta lleva su icono sobre su propio color.`]: `With no picture, the card shows its icon on its own colour.`,
   [`Abrir dentro de KobaNet`]: `Open inside KobaNet`,
-  [`Como una página más, con «‹» para volver (las guías de KobaWeb, por ejemplo). Si no, en una pestaña nueva.`]: `As one more page, with «‹» to go back (KobaWeb's guides, for example). Otherwise, in a new tab.`,
+  [`Como una página más, con «‹» para volver (las guías de juegos, por ejemplo). Si no, en una pestaña nueva.`]: `As one more page, with «‹» to go back (the game guides, for example). Otherwise, in a new tab.`,
   [`Arriba del todo, en «Fijados».`]: `At the very top, in «Pinned».`,
   [`Dirección desde casa (opcional)`]: `Address from home (optional)`,
   [`Vacía: la de su puerto en el PC ({0}), si es del PC.`]: `Empty: its port on the PC ({0}), if it's on the PC.`,

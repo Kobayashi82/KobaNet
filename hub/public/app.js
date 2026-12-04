@@ -1614,7 +1614,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
           <div><button class="btn small" type="button" data-image-pick>${icon('image')}${t('Elegir imagen')}</button>
           <small class="hint">${t('Sin imagen, la tarjeta lleva su icono sobre su propio color.')}</small></div></div></div>
 
-      ${switchRow('embed', t('Abrir dentro de KobaNet'), t('Como una página más, con «‹» para volver (las guías de KobaWeb, por ejemplo). Si no, en una pestaña nueva.'), s.embed)}
+      ${switchRow('embed', t('Abrir dentro de KobaNet'), t('Como una página más, con «‹» para volver (las guías de juegos, por ejemplo). Si no, en una pestaña nueva.'), s.embed)}
       ${switchRow('pinned', t('Fijar en el inicio'), t('Arriba del todo, en «Fijados».'), !!existing && (state.layout?.pinned ?? []).includes(existing.id))}`}
 
       ${isKd ? '' : `<div class="field" data-field="kind"><span>${t('Qué es')}</span>${seg('kind', [['web', t('Servicio')], ['link', t('Enlace')]], s.kind === 'link' ? 'link' : 'web')}

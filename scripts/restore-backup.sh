@@ -50,7 +50,7 @@ stop_all
 rc-service -q klog stop 2>/dev/null || true
 rm -f /var/lib/klog/klog.db-wal /var/lib/klog/klog.db-shm
 tar -xzpf "$archive" -C / --exclude ./BACKUP-INFO.txt --exclude ./BACKUP-PACKAGES.txt
-for svc in projectai-authelia projectai-hub projectai-caddy maddy gitea vaultwarden php-fpm84 filebrowser klog kobaweb; do
+for svc in projectai-authelia projectai-hub projectai-caddy maddy gitea vaultwarden php-fpm84 filebrowser klog; do
     rc-update show default 2>/dev/null | grep -qw "$svc" || continue
     rc-service "$svc" restart >/dev/null 2>&1 || rc-service "$svc" start >/dev/null 2>&1 || printf '  ! %s no arranca\n' "$svc"
 done

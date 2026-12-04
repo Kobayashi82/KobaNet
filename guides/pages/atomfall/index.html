@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Atomfall · 100 %</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23e0b061'/%3E%3Cpath d='M16 13.4 12 6.5a10 10 0 0 1 8 0zM18.3 17.3l8 0a10 10 0 0 1-4 6.9zM13.7 17.3l-4 6.9a10 10 0 0 1-4-6.9z' fill='%23e0b061'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script>
+'use strict';
+/* Atomfall no tiene contador del 100 %: el 100 % son los 36 logros del juego base (platino «Pride of Britain»).
+   Fuentes: guías de logros de Selphie1999 e Insider Gaming. Los nombres de logros van en inglés (los oficiales en
+   español no están verificados). Cada texto: T('English', 'Español'). Los identificadores salen del inglés.
+   Los contadores con map: true los cuenta el mapa (/guias/atomfall/mapa/, ver links allí). */
+const T = (en, es) => ({ en, es });
+
+const SECTIONS = [
+  { group: T('Story', 'Historia'), id: 'story-g', sections: [
+  { id: 'endings', title: T('Endings', 'Finales'),
+    note: T('Six endings, one achievement each: save before committing to an ending and reload to see the others.',
+      'Seis finales, un logro cada uno: guarda antes de decidirte por un final y recarga para ver los demás.'),
+    items: [
+      T('Operation Atomfall: Captain Sims ending', 'Operation Atomfall: final de la capitana Sims'),
+      T('At One With the Soil: Mother Jago ending', 'At One With the Soil: final de la Madre Jago'),
+      T('Back Door: Dr. Garrow ending', 'Back Door: final del Dr. Garrow'),
+      T('Do You Require the Operator: Voice on the Telephone ending', 'Do You Require the Operator: final de la Voz del teléfono'),
+      T('Emergency Extraction: Joyce Tanner ending', 'Emergency Extraction: final de Joyce Tanner'),
+      T('Oubliette: Dr. Holder ending', 'Oubliette: final del Dr. Holder')] },
+
+  { id: 'runs', title: T('Playthrough conditions', 'Condiciones de partida'),
+    note: T('Both can be done in the same run: a fast finish without ever picking up a ringing phone.',
+      'Se pueden hacer en la misma partida: terminar rápido sin descolgar nunca un teléfono que suene.'),
+    items: [
+      T('Quick Exit: finish the game in under 5 hours', 'Quick Exit: termina el juego en menos de 5 horas'),
+      T('Not Expecting a Call: finish the game without answering the telephone', 'Not Expecting a Call: termina el juego sin contestar al teléfono')] },
+
+  { id: 'interchange', title: T('The Interchange', 'El Interchange'), items: [
+    T('The Interchange: find any Interchange entrance', 'The Interchange: encuentra cualquier entrada al Interchange'),
+    T('Alpha: restore power to Data Store Alpha', 'Alpha: devuelve la corriente al Data Store Alpha'),
+    T('Bravo: restore power to Data Store Bravo', 'Bravo: devuelve la corriente al Data Store Bravo'),
+    T('Charlie: restore power to Data Store Charlie', 'Charlie: devuelve la corriente al Data Store Charlie'),
+    T('Delta: restore power to Data Store Delta', 'Delta: devuelve la corriente al Data Store Delta'),
+    T('Oberon: unlock access to the Oberon site', 'Oberon: consigue acceso a las instalaciones Oberon')] },
+  ] },
+
+  { group: T('Collections', 'Colecciones'), id: 'collect-g', sections: [
+    { id: 'collect-map', title: T('Collected on the map', 'Se recogen en el mapa'),
+      note: T('Dig spots count from the map; the rest are listed one by one below.', 'Los puntos de excavación se cuentan en el mapa; el resto va uno a uno más abajo.'),
+      items: [
+        { c: 'caches', label: T('Where There\'s Muck There\'s Brass: 10 metal detector caches (dig spots)', 'Where There\'s Muck There\'s Brass: 10 alijos con el detector de metales (puntos de excavación)'), max: 10, map: true },
+        T('Avid Collector: 10 comics', 'Avid Collector: 10 cómics'), T('Orna Mental: destroy 10 garden gnomes', 'Orna Mental: destruye 10 gnomos de jardín'),
+        T('Packed Lunch: 5 lunchboxes', 'Packed Lunch: 5 fiambreras'), T('Mate’s Rates: discover 5 traders', 'Mate’s Rates: descubre 5 comerciantes')] },
+    { id: 'collect', title: T('Other collections', 'Otras colecciones'), items: [
+      { c: 'recipes', label: T('Homemade: learn 10 recipes', 'Homemade: aprende 10 recetas'), max: 10 },
+      { c: 'skills', label: T('Refer to Manual: learn 12 skills', 'Refer to Manual: aprende 12 habilidades'), max: 12 },
+      { c: 'audio', label: T('Radiophonic: 5 audio recordings', 'Radiophonic: 5 grabaciones de audio'), max: 5 },
+      { c: 'notes', label: T('We Want Information: read 50 notes', 'We Want Information: lee 50 notas'), max: 50 },
+      T('Detectorist: find a metal detector', 'Detectorist: encuentra un detector de metales'),
+      T('Reverse the Polarity: find a Signal Redirector', 'Reverse the Polarity: encuentra un redirector de señal'),
+      { c: 'doors', label: T('Burglar: unlock 5 doors with the Signal Redirector', 'Burglar: abre 5 puertas con el redirector de señal'), max: 5 },
+      T('High Tea: eat a Cornish pasty, English tea and a slice of cake within 30 seconds', 'High Tea: come una empanada de Cornualles, té inglés y un trozo de tarta en menos de 30 segundos'),
+      T('Make Do and Mend: upgrade any gun to Pristine quality', 'Make Do and Mend: mejora cualquier arma de fuego a calidad impecable')] },
+  ] },
+
+  { group: T('Combat', 'Combate'), id: 'combat-g', sections: [
+  { id: 'combat', title: T('Combat', 'Combate'), items: [
+    { c: 'thrown', label: T('Fast Bowl: kill 10 foes with thrown weapons', 'Fast Bowl: mata a 10 enemigos con armas arrojadizas'), max: 10 },
+    T('Grand Slam: kill 5 foes with one explosion', 'Grand Slam: mata a 5 enemigos con una explosión'),
+    T('Target Practice: 6 kills with the MK.VI Revolver without reloading', 'Target Practice: 6 muertes con el revólver MK.VI sin recargar'),
+    T('Any Old Iron: destroy a robot', 'Any Old Iron: destruye un robot'),
+    T('Unplugged: take the battery out of an overheating robot', 'Unplugged: sácale la batería a un robot sobrecalentado'),
+    T('Batteries Not Included: power up an inactive robot', 'Batteries Not Included: enciende un robot inactivo'),
+    T('Caught Red-Handed: kill an enemy before they throw a Molotov', 'Caught Red-Handed: mata a un enemigo antes de que lance un cóctel molotov'),
+    T('Hit for Six: redirect a grenade with the cricket bat', 'Hit for Six: devuelve una granada con el bate de críquet')] },
+  ] },
+];
+
+/* Lista completa: además, del mapa (Tracker.fromMap, ids «m:<marcador>»), pistas, hallazgos, coleccionables, objetos clave, lugares… uno a uno */
+const SECTIONS_ALL = async () => {
+  const [leads, findings, comics, gnomes, lunch, manuals, recipes, druid, pamphlets, keys, traders, melee, ranged, tools, locations, landmarks, phones, eggs] = await Tracker.fromMap('/guias/mapdata/atom/', [
+    { id: 'm-leads', title: T('Leads', 'Pistas'), cats: ['lead'] },
+    { id: 'm-findings', title: T('Findings (notes)', 'Hallazgos (notas)'), note: T('We Want Information asks for 50 notes.', 'We Want Information pide 50 notas.'), cats: ['finding'] },
+    { id: 'm-comics', title: T('Comics', 'Cómics'), note: T('10 for Avid Collector.', '10 para Avid Collector.'), cats: ['comic'] },
+    { id: 'm-gnomes', title: T('Garden gnomes', 'Gnomos de jardín'), note: T('10 for Orna Mental.', '10 para Orna Mental.'), cats: ['gnome'] },
+    { id: 'm-lunchboxes', title: T('Lunchboxes', 'Fiambreras'), note: T('5 for Packed Lunch.', '5 para Packed Lunch.'), cats: ['lunchbox'] },
+    { id: 'm-manuals', title: T('Skill manuals', 'Manuales de habilidad'), cats: ['manual'] },
+    { id: 'm-recipes', title: T('Recipes', 'Recetas'), cats: ['recipe'] },
+    { id: 'm-druid', title: T('Druid manuscripts', 'Manuscritos druidas'), cats: ['druid_manuscript'] },
+    { id: 'm-pamphlets', title: T('Visitor pamphlets', 'Folletos turísticos'), cats: ['visitor_pamphlet'] },
+    { id: 'm-keys', title: T('Key items', 'Objetos clave'), cats: ['key_item'] },
+    { id: 'm-traders', title: T('Traders', 'Comerciantes'), note: T('5 for Mate’s Rates.', '5 para Mate’s Rates.'), cats: ['trader'] },
+    { id: 'm-melee', title: T('Melee weapons', 'Armas cuerpo a cuerpo'), cats: ['melee_weapon'] },
+    { id: 'm-ranged', title: T('Ranged weapons', 'Armas a distancia'), cats: ['ranged_weapon'] },
+    { id: 'm-tools', title: T('Tools', 'Herramientas'), cats: ['tool'] },
+    { id: 'm-locations', title: T('Locations', 'Lugares'), cats: ['locationn'] },
+    { id: 'm-landmarks', title: T('Landmarks', 'Lugares destacados'), cats: ['landmark'] },
+    { id: 'm-phones', title: T('Phones', 'Teléfonos'), cats: ['phone'] },
+    { id: 'm-eggs', title: T('Easter eggs', 'Secretos'), cats: ['easter_egg'] },
+  ]);
+  return [
+    ...SECTIONS.map((g) => ({ ...g, group: T(`Achievements · ${g.group.en}`, `Logros · ${g.group.es}`) })),
+    { group: T('Leads and notes', 'Pistas y notas'), id: 'leads-g', sections: [leads, findings] },
+    { group: T('Collectibles', 'Coleccionables'), id: 'collect-map-g', note: T('From the map; mark them here or there.', 'Sacados del mapa; márcalos aquí o allí.'),
+      sections: [comics, gnomes, lunch, manuals, recipes, druid, pamphlets] },
+    { group: T('Items', 'Objetos'), id: 'items-g', sections: [keys, melee, ranged, tools] },
+    { group: T('World', 'Mundo'), id: 'world-g', sections: [traders, locations, landmarks, phones, eggs] },
+  ];
+};
+
+Tracker.init({
+  store: 'atomfall',
+  title: 'Atomfall',
+  langs: ['en', 'es'],
+  sectionsLabel: 'secciones',
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/atomfall/' }, { id: 'map', name: 'Mapa', href: '/guias/atomfall/mapa/' }],
+  games: [
+    { id: 'atom', name: 'Atomfall', short: 'Atomfall', sections: SECTIONS_ALL, notes: T(`
+      <ul>
+        <li>The 100% is the 36 base-game achievements (platinum: Pride of Britain). DLC achievements are separate.</li>
+        <li>The only missable ones are the six endings and Quick Exit: keep a save before the ending to reload for the others.</li>
+      </ul>`, `
+      <ul>
+        <li>El 100 % son los 36 logros del juego base (platino: Pride of Britain). Los logros de los DLC van aparte.</li>
+        <li>Solo se pueden perder los seis finales y Quick Exit: guarda antes del final para recargar y ver los demás.</li>
+      </ul>`) },
+  ],
+});
+</script>
+</body>
+</html>

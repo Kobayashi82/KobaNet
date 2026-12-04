@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Donkey Kong Bananza · 100 %</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M9 10c2 9 8 13 15 12-4-1-7-5-8-11' fill='none' stroke='%23ffc83d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script>
+'use strict';
+/* Donkey Kong Bananza: lo que cuenta para el 100 % (las 3 estrellas de la partida), según Game8.
+   El DLC (DK Island & Emerald Rush) no cuenta.
+   Gemas y fósiles van por estrato y los cuenta el mapa (/guias/donkey-kong-bananza/mapa/, DKB_LINKS); el mapa no tiene
+   el Núcleo del planeta, que va a mano. Los estratos con su nombre del juego en inglés. Cada texto: T('English', 'Español').
+   Los identificadores salen del inglés (primer idioma). */
+const T = (en, es) => ({ en, es });
+
+// Estratos: id del mapa, nombre, gemas y fósiles (según el mapa, que coincide con Game8)
+const LAYERS = [
+  ['ingot-isle', 'Ingot Isle', 36, 0], ['lagoon', 'Lagoon Layer', 56, 72], ['hilltop', 'Hilltop Layer', 38, 30], ['canyon', 'Canyon Layer', 80, 72],
+  ['divide', 'The Divide', 10, 0], ['freezer', 'Freezer Layer', 87, 72], ['forest', 'Forest Layer', 83, 72], ['junction', 'The Junction', 15, 0],
+  ['tempest', 'Tempest Layer', 70, 72], ['resort', 'Resort Layer', 42, 30], ['landfill', 'Landfill Layer', 27, 30], ['racing', 'Racing Layer', 10, 0],
+  ['radiance', 'Radiance Layer', 76, 72], ['groove', 'Groove Layer', 30, 30], ['feast', 'Feast Layer', 69, 72], ['forbidden', 'Forbidden Layer', 25, 30],
+];
+const PLANET_CORE = T('Planet Core', 'Núcleo del planeta');
+
+const SECTIONS = [
+  { group: T('Fossils', 'Fósiles'), id: 'fossils-g', sections: [
+    { id: 'fossils', title: T('Fossils by layer', 'Fósiles por estrato'),
+      note: T('696 in total (common, rare and extra-rare). With all of them, Collectone gives a gem at the Fossil Museum (Groove Layer).',
+        '696 en total (normales, raros y rarísimos). Con todos, Collectone da una gema en el Museo de fósiles (Groove Layer).'),
+      items: [
+        ...LAYERS.filter(([, , , f]) => f).map(([id, name, , f]) => ({ c: 'fossils-' + id, label: T(name, name), max: f, map: true })),
+        { c: 'fossils-core', label: PLANET_CORE, max: 42 }] },
+  ] },
+
+  { group: T('Challenges', 'Desafíos'), id: 'challenges-g', sections: [
+    { id: 'challenges', title: T('Challenges', 'Desafíos'),
+      note: T('Challenge courses give 3 gems and battle challenges 1. The map marks 109 ruins for the game\'s 108; the counter is complete at 108.',
+        'Los recorridos de desafío dan 3 gemas y los combates 1. El mapa marca 109 ruinas para las 108 del juego; el contador se completa con 108.'),
+      items: [
+      { id: 'challenges:battle-rush', label: T('Battle Rush (Grumpy Kong, 5000 gold)', 'Battle Rush (Grumpy Kong, 5000 de oro)') },
+      { id: 'challenges:boss-rush', label: T('Boss Rush (Grumpy Kong, 10000 gold)', 'Boss Rush (Grumpy Kong, 10000 de oro)') },
+      T('All Fractone puzzles', 'Todos los puzles de Fractone')] },
+  ] },
+
+  { group: T('DK', 'DK'), id: 'dk-g', sections: [
+    { id: 'dk', title: T('Skills, outfits and music', 'Habilidades, ropa y música'), items: [
+      { c: 'discs', label: T('Music Discs', 'Discos de música'), max: 110 },
+      T('Unlock and upgrade every skill', 'Desbloquear y mejorar todas las habilidades'),
+      T('Buy and upgrade every outfit in the Style Shops', 'Comprar y mejorar toda la ropa de las tiendas de estilo')] },
+  ] },
+];
+
+/* Lista completa: gemas, ruinas de desafío, salas de ensayo, ropa, cofres, escapadas… uno a uno desde el mapa
+   (Tracker.fromMap, ids «m:<marcador>»), por estrato y en el orden del juego. Los fósiles siguen como contadores por estrato. */
+const LAYER_NAME = Object.fromEntries(LAYERS.map(([id, name]) => [id, name]));
+const ORDER = LAYERS.map(([, name]) => name);
+const byLayer = (m) => LAYER_NAME[m.l] || m.l;
+const SECTIONS_ALL = async () => {
+  const [gems, courses, battles, halls, bonus, shifty, chests, clothing, getaways, cranky] = await Tracker.fromMap('/guias/mapdata/dkb/', [
+    { id: 'm-gems', title: T('Banandium Gems', 'Gemas de bananadio'), note: T('777 in total: these 754 are on the map; the 23 of the Planet Core go below.', '777 en total: estas 754 están en el mapa; las 23 del Núcleo del planeta van abajo.'),
+      cats: ['banandium_gem'], group: byLayer, order: ORDER },
+    { id: 'm-courses', title: T('Challenge courses', 'Recorridos de desafío'), note: T('3 gems each.', '3 gemas cada uno.'), cats: ['course'], group: byLayer, order: ORDER },
+    { id: 'm-battles', title: T('Battle challenges', 'Combates de desafío'), note: T('1 gem each. Battle Rush and Boss Rush are below.', '1 gema cada uno. Battle Rush y Boss Rush van abajo.'),
+      filter: (m) => m.c === 'battle' && m.n !== 'Battle Rush' && m.n !== 'Boss Rush', group: byLayer, order: ORDER },
+    { id: 'm-halls', title: T('Rehearsal halls', 'Salas de ensayo'), cats: ['rehearsal_hall'], group: byLayer, order: ORDER },
+    { id: 'm-bonus', title: T('Bonus stages', 'Fases extra'), cats: ['bonus_stage'], group: byLayer, order: ORDER },
+    { id: 'm-shifty', title: T('Shifty Smash challenges', 'Desafíos Shifty Smash'), cats: ['shifty_smash'], group: byLayer, order: ORDER },
+    { id: 'm-chests', title: T('Treasure chests', 'Cofres del tesoro'), cats: ['treasure'], group: byLayer, order: ORDER },
+    { id: 'm-clothing', title: T('Outfits', 'Ropa'), cats: ['clothing'], group: byLayer, order: ORDER },
+    { id: 'm-getaways', title: T('Getaways', 'Escapadas'), cats: ['getaway'], group: byLayer, order: ORDER },
+    { id: 'm-cranky', title: T('Cranky Kong', 'Cranky Kong'), cats: ['cranky_kong'], group: byLayer, order: ORDER },
+  ]);
+  return [
+    { group: T('Banandium Gems', 'Gemas de bananadio'), id: 'gems-g', sections: [gems,
+      { id: 'gems', title: PLANET_CORE, items: [{ c: 'gems-core', label: T('Gems in the Planet Core (not on the map)', 'Gemas del Núcleo del planeta (no están en el mapa)'), max: 23 }] }] },
+    { group: T('Challenges', 'Desafíos'), id: 'ruins-g', sections: [courses, battles, halls, bonus, shifty] },
+    { group: T('Collectibles and places', 'Coleccionables y lugares'), id: 'places-g', sections: [chests, clothing, getaways, cranky] },
+    ...SECTIONS,
+  ];
+};
+
+Tracker.init({
+  store: 'donkey-kong-bananza',
+  title: 'Donkey Kong Bananza',
+  langs: ['en', 'es'],
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/donkey-kong-bananza/' }, { id: 'map', name: 'Mapa', href: '/guias/donkey-kong-bananza/mapa/' }],
+  games: [
+    { id: 'dkb', name: 'Donkey Kong Bananza', short: 'DKB', sections: SECTIONS_ALL, notes: T(`
+      <ul>
+        <li>100% gives three stars on the save file and unlocks the secret ending: go back to the Planet Core and make a wish at the Great Banandium Root.</li>
+        <li>Music Discs drop from enemies, come from tipping Trustytone and from popping every balloon in the Rehearsal Halls.</li>
+      </ul>`, `
+      <ul>
+        <li>El 100 % da tres estrellas en la partida y desbloquea el final secreto: vuelve al Núcleo del planeta y pide un deseo en la Gran Raíz de bananadio.</li>
+        <li>Los discos de música los sueltan enemigos, se consiguen dando propina a Trustytone y explotando todos los globos de las salas de ensayo.</li>
+      </ul>`) },
+  ],
+});
+</script>
+</body>
+</html>

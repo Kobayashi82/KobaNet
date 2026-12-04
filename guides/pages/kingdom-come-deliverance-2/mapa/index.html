@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Kingdom Come: Deliverance II · Mapa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M16 6 24 9v7c0 5-3.5 8-8 10-4.5-2-8-5-8-10V9z' fill='none' stroke='%23e0b061' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+  <link rel="stylesheet" href="/guias/static/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/guias/static/map.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script src="/guias/static/leaflet/leaflet.js"></script>
+<script src="/guias/static/map.js"></script>
+<script>
+/* Datos: mapdata/kcd2, generado con  uv run tools/import_mapgenie.py kcd2  (marcadores exportados de Map Genie en Descargas) */
+/* Vínculo con la lista (/guias/kingdom-come-deliverance-2/): una casilla por marcador de estas categorías (Tracker.fromMap allí) */
+const KCD2_LISTED = new Set(['skill_book', 'recipe', 'treasure_map', 'treasure_chest', 'rare_herb', 'skill_teacher', 'interesting_site',
+  'point_of_interest', 'city', 'fast_travel', 'easter_egg', 'lore_book', 'weapon', 'equipment', 'item', 'grave', 'woodland_garden', 'horse']);
+KobaMap.init({
+  links: { store: 'kingdom-come-deliverance-2', games: { kcd2: (m) => (KCD2_LISTED.has(m.c) ? 'm:' + m.id : null) } },
+  store: 'kingdom-come-deliverance-2-mapa',
+  title: 'Kingdom Come: Deliverance II',
+  langs: ['en', 'es'],   // inglés (el original) por defecto
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/kingdom-come-deliverance-2/' }, { id: 'map', name: 'Mapa', href: '/guias/kingdom-come-deliverance-2/mapa/' }],
+  games: [{ id: 'kcd2', name: 'Kingdom Come: Deliverance II', short: 'KCD2', data: '/guias/mapdata/kcd2/' }],
+});
+</script>
+</body>
+</html>

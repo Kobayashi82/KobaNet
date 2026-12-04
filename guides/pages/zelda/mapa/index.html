@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Zelda · Mapa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4 28 26H4z' fill='%23ffc83d'/%3E%3Cpath d='M16 26 10 15h12z' fill='%23131313'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+  <link rel="stylesheet" href="/guias/static/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/guias/static/map.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script src="/guias/static/leaflet/leaflet.js"></script>
+<script src="/guias/static/map.js"></script>
+<script>
+/* Datos: mapdata/<juego>/map.json, generado con  uv run tools/import_zeldadungeon.py  (BotW, TotK)
+   y enriquecido después con  uv run tools/merge_mapgenie.py botw totk  (descripciones, capturas y categorías de Map Genie)
+   y  uv run tools/import_mapgenie.py oot  (OoT; marcadores exportados de Map Genie en Descargas)
+   Los id de juego son los mismos que en la lista (/guias/zelda/), para que el cambio de modo conserve el juego. */
+/* Vínculo con la lista de Ocarina: «categoría|nombre del marcador» -> id en la lista (ids fijos en /zelda/).
+   Varios marcadores pueden ir a la misma casilla (p. ej. los dos Escudos Hylianos). Los contadores (n:…) cuentan
+   cuántos marcadores de la categoría están encontrados. */
+const OOT_LINKS = {
+  'item|Kokiri Emerald': 'historia:esmeralda', 'item|Goron Ruby': 'historia:rubi', 'item|Zora Sapphire': 'historia:zafiro',
+  'equipment|Ocarina of Time': 'historia:ocarina', 'weapon|Master Sword': 'historia:espada-maestra',
+  'item|Forest Medallion': 'historia:bosque', 'item|Fire Medallion': 'historia:fuego', 'item|Light Medallion': 'historia:luz',
+  'upgrade|Adult\'s Wallet': 'skulltulas:10', 'upgrade|Giant\'s Wallet': 'skulltulas:30',
+  'bottle|Empty Bottle #1': 'botellas:1', 'bottle|Empty Bottle #2': 'botellas:2', 'bottle|Empty Bottle #3': 'botellas:3',
+  'bottle|Empty Bottle #4': 'botellas:4', 'bottle|Empty Bottle #5': 'botellas:5',
+  'song|Zelda\'s Lullaby': 'canciones:zelda', 'song|Saria\'s Song': 'canciones:saria', 'song|Epona\'s Song': 'canciones:epona',
+  'song|Sun\'s Song': 'canciones:sol', 'song|Song of Time': 'canciones:tiempo', 'song|Song of Storms': 'canciones:tormenta',
+  'song|Minuet of the Forest': 'canciones:minueto', 'song|Bolero of Fire': 'canciones:bolero', 'song|Serenade of Water': 'canciones:serenata',
+  'song|Nocturne of Shadow': 'canciones:nocturno', 'song|Requiem of Spirit': 'canciones:requiem', 'song|Prelude of Light': 'canciones:preludio',
+  'song|Scarecrow Song': 'canciones:espantapajaros',
+  'weapon|Kokiri Sword': 'equipo:espada-kokiri', 'weapon|Giant\'s Knife': 'equipo:cuchillo-gigante', 'weapon|Biggoron Sword': 'equipo:espada-biggoron',
+  'shield|Deku Shield': 'equipo:escudo-deku', 'shield|Hylian Shield': 'equipo:escudo-hyliano',
+  'tunic|Goron Tunic': 'equipo:tunica-goron', 'tunic|Zora Tunic': 'equipo:tunica-zora', 'equipment|Iron Boots': 'equipo:botas-hierro',
+  'weapon|Fairy Slingshot': 'equipo:tirachinas', 'weapon|Boomerang': 'equipo:bumeran', 'equipment|Bomb Bag': 'equipo:bombas',
+  'weapon|Fairy Bow': 'equipo:arco', 'equipment|Fire Arrows': 'equipo:flecha-fuego', 'equipment|Ice Arrow': 'equipo:flecha-hielo',
+  'weapon|Hookshot': 'equipo:gancho', 'weapon|Megaton Hammer': 'equipo:martillo', 'equipment|Lenses of Truth': 'equipo:lente',
+  'item|Fairy Ocarina': 'equipo:ocarina-hada', 'equipment|Goron Bracelet': 'equipo:brazalete', 'equipment|Silver Gauntlets': 'equipo:guanteletes-plata',
+  'equipment|Silver Scale': 'equipo:escama-plata', 'equipment|Golden Scale': 'equipo:escama-oro',
+  'item|Din\'s Fire': 'hadas:din', 'equipment|Farore\'s Wind': 'hadas:farore', 'upgrade|Gift of Doubled Magic': 'hadas:magia-doble',
+  'upgrade|Gift of Improved Spin': 'hadas:giro',
+  'upgrade|Bigger Deku-Seed Bag': 'capacidad:semillas-40', 'upgrade|Biggest Deku-Seed Bag': 'capacidad:semillas-50',
+  'upgrade|Bigger Deku-Stick Bag': 'capacidad:palos-20', 'upgrade|Biggest Deku-Stick Bag': 'capacidad:palos-30',
+  'upgrade|Bigger Deku-Nut Bag': 'capacidad:nueces-30', 'upgrade|Biggest Deku-Nut Bag': 'capacidad:nueces-40',
+  'upgrade|Bigger Bomb Bag': 'capacidad:bombas-30', 'upgrade|Biggest Bomb Bag': 'capacidad:bombas-40',
+  'upgrade|Bigger Quiver': 'capacidad:carcaj-40', 'upgrade|Biggest Quiver': 'capacidad:carcaj-50',
+  'equipment|Keaton Mask': 'mascaras:keaton', 'equipment|Skull Mask': 'mascaras:calavera', 'equipment|Spooky Mask': 'mascaras:espanto',
+  'equipment|Bunny Hood': 'mascaras:conejo', 'equipment|Goron Mask': 'mascaras:goron', 'equipment|Zora Mask': 'mascaras:zora',
+  'equipment|Gerudo Mask': 'mascaras:gerudo', 'equipment|Mask of Truth': 'mascaras:verdad',
+  'equipment|Epona': 'secundarias:epona', 'item|Echo Gem': 'extras:gema-eco',
+};
+const OOT_COUNTS = { heart_piece: 'n:fragmentos', gold_skulltula: 'n:skulltulas', big_poe: 'n:poes', soft_soil: 'n:judias' };
+
+/* BotW: las etiquetas DLC separan lo del pase de expansión; el santuario del principio (Shrine of Resurrection) no cuenta */
+const BOTW_LINKS = {
+  'mg-divine_beast-6821|Divine Beast Vah Ruta': 'historia:ruta', 'mg-divine_beast-6821|Divine Beast Vah Rudania': 'historia:rudania',
+  'mg-divine_beast-6821|Divine Beast Vah Medoh': 'historia:medoh', 'mg-divine_beast-6821|Divine Beast Vah Naboris': 'historia:naboris',
+  'hadas|Great Fairy Cotera': 'hadas:cotera', 'hadas|Great Fairy Kaysa': 'hadas:kaysa', 'hadas|Great Fairy Mija': 'hadas:mija',
+  'hadas|Great Fairy Tera': 'hadas:tera', 'hadas|Horse God Malanya': 'hadas:malanya',
+  'mg-unique_horse-6855|Lord of the Mountain': 'jefes:senor-montana',
+};
+/* Misiones, santuarios, torres y jefes: una casilla por marcador en la lista («m:<id>», ver Tracker.fromMap allí) */
+const BOTW_LISTED = new Set(['principales', 'recuerdos', 'secundarias', 'desafios', 'santuarios', 'torres', 'petraroks', 'hinox',
+  'mg-stalnox-6870', 'moldoras', 'centaleones']);
+function botwLink(m) {
+  if (m.t?.includes('Master Mode')) return null;
+  if (m.c === 'kolog') return 'n:kolog';
+  if (BOTW_LISTED.has(m.c)) return m.n === 'Shrine of Resurrection' ? null : 'm:' + m.id;
+  return BOTW_LINKS[`${m.c}|${m.n}`];
+}
+/* TotK: las semillas Kolog pesan 1 o 2 (parejas); el mapa suma 998 */
+const TOTK_LINKS = {
+  'templos|Wind Temple': 'historia:viento', 'templos|Fire Temple': 'historia:fuego', 'templos|Water Temple': 'historia:agua',
+  'templos|Lightning Temple': 'historia:rayo', 'templos|Spirit Temple': 'historia:espiritu', 'templos|Hyrule Castle': 'historia:castillo',
+};
+const TOTK_COUNTS = {
+  kolog: 'n:kolog', dispensadores: 'n:dispensadores', trueque: 'n:trueque', lagrimas: 'n:lagrimas', sabios: 'n:sabios', mapas: 'n:mapas',
+  yiga: 'n:yiga', carteles: 'n:carteles', 'mg-schema_stone-9080': 'n:esquemas',
+};
+const TOTK_LISTED = new Set(['mg-main_quest-9017', 'mg-memory-9020', 'mg-side_adventure-9021', 'mg-side_quest-9018', 'mg-shrine_quest-9019',
+  'santuarios', 'raices', 'torres', 'pozos', 'simas', 'petraroks', 'hinox', 'grioks', 'moldoras', 'gomugomas', 'colgaroks', 'centaleones']);
+const totkLink = (m) => TOTK_LINKS[`${m.c}|${m.n}`] || (TOTK_LISTED.has(m.c) ? 'm:' + m.id : TOTK_COUNTS[m.c]);
+
+KobaMap.init({
+  links: { store: 'zelda', version: 2, games: {
+    oot: (m) => OOT_LINKS[`${m.c}|${m.n}`] || OOT_COUNTS[m.c],
+    botw: botwLink,
+    totk: totkLink,
+  } },
+  store: 'zelda-mapa',
+  title: 'Zelda',
+  langs: ['en', 'es'],   // inglés (el original) por defecto
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/zelda/' }, { id: 'map', name: 'Mapa', href: '/guias/zelda/mapa/' }],
+  games: [
+    { id: 'oot', name: 'Ocarina of Time', short: 'OoT', data: '/guias/mapdata/oot/' },
+    { id: 'botw', name: 'Breath of the Wild', short: 'BotW', data: '/guias/mapdata/botw/' },
+    { id: 'totk', name: 'Tears of the Kingdom', short: 'TotK', data: '/guias/mapdata/totk/' },
+  ],
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Grand Theft Auto VI · Mapa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M21 9a7 7 0 1 0 2 6h-6' fill='none' stroke='%23e0b061' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+  <link rel="stylesheet" href="/guias/static/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/guias/static/map.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script src="/guias/static/leaflet/leaflet.js"></script>
+<script src="/guias/static/map.js"></script>
+<script>
+/* Datos: mapdata/gta6, generado con  uv run tools/import_mapgenie.py gta6  (marcadores exportados de Map Genie en Descargas) */
+/* Una casilla por marcador en la lista (Tracker.fromMap allí); los contadores del 100 % suman esas casillas */
+const GTA6_LISTED = new Set(['stunt_jumps', 'under_the_bridges', 'knife_flights', 'base_jumps', 'waink_locations', 'waink_locations-29066',
+  'waink_locations-29067', 'waink_locations-29152', 'waink_locations-29153', 'mag_glass', 'collectible_kentons_chest', 'kentons_chest', 'magazine-29120',
+  'magazine', 'playlist', 'camera', 'basket_ball_hoops', 'drone_race', 'mini_golf_course', 'golf_course', 'pool_tables', 'meditation_spot', 'shooting_ranges',
+  'arcade_cabinets', 'fishing_challenge', 'track_race', 'time_trial', 'mud_club', 'animal_crackers', 'hit_n_run_vc', 'track_race-29089', 'track_race-29090',
+  'track_race-29091', 'payday_loans', 'big_banks', 'banks', 'low_end_jewelry', 'high_end_jewelry', 'pawn_shop', 'safes', 'cocaine_pill', 'gang_kingfishers',
+  'gang_kolt', 'gang_m7', 'gang_polilla_negra', 'gang_final_chapter', 'gang_san4san', 'gang_ppty', 'gang_guardia_bros', 'gang_criminal', 'trailer',
+  'unique_vehicles', 'randy_vehicle', 'moses_vehicle', 'wymans_untowables', 'cash_garage_dropoff', 'garages']);
+const gta6Link = (m) => (GTA6_LISTED.has(m.c) || m.c.startsWith('collectible_cards') || m.c.startsWith('ahol_art') ? 'm:' + m.id : null);
+KobaMap.init({
+  links: { store: 'grand-theft-auto-6', version: 2, games: { gta6: gta6Link } },
+  store: 'grand-theft-auto-6-mapa',
+  title: 'Grand Theft Auto VI',
+  langs: ['en', 'es'],   // inglés (el original) por defecto
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/grand-theft-auto-6/' }, { id: 'map', name: 'Mapa', href: '/guias/grand-theft-auto-6/mapa/' }],
+  games: [{ id: 'gta6', name: 'Grand Theft Auto VI', short: 'GTA VI', data: '/guias/mapdata/gta6/' }],
+});
+</script>
+</body>
+</html>

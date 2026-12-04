@@ -76,11 +76,6 @@ FILEBROWSER_MB=1024
 
 # K-Log: your films and games at https://log.<DOMAIN>, behind Authelia (docs/KLOG.md). yes or no.
 KLOG=
-# KobaWeb: the game guides and maps with your progress, at https://kobaweb.<DOMAIN> (docs/KOBAWEB.md). yes or no.
-KOBAWEB=
-# Its repo (public on your Gitea) and the most its map tiles may take on the VPS, in MB.
-KOBAWEB_REPO=
-KOBAWEB_CACHE_MB=1024
 
 # Who gets the VPS's notices by email (problems, fixed, weekly updates; docs/AVISOS.md). Empty: install.sh puts your
 # mailbox. They go out through maddy with vps@DOMAIN; without own mail (MAIL=no), only to /var/log/messages.

@@ -14,6 +14,7 @@ import { ActionError, Actions, type Notice } from './actions.ts'
 import * as kd from './kdesktop.ts'
 import { Monitor } from './monitor.ts'
 import { cleanupIcons, favicon, fromDataUrl, IconError, iconFromUrl, MAX_PICTURE, readIcon, saveIcon } from './icons.ts'
+import { GuideError, guides } from './guides.ts'
 import { cleanLayout, loadLayout, LayoutError, saveLayout, type Layout } from './layout.ts'
 import { mailAdmin, MailAdminError } from './mailadmin.ts'
 import { cleanCategory, loadServices, saveServices, validate, ValidationError, type Service } from './services.ts'
@@ -299,6 +300,20 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
             throw new HttpError(502, (err as Error).message)
         })
         return send(res, 200, { ok: true })
+    }
+
+    // -- The game guides: pages, maps and their progress.
+    if (path === '/guias' || path === '/guias/') {
+        res.writeHead(302, { Location: '/' })
+        return void res.end()
+    }
+    if (path.startsWith('/guias/')) {
+        try {
+            return await guides(req, res, path, who(req)?.user ?? null)
+        } catch (err) {
+            if (err instanceof GuideError) throw new HttpError(err.status, err.message)
+            throw err
+        }
     }
 
     if (path.startsWith('/api/')) {

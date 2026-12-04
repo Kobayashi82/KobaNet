@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Red Dead Redemption 2 · Lista</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M9 22V10h7a4 4 0 0 1 0 8h-7M16 18l5 4' fill='none' stroke='%23ff6b6b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script>
+'use strict';
+/* Contenido: { en, es } en cada texto. Los textos en inglés salen del menú Progreso del juego
+   (según la lista de PowerPyx) y los españoles de los nombres que usa la versión española
+   (según Elite Guías): no son traducciones literales.
+   Los identificadores se generan del inglés: cambiar un texto en inglés pierde lo marcado (ver SKILL.md).
+   Los contadores con map: true y los peces con id fijo los marca el mapa (/guias/red-dead-redemption-2/mapa/, RDR2_LINKS). */
+
+/* Lista completa. Historia: nombres de la versión española (Eliteguias); no hay fuente en inglés a mano, así que salen
+   igual en los dos idiomas. Desafíos: texto español de Eliteguias y traducción propia al inglés.
+   Forasteros, recompensas, guaridas, tumbas, huesos, tallas, legendarios, tesoros, estampas, chozas, robos, armas
+   únicas, trucos y secretos salen de los marcadores del mapa (Tracker.fromMap, ids «m:<marcador>»), en inglés. */
+const T = (en, es) => ({ en, es });
+const CHAPTERS = [
+  ['ch1', T('Chapter 1: Colter', 'Capítulo 1: Colter'), ['Forajidos del Oeste', 'Entra, perseguido por un recuerdo', 'Viejos amigos', 'La consecuencia del Génesis',
+    '¿Quién diablos es Leviticus Cornwall?', 'Hacia el Este']],
+  ['ch2', T('Chapter 2: Horseshoe Overlook', 'Capítulo 2: Mirador de la herradura'), ['Sociedad educada, estilo Valentine', 'Americanos descansando',
+    'El que esté libre de pecado...', 'Los primeros serán los últimos', 'Una visita de compromiso', 'Prestar dinero y otros pecados', 'Tiempos de sosiego',
+    'Sale, perseguido por un orgullo herido', '¿Bienaventurados los mansos?', 'Amor único y verdadero', 'Aceite de serpiente bueno y auténtico',
+    'Las columnas de América', 'Derramando petróleo', 'Una escena pastoral americana', 'Pescador de hombres', 'Las ovejas y las cabras', 'Una amabilidad inusitada']],
+  ['ch3', T('Chapter 3: Clemens Point', 'Capítulo 3: Clemens Point'), ['El nuevo Sur', 'Más cuestiones del sufragio femenino', 'Destilación americana',
+    'El camino del amor verdadero', 'Publicidad: el nuevo arte americano', 'Carne de caballo para cenar', 'Los placeres del tabaco', 'A la caza del mago',
+    'Amigos en los bajos fondos', 'Un error sin mala intención', 'Predicando el perdón a su paso', '¿Sodoma? De vuelta a Gomorra',
+    'Bienaventurados los pacificadores', 'Breve paseo en una bonita ciudad', 'Disputas familiares pasadas y presentes', 'La batalla de Shady Belle']],
+  ['ch4', T('Chapter 4: Saint Denis', 'Capítulo 4: Shady Belle'), ['Los placeres de la civilización', 'Angelo Bronte, un hombre de honor', 'Ayuda a un hermano',
+    'Todos somos hermanos', 'La paternidad y otros sueños', 'No, no y mil veces no', 'Jaula de oro', 'Una agradable noche de desenfreno', 'Jinetes y apocalipsis',
+    'Placeres urbanos', 'Cacerías campestres', 'La venganza es un plato que se come', 'Padres americanos', 'Los bancos: el viejo arte americano']],
+  ['ch5', T('Chapter 5: Guarma', 'Capítulo 5: Guarma'), ['Bienvenidos al Nuevo Mundo', 'Se desata la barbarie', 'Un déspota amable y benevolente',
+    'No hay furia comparable', 'Adiós, paraíso infernal', 'Querido tío Tacitus', 'Alegría efímera', 'Territorio Murfree']],
+  ['ch6', T('Chapter 6: Beaver Hollow', 'Capítulo 6: Beaver Hollow'), ['Un cruce en el camino', 'Ícaro y sus amigos', 'Horario de visita',
+    'Una simple visita de cortesía', 'No busques redención', 'De hombres y ángeles', 'El camino del amor verdadero (IV, V)', 'Prestar dinero y otros pecados (VI, VII)',
+    'Las delicias de Van Horn', 'El puente hacia ninguna parte', 'Furia desatada', 'Arqueología para principiantes', 'Honor entre ladrones',
+    'El bello arte de la conversación', 'Adiós, querido amigo', 'Hijos preferidos', 'El hijo del rey', 'Sadie Adler, viuda', 'Mi último hijo',
+    'Nuestra mejor versión', 'Red Dead Redemption']],
+  ['ep1', T('Epilogue 1: Pronghorn Ranch', 'Epílogo 1: Rancho Pronghorn'), ['La rueda', 'Pequeños placeres', 'Rancho para principiantes', 'Paternidad para principiantes',
+    'Viejos hábitos', '¿Jim Milton cabalga de nuevo?', 'Paternidad para idiotas', 'Maternidad', 'Empleo con ganancias', 'Las clases terratenientes', '¿El hogar de la burguesía?']],
+  ['ep2', T('Epilogue 2: Beecher\'s Hope', 'Epílogo 2: Beecher\'s Hope'), ['Amigos a puñetazos', 'Un día de trabajo honrado', 'Arreglos caseros para principiantes',
+    'La caja de herramientas', 'Una nueva Jerusalén', 'Un favorcito para un viejo amigo', 'El mal día de Uncle', 'Volver a intentarlo', 'Un cabronazo realmente grande',
+    'Imaginando un nuevo futuro', 'Veneno americano']],
+];
+const STORY = CHAPTERS.map(([id, title, ms]) => ({ id, title, items: ms }));
+
+/* Desafíos: [id, título, [[en, es] × 10]] */
+const CH = [
+  ['ch-bandit', T('Bandit', 'Bandido'), [['Mug 5 citizens', 'Asalta a 5 ciudadanos'], ['Rob 2 stagecoaches (or 2 stagecoach missions)', 'Asalta 2 diligencias (o 2 misiones de asalto a diligencias)'],
+    ['Rob the register of 4 shops in one day', 'Desvalija la caja de 4 tiendas en un día'], ['Rob 3 stagecoaches in one day', 'Asalta 3 diligencias en un día'],
+    ['Get a $250 bounty in one state', 'Acumula 250 $ de recompensa en un estado'], ['Steal 5 horses and sell them at Clemens Cove', 'Roba 5 caballos y véndelos en Clemens Cove'],
+    ['Take $50 in cash and valuables from citizens and travellers', 'Saca 50 $ en dinero y objetos de valor a ciudadanos y viajeros'],
+    ['Steal 7 wagons and sell them at Emerald Ranch', 'Roba 7 carros y véndelos en el rancho Emerald'], ['Hogtie someone and leave them on the tracks 3 times', 'Ata a alguien y déjalo en las vías 3 veces'],
+    ['5 train robberies without dying or being caught', '5 asaltos a trenes sin morir ni ser atrapado']]],
+  ['ch-explorer', T('Explorer', 'Explorador'), [['Find a treasure map', 'Encuentra un mapa del tesoro'], ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => [`Find a treasure (${n})`, `Encuentra un tesoro (${n})`])]],
+  ['ch-gambler', T('Gambler', 'Tahúr'), [['Win 5 poker hands', 'Gana 5 manos de póquer'], ['Double down and win 5 blackjack hands', 'Dobla la apuesta y gana 5 manos de blackjack'],
+    ['Win 3 rounds of Five Finger Fillet', 'Gana 3 rondas del juego del cuchillo'], ['Beat a poker player at Flatneck Station, Saint Denis and Valentine', 'Gana al póquer en la estación Flatneck, Saint Denis y Valentine'],
+    ['Win 3 dominoes rounds without drawing, against 2 or fewer', 'Gana 3 rondas de dominó sin robar, contra 2 o menos rivales'],
+    ['Beat the blackjack dealer in Rhodes and Van Horn', 'Gana al crupier de blackjack en Rhodes y Van Horn'],
+    ['Beat Five Finger Fillet players in Strawberry, Valentine and Van Horn', 'Gana al juego del cuchillo en Strawberry, Valentine y Van Horn'],
+    ['Win 3 blackjack hands drawing 3+ cards', 'Gana 3 manos de blackjack robando 3 cartas o más'], ['Win 3 dominoes games in a row', 'Gana 3 partidas de dominó seguidas'],
+    ['Win 3 poker hands in a row', 'Gana 3 manos de póquer seguidas']]],
+  ['ch-herbalist', T('Herbalist', 'Herbolario'), [['Pick 6 yarrow', 'Recoge 6 milenramas'], ['Pick and eat 4 kinds of berries', 'Recoge y come 4 tipos de bayas'],
+    ['Craft 7 items with sage', 'Crea 7 objetos con salvia'], ['Pick and feed 5 mushrooms to your horse', 'Recoge y dale 5 setas a tu caballo'],
+    ['Craft 9 items with Indian tobacco', 'Crea 9 objetos con tabaco indio'], ['Pick 15 different herbs', 'Recoge 15 hierbas distintas'],
+    ['Craft and use 5 special miracle tonics', 'Crea y usa 5 tónicos milagrosos especiales'], ['Craft 6 poison weapons with oleander sage', 'Crea 6 armas envenenadas con salvia de adelfa'],
+    ['Pick one of each herb', 'Recoge una hierba de cada tipo'], ['Cook and season all 11 kinds of meat', 'Cocina y sazona los 11 tipos de carne']]],
+  ['ch-horseman', T('Horseman', 'Jinete'), [['Shoot 5 rabbits while riding', 'Abate a 5 conejos a caballo'], ['Jump 3 obstacles in 15 seconds', 'Salta 3 obstáculos en 15 segundos'],
+    ['Valentine to Rhodes in under 5 minutes', 'De Valentine a Rhodes en menos de 5 minutos'], ['Drag someone 3,300 ft with the lasso', 'Arrastra a alguien 1.006 m con el lazo'],
+    ['Trample 5 animals', 'Pisotea a 5 animales'], ['Strawberry to Saint Denis in under 9 minutes without touching water', 'De Strawberry a Saint Denis en menos de 9 minutos sin tocar el agua'],
+    ['Kill 7 enemies without dismounting', 'Mata a 7 enemigos sin desmontar'], ['Kill 9 predators while riding', 'Abate a 9 depredadores a caballo'],
+    ['Van Horn to Blackwater in under 17 minutes without touching water', 'De Van Horn a Blackwater en menos de 17 minutos sin tocar el agua'],
+    ['Tame one wild horse of each breed', 'Doma un caballo salvaje de cada raza']]],
+  ['ch-hunter', T('Master Hunter', 'Maestro cazador'), [['Skin 3 deer', 'Despelleja a 3 ciervos'], ['Get 3 perfect rabbit pelts', 'Consigue 3 pieles de conejo perfectas'],
+    ['Track 10 species with binoculars', 'Rastrea 10 especies con los prismáticos'], ['Clean-kill 5 animals after calling them', 'Abate a 5 animales de un tiro limpio tras llamarlos'],
+    ['Skin 3 black or brown bears', 'Despelleja a 3 osos negros o pardos'], ['Kill and skin 5 cougars with the bow', 'Mata y despelleja a 5 pumas con el arco'],
+    ['Bait and kill a predator and a herbivore', 'Atrae con cebo y abate a un depredador y a un herbívoro'], ['Catch 3 fish without a rod', 'Pesca 3 peces sin caña'],
+    ['Kill an opossum playing dead', 'Abate a una zarigüeya haciéndose la muerta'], ['Kill the legendary panther Giaguaro', 'Mata a la pantera legendaria Giaguaro']]],
+  ['ch-sharpshooter', T('Sharpshooter', 'Tirador'), [['Shoot 3 birds in flight', 'Abate a 3 pájaros en vuelo'], ['Kill 2 species in one Dead Eye', 'Mata a 2 especies en el mismo Dead Eye'],
+    ['Kill 5 birds in flight from a moving train', 'Mata a 5 pájaros en vuelo desde un tren'], ['Tomahawk kill from 80+ ft', 'Mata con un tomahawk a más de 25 m'],
+    ['Kill 6 animals without switching or reloading', 'Abate a 6 animales sin cambiar de arma ni recargar'], ['Scoped rifle kill from 660+ ft', 'Mata con fusil de mira a más de 202 m'],
+    ['7 headshots in a row', '7 tiros a la cabeza seguidos'], ['Disarm 3 enemies without switching or reloading', 'Desarma a 3 enemigos sin cambiar de arma ni recargar'],
+    ['Shoot the hats off 3 people in one Dead Eye', 'Quita el sombrero a 3 personas en el mismo Dead Eye'], ['Kill 3 birds in flight with 3 sniper shots in a row', 'Mata a 3 pájaros en vuelo con 3 disparos de fusil seguidos']]],
+  ['ch-survivalist', T('Survivalist', 'Superviviente'), [['Catch 3 bluegill', 'Pesca 3 peces sol'], ['Deliver 5 animals to camp or the trapper', 'Entrega 5 animales al campamento o al trampero'],
+    ['Kill 5 animals with the Varmint rifle', 'Mata a 5 animales con el fusil Varmint'], ['Craft every arrow type', 'Crea todos los tipos de flecha'],
+    ['In the bayou, fish from a riverboat and from the tracks', 'En el bayou, pesca desde un barco y desde las vías'], ['Kill 5 animals eating carrion', 'Abate a 5 animales comiendo carroña'],
+    ['8 small game kills in a row with small game arrows', '8 presas pequeñas seguidas con flechas para presas pequeñas'],
+    ['Craft homing and improved tomahawks, volatile dynamite and fire bottle', 'Crea tomahawk dirigido y mejorado, dinamita inestable y botella incendiaria inestable'],
+    ['Catch a fish of 19 lb or more', 'Pesca un pez de 8,6 kg o más'], ['Catch one of each fish', 'Pesca uno de cada pez']]],
+  ['ch-weapons', T('Weapons Expert', 'Experto en armas'), [['Kill 3 enemies with a knife', 'Mata a 3 enemigos con cuchillo'], ['Kill 3 with throwing knives in 10 s', 'Mata a 3 con cuchillos arrojadizos en 10 s'],
+    ['Kill 3 birds of prey with a tomahawk', 'Mata a 3 aves rapaces con tomahawk'], ['Kill 10 with crafted shotgun ammo', 'Mata a 10 con munición de escopeta fabricada'],
+    ['Kill 5 riders with one throwing knife each', 'Mata a 5 jinetes con un cuchillo arrojadizo cada uno'], ['Kill 4 with one stick of dynamite', 'Mata a 4 con un cartucho de dinamita'],
+    ['Kill 4 in a row with the same tomahawk', 'Mata a 4 seguidos con el mismo tomahawk'], ['Kill 15 with a long-barreled sidearm', 'Mata a 15 con un arma corta de cañón largo'],
+    ['Kill 9 unaware enemies with the bow', 'Mata a 9 enemigos desprevenidos con el arco'], ['Kill a grizzly with throwing knives taking no damage', 'Mata a un oso pardo con cuchillos arrojadizos sin recibir daño']]],
+];
+const CHALLENGES = CH.map(([id, title, list]) => ({ id, title, items: list.map(([en, es], i) => ({ id: `${id}:${i + 1}`, label: T(`${i + 1}. ${en}`, `${i + 1}. ${es}`) })) }));
+
+const fromMapRDR2 = () => Tracker.fromMap('/guias/mapdata/rdr2/', [
+  { id: 'strangers', title: T('Strangers', 'Forasteros'), cats: ['stranger'] },
+  { id: 'bounties', title: T('Bounty posters', 'Carteles de recompensa'), note: T('5 count for 100%.', 'Para el 100 % bastan 5.'), cats: ['bounty'] },
+  { id: 'hideouts', title: T('Gang hideouts', 'Guaridas de bandas'), note: T('6 count for 100% (4 in the story).', 'Para el 100 % cuentan 6 (4 en la historia).'), cats: ['gang_hideout-46'] },
+  { id: 'robberies-map', title: T('Homestead stashes and robberies', 'Escondites y robos'), cats: ['homestead'] },
+  { id: 'graves', title: T('Graves of your companions', 'Tumbas de tus compañeros'), cats: ['grave'] },
+  { id: 'hunting', title: T('Hunting requests', 'Peticiones de caza'), cats: ['hunting'] },
+  { id: 'item-requests', title: T('Item requests', 'Encargos de objetos'), cats: ['item_request'] },
+  { id: 'bones', title: T('Dinosaur bones', 'Huesos de dinosaurio'), cats: ['bone'] },
+  { id: 'carvings', title: T('Rock carvings', 'Rocas talladas'), cats: ['rock_carving'] },
+  { id: 'legendary', title: T('Legendary animals', 'Animales legendarios'), note: T('Any 5 count for 100%.', 'Para el 100 % valen 5 cualesquiera.'), cats: ['legendary_animal'] },
+  { id: 'treasures', title: T('Treasure hunts', 'Búsquedas de tesoros'), cats: ['treasure'] },
+  { id: 'cards', title: T('Cigarette cards', 'Estampas de cigarrillos'), note: T('12 sets of 12. One full set counts for 100%.', '12 colecciones de 12. Para el 100 % basta una.'), cats: ['cigarette_card'],
+    group: (m) => /\*\*Set:\*\* ([^,\n]+)/.exec(m.d || '')?.[1] || '',
+    sort: (a, b) => (+(/No\. (\d+)/.exec(a.d || '')?.[1]) || 0) - (+(/No\. (\d+)/.exec(b.d || '')?.[1]) || 0) },
+  { id: 'unique-weapons', title: T('Unique weapons', 'Armas únicas'), cats: ['weapon'] },
+  { id: 'shacks-map', title: T('Shacks', 'Chozas'), note: T('5 count for 100%.', 'Para el 100 % bastan 5.'), cats: ['house'] },
+  { id: 'landmarks', title: T('Landmarks', 'Lugares destacados'), cats: ['landmark'] },
+  { id: 'poi', title: T('Points of interest', 'Puntos de interés'), cats: ['point_of_interest'] },
+  { id: 'cheats', title: T('Cheat codes', 'Trucos'), cats: ['cheat_code'] },
+  { id: 'secrets', title: T('Easter eggs', 'Secretos'), cats: ['easter_egg'] },
+]);
+const RDR2_MAP_CATS = ['stranger', 'bounty', 'gang_hideout-46', 'homestead', 'grave', 'hunting', 'item_request', 'bone', 'rock_carving', 'legendary_animal', 'treasure',
+  'cigarette_card', 'weapon', 'house', 'landmark', 'point_of_interest', 'cheat_code', 'easter_egg'];
+
+const SECTIONS_ALL = async () => {
+  const [strangers, bounties, hideouts, robMap, graves, hunting, itemReq, bones, carvings, legendary, treasures, cards, weapons, shacks, landmarks, poi, cheats, secrets] = await fromMapRDR2();
+  const fish = SECTIONS[1].sections.find((s) => s.id === 'fish');
+  return [
+    { group: T('Story', 'Historia'), id: 'story-missions-g', note: T('104 missions. Names as in the Spanish version.', '104 misiones, con los nombres de la versión española.'), sections: STORY },
+    { group: T('Strangers and side activities', 'Forasteros y actividades'), id: 'side-g', sections: [strangers, bounties, hideouts, robMap, itemReq, hunting] },
+    { group: T('Collectibles', 'Coleccionables'), id: 'collect-map-g', sections: [graves, bones, carvings, legendary, fish, treasures, cards, weapons] },
+    { group: T('Places', 'Lugares'), id: 'places-g', sections: [shacks, landmarks, poi, cheats, secrets] },
+    { group: T('Challenges', 'Desafíos'), id: 'challenges-g', note: T('9 categories × 10 ranks; the 100% only needs rank 10 in each.', '9 categorías × 10 niveles; para el 100 % hay que terminarlas todas.'), sections: CHALLENGES },
+    ...SECTIONS.map((g) => ({ ...g, group: T(`100% · ${g.group.en}`, `100 % · ${g.group.es}`), sections: g.sections.filter((s) => s.id !== 'fish' && s.id !== 'challenges') })),
+  ];
+};
+
+const SECTIONS = [
+  { group: { en: 'Story and missions', es: 'Historia y misiones' }, id: 'story-g', sections: [
+    { id: 'missions', title: { en: 'Missions and Events', es: 'Misiones y eventos' }, items: [
+      { en: 'Complete all story missions', es: 'Completa todas las misiones de la historia principal' },
+      { c: 'strangers', label: { en: 'Stranger mission strands', es: 'Misiones de forastero' }, max: 10 },
+      { c: 'encounters', label: { en: 'Chance encounters', es: 'Encuentros fortuitos' }, max: 25, map: true },
+      { en: 'Bushwhacked: survive a gang ambush', es: 'Que una banda te tienda una emboscada y sal con vida' },
+    ], note: {
+      en: 'Four hideouts are cleared during the story; Thieves Landing and Fort Mercer (New Austin) are only reachable after it. Chance encounters, bounties and hideouts count what you mark on the map (random events, bounty posters, gang hideouts); 25 of the 407 random events are enough.',
+      es: 'Cuatro guaridas caen durante la historia; Thieves Landing y Fort Mercer (New Austin) solo se pueden hacer después. Los encuentros fortuitos, las recompensas y las guaridas cuentan lo que marques en el mapa (eventos aleatorios, carteles de recompensa, escondites de bandas); de los 407 eventos aleatorios bastan 25.',
+    } },
+  ] },
+
+  { group: { en: 'Collectibles', es: 'Coleccionables' }, id: 'collectibles-g', sections: [
+    { id: 'collectibles', title: { en: 'Finds', es: 'Hallazgos' }, items: [
+      { en: 'Find a point of interest', es: 'Encuentra un punto de interés' },
+      { en: 'Complete one set of cigarette cards', es: 'Completa una colección de las estampas de cigarrillos' },
+      { en: 'Complete one treasure hunter chain', es: 'Completa una búsqueda de cazatesoros' },
+    ] },
+    { id: 'strangers-collect', title: { en: 'Collector strangers', es: 'Forasteros coleccionistas' }, items: [
+      { en: 'A Test of Faith (20 dreamcatchers)', es: 'Prueba de fe (20 atrapasueños)' },
+      { c: 'dreamcatchers', label: { en: 'Dreamcatchers', es: 'Atrapasueños' }, max: 20, map: true },
+      { en: 'Geology for Beginners (Deborah MacGuiness)', es: 'Geología para principiantes (Deborah MacGuiness)' },
+      { en: 'A Better World, A New Friend (Francis Sinclair)', es: 'Un mundo mejor, un nuevo amigo (Francis Sinclair)' },
+      { en: 'Duchesses and Other Animals (Algernon Wasp)', es: 'Duquesa y otros animales (Algernon Wasp)' },
+    ] },
+    { id: 'fish', title: { en: 'Legendary fish', es: 'Peces legendarios' }, note: {
+      en: 'For Jeremy Gill (A Fisher of Fish). The Legendary Northern Pike on the map is not part of this strand.',
+      es: 'Para Jeremy Gill (Pescador de peces). El lucio legendario del mapa no forma parte de esta misión.',
+    }, items: [
+      { en: 'A Fisher of Fish (Jeremy Gill)', es: 'Pescador de peces (Jeremy Gill)' },
+      { h: { en: 'The 13 fish', es: 'Los 13 peces' } },
+      { id: 'fish:bluegill', label: { en: 'Bluegill', es: 'Pez sol' } },
+      { id: 'fish:bullhead', label: { en: 'Bullhead Catfish', es: 'Bagre cabeza de toro' } },
+      { id: 'fish:chain-pickerel', label: { en: 'Chain Pickerel', es: 'Lucio cadena' } },
+      { id: 'fish:sturgeon', label: { en: 'Lake Sturgeon', es: 'Esturión de lago' } },
+      { id: 'fish:largemouth', label: { en: 'Largemouth Bass', es: 'Perca americana' } },
+      { id: 'fish:gar', label: { en: 'Longnose Gar', es: 'Pejelagarto narigudo' } },
+      { id: 'fish:muskie', label: { en: 'Muskie', es: 'Muskallonga americano' } },
+      { id: 'fish:perch', label: { en: 'Perch', es: 'Perca' } },
+      { id: 'fish:redfin', label: { en: 'Redfin Pickerel', es: 'Lucio americano de aleta roja' } },
+      { id: 'fish:rock-bass', label: { en: 'Rock Bass', es: 'Lubina de roca' } },
+      { id: 'fish:smallmouth', label: { en: 'Smallmouth Bass', es: 'Lubina de boca pequeña' } },
+      { id: 'fish:salmon', label: { en: 'Sockeye Salmon', es: 'Salmón rojo' } },
+      { id: 'fish:trout', label: { en: 'Steelhead Trout', es: 'Trucha cabeza de acero' } },
+    ] },
+  ] },
+
+  { group: { en: 'Arthur', es: 'Arthur' }, id: 'player-g', sections: [
+    { id: 'compendium', title: { en: 'Compendium', es: 'Compendio' }, items: [
+      { c: 'animals', label: { en: 'Animals studied', es: 'Animales estudiados' }, max: 50 },
+      { c: 'equipment', label: { en: 'Pieces of equipment obtained', es: 'Objetos de equipo conseguidos' }, max: 10 },
+      { c: 'fish', label: { en: 'Species of fish caught', es: 'Tipos de peces descubiertos' }, max: 10 },
+      { en: 'Discover all gangs (story)', es: 'Descubre todas las bandas (historia)' },
+      { c: 'horses', label: { en: 'Horse breeds discovered', es: 'Caballos descubiertos' }, max: 10 },
+      { c: 'plants', label: { en: 'Types of plants collected', es: 'Plantas descubiertas' }, max: 20 },
+      { c: 'weapons', label: { en: 'Different weapons used', es: 'Armas descubiertas' }, max: 48 },
+    ], note: {
+      en: 'Out of: 178 animals, 72 equipment, 30 fish, 19 horse breeds, 43 plants, 59 weapons.',
+      es: 'Sobre un total de 178 animales, 72 objetos de equipo, 30 peces, 19 razas de caballo, 43 plantas y 59 armas.',
+    } },
+    { id: 'player', title: { en: 'Player', es: 'Jugador' }, items: [
+      { en: 'Max out Health, Stamina and Dead Eye', es: 'Consigue el nivel máximo de Salud, Resistencia y Dead Eye' },
+      { en: 'Reach horse bonding level 4', es: 'Consigue un vínculo de nivel 4 con tus caballos' },
+    ] },
+    { id: 'challenges', title: { en: 'Challenges', es: 'Desafíos' }, note: { en: '10 ranks each.', es: '10 niveles cada uno.' }, items: [
+      { c: 'ch-bandit', label: { en: 'Bandit', es: 'Bandido' }, max: 10 },
+      { c: 'ch-explorer', label: { en: 'Explorer', es: 'Explorador' }, max: 10 },
+      { c: 'ch-gambler', label: { en: 'Gambler', es: 'Tahúr' }, max: 10 },
+      { c: 'ch-herbalist', label: { en: 'Herbalist', es: 'Herbolario' }, max: 10 },
+      { c: 'ch-horseman', label: { en: 'Horseman', es: 'Jinete' }, max: 10 },
+      { c: 'ch-hunter', label: { en: 'Master Hunter', es: 'Maestro cazador' }, max: 10 },
+      { c: 'ch-sharpshooter', label: { en: 'Sharpshooter', es: 'Tirador' }, max: 10 },
+      { c: 'ch-survivalist', label: { en: 'Survivalist', es: 'Superviviente' }, max: 10 },
+      { c: 'ch-weapons', label: { en: 'Weapons Expert', es: 'Experto en armas' }, max: 10 },
+    ] },
+  ] },
+
+  { group: { en: 'World', es: 'Mundo' }, id: 'world-g', sections: [
+    { id: 'misc', title: { en: 'Miscellaneous', es: 'Varios' }, items: [
+      { c: 'ranters', label: { en: 'Ranters, ravers and campaigners', es: 'Personajes especiales encontrados' }, max: 5 },
+      { en: 'Take a bath at a hotel', es: 'Date un baño en cualquier hotel' },
+      { en: 'Watch a show', es: 'Asiste a un espectáculo' },
+      { en: 'Visit the theater in Saint Denis', es: 'Asiste a una función de teatro en Saint Denis' },
+    ] },
+    { id: 'games', title: { en: 'Table games', es: 'Minijuegos' }, note: { en: 'Play one of each.', es: 'Juega una vez a cada uno.' }, items: [
+      { en: 'Blackjack', es: 'Blackjack' },
+      { en: 'Dominoes', es: 'Dominó' },
+      { en: 'Five Finger Fillet', es: 'Juego del cuchillo' },
+      { en: 'Poker', es: 'Póquer' },
+    ] },
+    { id: 'crafting', title: { en: 'Crafting', es: 'Fabricación' }, note: { en: 'One of each.', es: 'Uno de cada tipo.' }, items: [
+      { en: 'Cooking recipe', es: 'Comida cocinada' },
+      { en: 'Tonic', es: 'Tónico' },
+      { en: 'Ammunition', es: 'Munición' },
+      { en: 'Hunting item', es: 'Objeto de caza' },
+      { en: 'Horse care item', es: 'Cuidado del caballo' },
+      { en: 'Weapon (thrown)', es: 'Arma arrojadiza' },
+    ] },
+    { id: 'robberies', title: { en: 'Robberies', es: 'Robos' }, items: [
+      { en: 'Home robbery', es: 'Robo en una casa' },
+      { en: 'Shop robbery', es: 'Robo en una tienda' },
+      { en: 'Coach robbery', es: 'Asalto a una diligencia' },
+      { en: 'Train robbery', es: 'Asalto a un tren' },
+    ] },
+  ] },
+];
+
+Tracker.init({
+  store: 'red-dead-redemption-2',
+  title: 'Red Dead Redemption 2',
+  langs: ['en', 'es'],
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/red-dead-redemption-2/' }, { id: 'map', name: 'Mapa', href: '/guias/red-dead-redemption-2/mapa/' }],
+  games: [
+    { id: 'rdr2', name: 'Red Dead Redemption 2', sections: SECTIONS_ALL, notes: {
+      en: `
+        <p>Progress is shown in the game under <b>Pause › Progress › Total Completion</b>; use it to confirm anything here. Gold medals are not needed, and nothing is missable: everything stays available after the story.</p>
+        <ul>
+          <li>Several items (graves, two gang hideouts, some strangers) only unlock in the epilogue.</li>
+          <li>Only one set of 12 cigarette cards is needed, not all 144.</li>
+          <li>Any 5 of the legendary animals count; the Master Hunter challenges ask for Giaguaro specifically.</li>
+        </ul>`,
+      es: `
+        <p>El progreso se ve en el juego en <b>Pausa › Progreso › Total completado</b>; compruébalo ahí si algo no cuadra. Las medallas de oro no hacen falta y no hay nada que se pierda: todo sigue disponible tras la historia.</p>
+        <ul>
+          <li>Varias cosas (las tumbas, dos guaridas y algunos forasteros) solo se desbloquean en el epílogo.</li>
+          <li>Basta con una colección de 12 estampas de cigarrillos, no las 144.</li>
+          <li>Valen 5 animales legendarios cualesquiera; los desafíos de Maestro cazador piden la pantera Giaguaro.</li>
+        </ul>`,
+    } },
+  ],
+});
+</script>
+</body>
+</html>

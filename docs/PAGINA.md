@@ -16,7 +16,7 @@
 - Si se pierde la conexión con el VPS, sale un aviso rojo arriba hasta que vuelve.
 
 Pulsar una tarjeta abre su web en una pestaña nueva, o **dentro de KobaNet** si tiene marcado «Abrir dentro de
-KobaNet» (las guías de KobaWeb, por ejemplo). Si el servicio está cerrado o el PC apagado, sale un menú con lo que se
+KobaNet» (las guías de juegos, por ejemplo). Si el servicio está cerrado o el PC apagado, sale un menú con lo que se
 puede hacer (encender el PC, abrir el programa…). El mismo menú sale con **clic derecho**, o **dejando pulsado** en el
 móvil, y desde él se **fija** una tarjeta en el inicio.
 

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Donkey Kong Bananza · Mapa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M9 10c2 9 8 13 15 12-4-1-7-5-8-11' fill='none' stroke='%23ffc83d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+  <link rel="stylesheet" href="/guias/static/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/guias/static/map.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script src="/guias/static/leaflet/leaflet.js"></script>
+<script src="/guias/static/map.js"></script>
+<script>
+/* Datos: mapdata/dkb, generado con  uv run tools/import_mapgenie.py dkb  (marcadores exportados de Map Genie en Descargas) */
+/* Vínculo con la lista (/guias/donkey-kong-bananza/): fósiles por estrato (m.l, contadores), los dos modos de Grumpy Kong
+   y una casilla por marcador de gemas, ruinas, salas de ensayo, ropa… (Tracker.fromMap allí) */
+const DKB_LISTED = new Set(['banandium_gem', 'course', 'battle', 'rehearsal_hall', 'bonus_stage', 'shifty_smash', 'treasure', 'clothing', 'getaway', 'cranky_kong']);
+function dkbLink(m) {
+  if (m.c === 'fossil' || m.c === 'rare_fossil' || m.c === 'extra_rare_fossil') return 'n:fossils-' + m.l;
+  if (m.c === 'battle' && m.n === 'Battle Rush') return 'challenges:battle-rush';
+  if (m.c === 'battle' && m.n === 'Boss Rush') return 'challenges:boss-rush';
+  return DKB_LISTED.has(m.c) ? 'm:' + m.id : null;
+}
+
+KobaMap.init({
+  links: { store: 'donkey-kong-bananza', version: 2, games: { dkb: dkbLink } },
+  store: 'donkey-kong-bananza-mapa',
+  title: 'Donkey Kong Bananza',
+  langs: ['en', 'es'],   // inglés (el original) por defecto
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/donkey-kong-bananza/' }, { id: 'map', name: 'Mapa', href: '/guias/donkey-kong-bananza/mapa/' }],
+  games: [{ id: 'dkb', name: 'Donkey Kong Bananza', short: 'DKB', data: '/guias/mapdata/dkb/' }],
+});
+</script>
+</body>
+</html>

@@ -36,8 +36,6 @@ paths="$paths etc/conf.d/vaultwarden var/lib/vaultwarden"
 paths="$paths var/lib/filebrowser"
 # -- K-Log: its database and keys (the posters are downloaded again).
 paths="$paths var/lib/klog/klog.db var/lib/klog/config.json"
-# -- KobaWeb: the progress of the guides and its links (the map tiles come from the PC again).
-paths="$paths var/lib/kobaweb/store var/lib/kobaweb/links.json var/lib/kobaweb/icons"
 
 work=$(mktemp -d /var/tmp/projectai-backup.XXXXXX)
 trap 'rm -rf "$work"' EXIT

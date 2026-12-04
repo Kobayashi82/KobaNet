@@ -1,0 +1,77 @@
+/* KobaNet — the guides' base style (guides/pages/...), with KobaNet's colours and type.
+   Use it with: <link rel="stylesheet" href="/guias/static/page.css"> */
+@font-face { font-family: "IBM Plex Sans"; src: url("/fonts/plex-sans.woff2") format("woff2"); font-weight: 100 700; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+:root {
+  --bg: #0b0f14; --panel: #121820; --card: #151c25; --card-2: #1b2330; --ctl: #232d3a; --field: #0f141b;
+  --tile: var(--card);
+  --line: rgba(200,220,255,.08); --line-2: rgba(200,220,255,.15);
+  --text: #e6ebf1; --muted: #8b96a5; --faint: #5d6876;
+  --accent: #f5b335; --accent-2: #e09a00; --accent-ink: #1c1400;
+  --accent-soft: rgba(245,179,53,.12); --accent-line: rgba(245,179,53,.38);
+  --ok: #4ade80; --bad: #ef6b6b;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.56, .64, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; min-height: 100vh; color: var(--text); font: 400 16px/1.7 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+/* Ambient, as KobaNet's home cover: a blue light on the right, a little amber below it, and a fine dot grid */
+body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+body::before {
+  inset: -10% -10% auto; height: 80vh;
+  background:
+    radial-gradient(46% 50% at 80% 18%, rgba(61,155,255,.13), transparent 70%),
+    radial-gradient(34% 40% at 96% 70%, rgba(245,179,53,.07), transparent 70%);
+  filter: blur(20px);
+}
+body::after {
+  background-image: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(70% 50% at 70% 0%, #000, transparent 75%);
+  mask-image: radial-gradient(70% 50% at 70% 0%, #000, transparent 75%);
+}
+::selection { background: rgba(245,179,53,.32); }
+:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+/* Sin selección de texto salvo donde tiene sentido: campos, código y lo marcado con .selectable */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"], code, pre, .selectable { -webkit-user-select: text; user-select: text; }
+
+.back {
+  position: fixed; top: 16px; left: 20px; z-index: 20; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 11px; background: rgba(18,24,32,.78);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  color: var(--muted); text-decoration: none; font-size: 13.5px; font-weight: 500;
+  transition: color .2s, background .2s, border-color .2s, transform .2s var(--ease);
+}
+.back:hover { color: var(--accent); border-color: var(--accent-line); background: rgba(27,35,48,.92); transform: translateX(-2px); }
+
+.page { max-width: 680px; margin: 0 auto; padding: 16vh 24px 120px; animation: page-in .6s var(--ease) both; }
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
+h1 { margin: 0 0 18px; font: 650 clamp(36px, 5.6vw, 52px)/1.05 var(--sans); letter-spacing: -.035em; }
+h2 { margin: 52px 0 10px; font: 650 25px/1.2 var(--sans); letter-spacing: -.02em; }
+h3 { margin: 32px 0 6px; font-size: 16px; font-weight: 600; }
+p, li { color: #c9d2dc; }
+.lead { font-size: 18px; color: var(--muted); }
+a { color: var(--accent); text-underline-offset: 3px; text-decoration-color: var(--accent-line); transition: text-decoration-color .2s; }
+a:hover { text-decoration-color: var(--accent); }
+hr { border: 0; border-top: 1px solid var(--line); margin: 44px 0; }
+code { font: .88em ui-monospace, "Cascadia Mono", Consolas, monospace; padding: 2px 6px; border-radius: 6px; background: var(--card); border: 1px solid var(--line); }
+pre { padding: 16px 18px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); overflow-x: auto; }
+pre code { padding: 0; border: 0; background: none; }
+.card { padding: 20px 22px; margin: 18px 0; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.card > :first-child { margin-top: 0; } .card > :last-child { margin-bottom: 0; }
+@media (max-width: 560px) { .page { padding: 13vh 16px 100px; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+}
+
+/* Dentro de otra web (KobaNet, que tiene su propio «‹» para volver): sin «← Inicio». server.py marca la página. */
+html.framed .back { display: none !important; }

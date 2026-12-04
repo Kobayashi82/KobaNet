@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Grand Theft Auto VI · 100 %</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M21 9a7 7 0 1 0 2 6h-6' fill='none' stroke='%23e0b061' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script>
+'use strict';
+/* GTA VI: lista completa (historia, secundarias, trofeos) más la lista del 100 % del juego (Progreso > Estadísticas > 100 %, visible al terminar la historia; trofeo «A Long Road»).
+   Fuentes: guías de Push Square y games.gg (nov. 2026, todavía en revisión). Los nombres en inglés son los de las guías
+   (los del juego en español no están verificados). Cada texto: T('English', 'Español'). Los identificadores van fijados con c.
+   Los contadores con map: true los cuenta el mapa (/guias/grand-theft-auto-6/mapa/, ver links allí). */
+const T = (en, es) => ({ en, es });
+const N = (c, en, es, max, from) => ({ c, label: T(en, es), max, ...(from ? { from } : {}) });
+
+const CARD_SETS = [
+  ['cards-vc-flamingos', 'Vice City Flamingos', 24], ['cards-vc-narcos', 'Vice City Narcos', 24], ['cards-vc-manatees', 'Vice City Manatees', 24],
+  ['cards-vc-futbol', 'Vice City Club de Futbol', 30], ['cards-lc-swingers', 'Liberty City Swingers', 24], ['cards-lc-penetrators', 'Liberty City Penetrators', 24],
+  ['cards-lc-wrath', 'Liberty City Wrath', 24], ['cards-ls-corkers', 'Los Santos Corkers', 24], ['cards-ls-panic', 'Los Santos Panic', 24],
+  ['cards-ls-pounders', 'Los Santos Pounders', 24], ['cards-bam', 'B.A.M. Backyard Wrestling', 12], ['cards-antm', 'America\'s Next Top Hooker', 24],
+  ['cards-delights', 'Delights', 18], ['cards-jack', 'Jack of Hearts', 36], ['cards-n1n', 'Nine1Nine', 36], ['cards-ratface', 'Legends of Ratface', 36],
+  ['cards-right-wing', 'Right Wing: America\'s Hero', 36], ['cards-ed', 'Ed Universe', 36],
+];
+
+/* Misiones: GTABase (lista de misiones, desconocidos y trofeos, nov. 2026). Los nombres de misión van tal cual (sin traducir).
+   Capítulo: [id, título, misiones principales, opcionales] */
+const CHAPTERS = [
+  ['ch1', T('Prologue and Chapter 1', 'Prólogo y capítulo 1'), ['Prologue', 'Gone Fishing', 'Gear Up', 'Unwanted Attention', 'Lab Fees', 'Pipework',
+    'Just a Scratch', 'Hey Arnold!', 'Island Dreams', 'Feng Shui', 'Coming Home', 'Clean Up After Donnie', 'Buck Me', 'Down to Earth',
+    'Deposit Cash Into BuckMe', 'Save for the Future', 'Day Release', 'Clear Skies', 'Building a Life', 'Swamped', 'Don Gone', 'Recalibration',
+    'Tourist Trap', 'Home Sweet Home', 'Discharge Time'],
+   ['Get Shirley\'s Rum', 'Steal the Scooter', 'Pick Up Groceries', 'Buy Flowers', 'Buy Lucia a Necklace', 'Get The Chop', 'Get Lucia\'s Clothes',
+    'Catch a Bigger Fish', 'Meditate with Lucia', 'Find the Lost Drugs', 'Clock Out', 'Ring the Bell!', 'Donnie\'s Lost Drugs']],
+  ['ch2', T('Chapter 2', 'Capítulo 2'), ['What\'s in the Bag?', 'Ambulance Chaser', 'Play Nurse', 'Overnight Charges', 'Just Moved In', 'Girls\' Trip',
+    'Moses', 'New Look', 'How Do I Look?', 'Got Pills?', 'Daily Driver', 'Behind on Payments', 'Slam Dunk', 'Breakfast Run', 'Coffee Break',
+    'Prepare for Vice City', 'Afternoon Delight', 'Checking Out'],
+   ['Pick Up a Gun', 'Thrillbillies', 'Twist Wrist, Smash, Grab', 'Hit Avery Pawn', 'Hit Kingpin Bowling', 'Impounded Vehicle']],
+  ['ch3', T('Chapter 3', 'Capítulo 3'), ['Welcome to Vice City', 'Dealer\'s Choice', 'Meet the Heders', 'Dubious Provenance', 'Mami Knows Best',
+    'Tyrone', 'Here, Kitty Kitty', 'Send Money to Lorena', 'Car Service', 'Send More Money to Lorena', 'Top Billing', 'Boobie Time',
+    'Yasmani\'s Jewelry Jobs', 'First Impressions', 'Caught Slipping', 'Crosstown Traffic', 'Credit Check', 'Clonin\' Keys, Makin\' Gs',
+    'Sinfrontera National Bank', 'Security Expert', 'Heist Planning', 'Ride or Die', 'Company Property', 'The Missing Link', 'Safe Word',
+    'Cooties', 'South Leonida Real Estate', 'Hidden Charges', 'Bricked Up', 'The Cartel Heist'],
+   ['Get Your Wheels', 'Race Against Yago', 'Pick Up Shayna']],
+  ['ch4', T('Chapter 4', 'Capítulo 4'), ['Ocean Beach', 'Another Life', 'Pool Day', 'Company Cars', 'Lawyer Up', 'Party Hard', 'Heavy Lifting',
+    'Photo/Shoot', 'Making Gainz', 'Too Much Baggage', 'Watch It', 'Cash Injections', 'Amateur Hour', 'Dirty Work', 'Adventures in Babysitting',
+    'Fresh Evidence', 'Power Play', 'Child\'s Play', 'Headliners', 'Close Surveillance', 'Delivery Method', 'Team Building', 'Fully Catered',
+    'VCIA Takedown', 'Tie Up Loose Ends', 'Sunset', 'Starting From Zero'],
+   ['Attend Eddie Acosta\'s Party', 'It\'s a Date!', 'Bad Driver!', 'That\'s Where the Money Is...']],
+  ['ch5', T('Chapter 5', 'Capítulo 5'), ['Bird in the Hand', 'Taking Liberties', 'Doggie Bag', 'VC Baby', 'Operation Savage Glory', 'Honest Abe',
+    'Unfinished Business', 'Protective Custody', 'The End of the Road'], []],
+];
+const STORY = CHAPTERS.map(([id, title, main, opt]) => ({ id, title, items: [...main,
+  ...(opt.length ? [{ h: T('Optional missions', 'Misiones opcionales') }, ...opt] : [])] }));
+
+/* Desconocidos y excéntricos: [id, quien, trofeo (si su última misión da uno), misiones] */
+const STRANGERS = [
+  ['kirk', 'Kirk', '', ['Skunk Apeology 101', 'Search for Tree Effigies', 'Help Kirk Find Mr. Mangrove']],
+  ['kenton', 'Kenton', 'This Was No Boat Accident', ['Search the Dive Sites', 'Maritime Disputes']],
+  ['merle', 'Dr Merle', '', ['The Final Flush']],
+  ['freddie', 'Freddie', '', ['Retest Freddie\'s Defenses']],
+  ['kyle', 'Kyle', '', ['Check Out McKittrick Farm', 'Collect Chemicals for Kyle', 'Buddy?']],
+  ['bret', 'Bret Vogel', 'Fair Game', ['Veteran Hunted', 'Bret\'s Hunting Decks']],
+  ['moses', 'Moses', '', ['Steal Vehicles for Moses', 'Collect Moses\' Gift']],
+  ['alvan', 'Alvan West', '', ['Gellhorn\'s Missing Tourists', 'Missing Persons']],
+  ['yago', 'Yago', '', ['Join a Street Race', 'Bumper to Bumper', 'Brother to Brother']],
+  ['billy', 'Billy', 'The Lone Rider', ['Mall Rats', 'The Impaler', 'Hometown Heroes']],
+  ['andy', 'Andy (Lucia)', 'Road to Rehabilitation', ['Climbing the Cellerichain', 'Pay the Cellerica Fee', 'Peach!', 'Read the Label', 'Puff Puff Pass']],
+  ['yasmani', 'Yasmani', '', ['Yasmani\'s ATM Jobs', 'Yasmani\'s Payday Loans Jobs', 'Tail the Security Van']],
+  ['randy', 'Randy', 'Supply & Demand', ['Randy\'s Wish List', 'Dale Mamba', 'Mansion Thrax', 'Delivery Day', 'Collect the Tempesta']],
+  ['tyrone', 'Tyrone', 'Spin On This!', ['Take Out Kitty Litter', 'Spin On This']],
+  ['dunk', 'Dunk', '', ['Dunk\'s Robbery Tips']],
+  ['dodos', 'Dodos Rising', '', ['Bring Out the Chimp', 'Sisters of the Sea', 'Twin Flames', 'Dodo, Rise!']],
+  ['bermudez', 'Jose Bermudez', '', ['President Russo\'s Bunkers', 'Project Rumba']],
+  ['audacity', 'Papa Audacity', '', ['The Unknown Stuntman', 'Trial by Tire', 'Quit Your Job, Sell Your House', 'AudaCity Stunts', 'Catching a Whale', 'The Audacity']],
+  ['pete', 'Pilot Pete', '', ['The Last Mile: Passing the Torch', 'The Last Mile: Backseat Pilot', 'Pete\'s Deliveries: Southpoint Airfield',
+    'Pete\'s Deliveries: Avery Allen & Co.', 'Deliver Packages']],
+  ['others', T('Others', 'Otras'), '', ['UFO Abduction', 'Defeat Satan', 'Manhunt (Hyde Island)', 'Capri Cops (By Invitation Only)', 'No Paws Clause']],
+];
+const SIDE = [{ id: 'strangers', title: T('Strangers & Freaks', 'Desconocidos y excéntricos'),
+  note: T('By quest giver. The trophy Strangers & Freaks needs 8 complete strands (Kirk, Kyle, Yago and Pilot Pete count; Moses, Tyrone, Yasmani, Andy and Billy don\'t).',
+    'Por personaje. El trofeo Strangers & Freaks pide 8 historias completas (cuentan Kirk, Kyle, Yago y Pilot Pete; Moses, Tyrone, Yasmani, Andy y Billy no).'),
+  items: STRANGERS.flatMap(([id, who, trophy, ms]) => [{ h: trophy ? `${typeof who === 'string' ? who : who.en} · ${trophy}` : who },
+    ...ms.map((m) => ({ id: `strangers:${id}:${m.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, label: m }))]) }];
+
+/* Trofeos: [nombre, en, es] por grupos */
+const TR = (n, en, es) => ({ id: `trophy:${n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, label: T(`${n}: ${en}`, `${n}: ${es}`) });
+const TROPHIES = [
+  { id: 'trophies-story', title: T('Trophies · story', 'Trofeos · historia'), items: [
+    TR('Just Like Paradise', 'complete Gone Fishing', 'completa Gone Fishing'),
+    TR('Paradise Lost', 'complete Chapter 1', 'completa el capítulo 1'),
+    TR('T**s Ass Drug Money', 'complete Chapter 2', 'completa el capítulo 2'),
+    TR('Vice City, Baby!', 'complete Chapter 3', 'completa el capítulo 3'),
+    TR('Top Of The World, Ma', 'complete Chapter 4', 'completa el capítulo 4'),
+    TR('You Gotta Know When to Get Off', 'complete the final mission', 'completa la última misión'),
+    TR('Trust', 'complete Breakfast Run', 'completa Breakfast Run'),
+    TR('Break the Bank', 'complete The Cartel Heist', 'completa The Cartel Heist'),
+    TR('Family Matters', 'complete Child\'s Play', 'completa Child\'s Play'),
+    TR('DWNFALL', 'complete Headliners', 'completa Headliners'),
+    TR('Hi-Jacked', 'complete VCIA Takedown', 'completa VCIA Takedown'),
+    TR('Snow Storm', 'complete Operation Savage Glory', 'completa Operation Savage Glory')] },
+  { id: 'trophies-side', title: T('Trophies · side content', 'Trofeos · contenido secundario'), items: [
+    TR('A Long Road', 'reach 100% completion', 'llega al 100 %'),
+    TR('Strangers & Freaks', 'complete 8 stranger strands', 'completa 8 historias de desconocidos'),
+    TR('Road to Rehabilitation', 'complete Andy\'s strand (Puff Puff Pass)', 'completa la historia de Andy (Puff Puff Pass)'),
+    TR('This Was No Boat Accident', 'complete Kenton\'s strand', 'completa la historia de Kenton'),
+    TR('The Lone Rider', 'complete Billy\'s strand (Hometown Heroes)', 'completa la historia de Billy (Hometown Heroes)'),
+    TR('Supply & Demand', 'complete Randy\'s strand', 'completa la historia de Randy'),
+    TR('Spin On This!', 'complete Tyrone\'s strand', 'completa la historia de Tyrone'),
+    TR('Fair Game', 'hunt a unique animal for Bret', 'caza un animal único para Bret'),
+    TR('Baited My Tackle', 'beat Cal in a fishing challenge', 'gana a Cal en un desafío de pesca')] },
+  { id: 'trophies-activities', title: T('Trophies · activities and collections', 'Trofeos · actividades y colecciones'), items: [
+    TR('Cunning Stunts', 'complete 250 stunts', 'completa 250 acrobacias'),
+    TR('Master of None', 'try all 9 activity types once', 'prueba una vez los 9 tipos de actividad'),
+    TR('The Shootist', 'gold in every shooting range challenge', 'oro en todos los desafíos del campo de tiro'),
+    TR('Top Fun', 'win a Top Fun drone race at every location', 'gana una carrera de drones de Top Fun en cada sitio'),
+    TR('Earn Cash, Not Kudos', 'win 20 different races', 'gana 20 carreras distintas'),
+    TR('Stick Fiddler', 'reach the end of an arcade game', 'llega al final de un juego de recreativa'),
+    TR('Positive Mental Attitude', 'meditate until the counter reaches 18', 'medita hasta que el contador llegue a 18'),
+    TR('Don\'t Touch My Deck', 'complete 3 collectible card sets', 'completa 3 colecciones de cromos'),
+    TR('You WAiNKer!', 'WAiNK 100 locations', 'escanea 100 lugares con WAiNK'),
+    TR('One Last Thing', 'complete 50 challenges', 'completa 50 desafíos'),
+    TR('Whip It Good', 'discover 100 vehicles', 'descubre 100 vehículos'),
+    TR('The Goodtime State', 'explore all of Leonida', 'explora todo Leonida'),
+    TR('Personal Best', 'max Strength for Jason and Lucia', 'fuerza al máximo con Jason y Lucia'),
+    TR('Little Boxes', 'buy every garage', 'compra todos los garajes'),
+    TR('On the Spot', 'register 10 vehicles with the Scooter Bros app', 'registra 10 vehículos con la app de Scooter Bros'),
+    TR('Treat Yo Self', 'spend $100,000 in shops', 'gasta 100 000 $ en tiendas')] },
+  { id: 'trophies-crime', title: T('Trophies · crime and misc', 'Trofeos · delitos y varios'), items: [
+    TR('Maximum Withdrawal', 'rob 5 bank vaults and escape', 'roba 5 cámaras acorazadas y escapa'),
+    TR('Pest Control', 'rob an illegal operation of each of the 9 gangs', 'roba una operación ilegal de cada una de las 9 bandas'),
+    TR('Dime on the Dollar', 'launder $250,000 of marked bills', 'blanquea 250 000 $ en billetes marcados'),
+    TR('Sneakthief', 'rob a jewelry store undetected', 'roba una joyería sin que te detecten'),
+    TR('A Classic Blitz Play', 'rob an armored truck and escape', 'roba un furgón blindado y escapa'),
+    TR('Retail Therapy', 'rob 3 shops in a row with your partner while wanted', 'roba 3 tiendas seguidas con tu pareja mientras te buscan'),
+    TR('Hot Together', 'lose a 4-star wanted level with your partner', 'pierde 4 estrellas de búsqueda con tu pareja'),
+    TR('Gunslinger', 'take down 5 enemies in one Combat Focus', 'abate a 5 enemigos en un solo Combat Focus'),
+    TR('Let\'s Go Bowling', 'take Kingpin Bowling\'s valuables and lose the police', 'llévate lo de Kingpin Bowling y despista a la policía'),
+    TR('Actions Speak Louder', '500 actions that change your criminal profile', '500 acciones que cambien tu perfil criminal'),
+    TR('Catch Me If You Can', 'unscheduled departure at VCIA', 'una salida no programada en el VCIA'),
+    TR('Challenging Tank', 'take out enemies from a stolen tank (Mile Zero Air Station)', 'acaba con enemigos desde un tanque robado (Mile Zero Air Station)'),
+    TR('In The Beginning...', 'a cocktail with a view on Ocean Beach', 'un cóctel con vistas en Ocean Beach'),
+    TR('Capital Offense', 'crash out of a vehicle showroom', 'sal estrellándote de un concesionario'),
+    TR('Bad Luck, I Guess', '«Second time\'s the charm» (secret)', '«A la segunda va la vencida» (secreto)'),
+    TR('The Truth Is Out There', 'a strange event (secret)', 'un suceso extraño (secreto)'),
+    TR('Ten Pin', 'knock someone down with a melee drive-by', 'derriba a alguien con un golpe desde un vehículo')] },
+];
+
+const SECTIONS = [
+  { group: T('Story', 'Historia'), id: 'story-missions-g',
+    note: T('109 main missions and 26 optional ones (GTABase). Chapter 1 ends at Tourist Trap and Chapter 2 at Checking Out: points of no return.',
+      '109 misiones principales y 26 opcionales (GTABase). El capítulo 1 acaba en Tourist Trap y el 2 en Checking Out: puntos sin retorno.'),
+    sections: STORY },
+  { group: T('Side missions', 'Misiones secundarias'), id: 'side-g', sections: [...SIDE,
+    { id: 'activities-named', title: T('Named activities', 'Actividades con nombre'), items: [
+      { h: T('Video games (start each one)', 'Videojuegos (basta con empezarlos)') }, 'Tenebrae Lux', 'Street Trash III', 'Time Jackers Rewind', 'Bang For Your Buck (arcade)',
+      { h: T('Mini golf', 'Minigolf') }, 'King Gator Adventure Golf', 'Frontier Adventure Golf', 'Dino Golf Challenge'] }] },
+  { group: T('100% · Story and Tasks', '100 % · Historia y tareas'), id: 'story-g', sections: [
+  { id: 'story', title: T('Story and Tasks', 'Historia y tareas'), items: [
+    { id: 'story:complete', label: T('Story Completion: finish Jason & Lucia\'s story', 'Historia completada: termina la historia de Jason y Lucia') },
+    N('tasks', 'Optional Tasks Completed', 'Tareas opcionales completadas (incluye los desafíos de pesca de Cal)', 100),
+    N('gang-ops', 'Gang Operations Cleared', 'Operaciones de bandas despejadas', 39),
+    N('bank-jobs', 'Bank Jobs Fully Completed', 'Golpes a bancos completados', 22),
+    N('payday', 'Payday Loan Jobs Fully Completed (counted from the lists)', 'Golpes a prestamistas completados (se cuentan con las listas)', 7, ['m-payday']),
+    N('smash', 'Smash \'N\' Grabs Fully Completed (of 35)', 'Smash \'N\' Grabs completados (de 35)', 34),
+    N('stickups', 'Stick Ups Fully Completed (of 91)', 'Atracos completados (de 91)', 50),
+    N('vaults', 'Vaults Hit: the 8 big banks, from late Chapter 4 (counted from the lists)', 'Cámaras acorazadas: los 8 bancos grandes, desde el final del capítulo 4 (se cuentan con las listas)', 8, ['m-vaults'])] },
+  { id: 'fence', title: T('Fencing', 'Peristas'), note: T('Stolen goods only count once sold.', 'Lo robado solo cuenta al venderlo.'), items: [
+    { id: 'fence:narcotics', label: T('Narcotics Fenced: $100,000', 'Narcóticos vendidos: 100 000 $') },
+    { id: 'fence:jewelry', label: T('Jewelry Fenced: $100,000', 'Joyas vendidas: 100 000 $') },
+    { id: 'fence:bills', label: T('Marked Bills Fenced: $250,000', 'Billetes marcados vendidos: 250 000 $') },
+    { id: 'fence:vehicles', label: T('Vehicles Fenced: $200,000 (Moses and Randy\'s Wish List)', 'Vehículos vendidos: 200 000 $ (lista de deseos de Moses y Randy)') }] },
+  ] },
+
+  { group: T('100% · Exploration & Activities', '100 % · Exploración y actividades'), id: 'explore-g', sections: [
+  { id: 'explore', title: T('Exploration', 'Exploración'), note: T('The ones marked as counted from the lists count here when you mark them there.', 'Los que dicen «se cuentan con las listas» suben aquí al marcarlos allí.'), items: [
+    N('stunts', 'Stunts Completed: Stunt Jumps, Under the Bridges, Knife Flights and Base Jumps (397 on the map)', 'Acrobacias: saltos, bajo los puentes, vuelos a filo y saltos base (397 en el mapa)', 300, ['m-stunt-jumps', 'm-bridges', 'm-knife', 'm-base']),
+    N('waink', 'WAiNK Locations Scanned: landmarks, curiosities, sculptures, Peewee billboards, NoFlusher tags (108 on the map)', 'Lugares escaneados con WAiNK: lugares destacados, curiosidades, esculturas, vallas de Peewee y pintadas de NoFlusher (108 en el mapa)', 100, ['m-waink']),
+    N('underwater', 'Underwater Discoveries Found', 'Descubrimientos submarinos', 33, ['m-underwater']),
+    N('kenton', 'Kenton Sets Completed (of 7)', 'Colecciones de Kenton completadas (de 7)', 5),
+    N('reading', 'Magazines, Books & Comics Found, Book Swaps included (36 on the map)', 'Revistas, libros y cómics, intercambios de libros incluidos (36 en el mapa)', 30, ['m-reading']),
+    N('meditation', 'Meditation Spots Completed (of 18; Jason and Lucia count separately)', 'Puntos de meditación (de 18; Jason y Lucia cuentan por separado)', 15),
+    N('flamingos', 'Cocaine Flamingos Destroyed: the ones with a black-and-white beak (of 125)', 'Flamencos de cocaína destruidos: los de pico blanco y negro (de 125)', 100),
+    N('playlists', 'Unique Playlists Completed: scan the posters', 'Listas de reproducción únicas: escanea los carteles', 2),
+    N('styles', 'Discovered Styles: scan magazines with WAiNK, luxury watches (of 79)', 'Estilos descubiertos: escanea revistas con WAiNK y relojes de lujo (de 79)', 70),
+    N('bret', 'Bret\'s Target Decks (Veteran Hunted questline)', 'Barajas de dianas de Bret (misiones de Veteran Hunted)', 15)] },
+  { id: 'cards', title: T('Collectible Card Sets', 'Colecciones de cromos'),
+    note: T('Collectible Card Sets Found: 15 complete sets of 18. Each set counts the cards ticked in its own section; only full sets count.',
+      'Colecciones de cromos: 15 completas de 18. Cada colección cuenta los cromos marcados en su sección; solo cuentan las completas.'),
+    items: [N('card-sets', 'Complete sets', 'Colecciones completas', 15),
+      ...CARD_SETS.map(([c, name, max]) => ({ c, label: T(name, name), max, from: ['m-' + c] }))] },
+  { id: 'activities', title: T('Activities', 'Actividades'), items: [
+    N('races', 'Unique Races Won (of 40)', 'Carreras únicas ganadas (de 40)', 30),
+    N('race-gold', 'Race Challenge Gold Medals (of 13; Push Square says 30)', 'Medallas de oro en desafíos de carreras (de 13; Push Square dice 30)', 10),
+    N('shooting', 'Shooting Range Gold Medals ($5 Waiver Pass)', 'Medallas de oro en el campo de tiro (pase de 5 $)', 42),
+    N('drones', 'Drone Time Trials Completed: 14 Top Fun locations × 3', 'Contrarreloj de drones: 14 sitios de Top Fun × 3', 42, ['m-drones']),
+    N('video-games', 'Video Games Played: starting each one is enough', 'Videojuegos jugados: basta con empezar cada uno', 4),
+    N('pool', 'Pool Opponents Defeated (of 7)', 'Rivales de billar vencidos (de 7)', 5),
+    N('minigolf', 'Mini Golf Locations Played (of 3)', 'Minigolfs jugados (de 3)', 2, ['m-minigolf']),
+    N('hoops', 'Basketball Hoops: score at 90 of the 100 hoops', 'Canastas: encesta en 90 de las 100', 90, ['m-hoops']),
+    N('challenges', 'Challenges Completed (of 80)', 'Desafíos completados (de 80)', 70)] },
+  ] },
+
+  { group: T('100% · Discovery', '100 % · Descubrimientos'), id: 'discovery-g', sections: [
+  { id: 'discovery', title: T('Discovery', 'Descubrimientos'), items: [
+    N('vehicles', 'Base Model Vehicles scanned, boats and aircraft included; Standout Vehicles don\'t count (of 277)', 'Vehículos de serie escaneados, barcos y aviones incluidos; los vehículos destacados no cuentan (de 277)', 200),
+    N('weapons', 'Standard Issue Weapons found, melee and explosives included (of 66)', 'Armas de serie encontradas, cuerpo a cuerpo y explosivos incluidos (de 66)', 50),
+    N('animals', 'Animals studied with binoculars, birds and fish included (of 255)', 'Animales estudiados con prismáticos, aves y peces incluidos (de 255)', 100)] },
+  ] },
+  { group: T('Trophies', 'Trofeos'), id: 'trophies-g', note: T('55 trophies (platinum: Vice Got a Price!). Names in English.', '55 trofeos (platino: Vice Got a Price!). Nombres en inglés.'), sections: TROPHIES },
+];
+
+/* Del mapa (Tracker.fromMap, ids «m:<marcador>»): acrobacias, WAiNK, cromos, golpes… uno a uno. Los contadores del 100 %
+   que llevan from: [secciones] cuentan las casillas marcadas de esas secciones. */
+const CARD_CATS = {
+  'cards-ls-corkers': 'collectible_cards', 'cards-vc-flamingos': 'collectible_cards-29168', 'cards-lc-swingers': 'collectible_cards-29169',
+  'cards-vc-narcos': 'collectible_cards-29170', 'cards-ls-panic': 'collectible_cards-29171', 'cards-lc-penetrators': 'collectible_cards-29172',
+  'cards-vc-manatees': 'collectible_cards-29173', 'cards-ls-pounders': 'collectible_cards-29174', 'cards-lc-wrath': 'collectible_cards-29175',
+  'cards-vc-futbol': 'collectible_cards-29176', 'cards-bam': 'collectible_cards-29177', 'cards-antm': 'collectible_cards-29178',
+  'cards-jack': 'collectible_cards-29112', 'cards-delights': 'collectible_cards-29113', 'cards-n1n': 'collectible_cards-29114',
+  'cards-right-wing': 'collectible_cards-29179', 'cards-ed': 'collectible_cards-29180', 'cards-ratface': 'collectible_cards-29181',
+};
+const MAP_SPECS = [
+  ['m-stunt-jumps', T('Stunt Jumps', 'Saltos acrobáticos'), ['stunt_jumps']],
+  ['m-bridges', T('Under the Bridges', 'Bajo los puentes'), ['under_the_bridges']],
+  ['m-knife', T('Knife Flights', 'Vuelos a filo'), ['knife_flights']],
+  ['m-base', T('Base Jumps', 'Saltos base'), ['base_jumps']],
+  ['m-waink', T('WAiNK locations', 'Lugares de WAiNK'), ['waink_locations', 'waink_locations-29066', 'waink_locations-29067', 'waink_locations-29152', 'waink_locations-29153'], (m, cat) => cat.en],
+  ['m-underwater', T('Underwater discoveries', 'Descubrimientos submarinos'), ['mag_glass']],
+  ['m-kenton', T('Kenton’s treasures and shipwrecks', 'Tesoros de Kenton y naufragios'), ['collectible_kentons_chest', 'kentons_chest']],
+  ['m-reading', T('Magazines and book swaps', 'Revistas e intercambios de libros'), ['magazine-29120', 'magazine']],
+  ['m-playlists', T('Unique playlists (posters)', 'Listas de reproducción (carteles)'), ['playlist']],
+  ['m-murals', T('1010 murals', 'Murales de 1010'), ['camera']],
+  ['m-ahol', T('AHOL street art: Geographies of Trash', 'Arte urbano de AHOL: Geografías de la basura'), ['ahol_art', 'ahol_art-29163', 'ahol_art-29165', 'ahol_art-29162', 'ahol_art-29161', 'ahol_art-29158', 'ahol_art-29154', 'ahol_art-29164', 'ahol_art-29156', 'ahol_art-29160', 'ahol_art-29157'], (m, cat) => cat.en],
+  ['m-hoops', T('Basketball hoops', 'Canastas'), ['basket_ball_hoops']],
+  ['m-drones', T('Top Fun drones', 'Drones de Top Fun'), ['drone_race']],
+  ['m-minigolf', T('Mini golf', 'Minigolf'), ['mini_golf_course']],
+  ['m-golf', T('Golf courses', 'Campos de golf'), ['golf_course']],
+  ['m-pool', T('Pool tables', 'Mesas de billar'), ['pool_tables']],
+  ['m-meditation', T('Meditation spots', 'Puntos de meditación'), ['meditation_spot']],
+  ['m-shooting', T('Shooting ranges', 'Campos de tiro'), ['shooting_ranges']],
+  ['m-arcade', T('Arcade machines', 'Máquinas recreativas'), ['arcade_cabinets']],
+  ['m-fishing', T('Fishing hotspots', 'Zonas de pesca'), ['fishing_challenge']],
+  ['m-races', T('Races', 'Carreras'), ['track_race', 'time_trial', 'mud_club', 'animal_crackers', 'hit_n_run_vc', 'track_race-29089', 'track_race-29090', 'track_race-29091'], (m, cat) => (m.n && m.n !== cat.en ? `${cat.en}: ${m.n}` : cat.en)],
+  ['m-payday', T('Payday loans', 'Prestamistas'), ['payday_loans']],
+  ['m-vaults', T('Big banks (vaults)', 'Bancos grandes (cámaras acorazadas)'), ['big_banks']],
+  ['m-banks', T('Banks', 'Bancos'), ['banks']],
+  ['m-jewelry', T('Jewelry stores', 'Joyerías'), ['low_end_jewelry', 'high_end_jewelry']],
+  ['m-pawn', T('Pawn shops', 'Casas de empeño'), ['pawn_shop']],
+  ['m-safes', T('Safes', 'Cajas fuertes'), ['safes']],
+  ['m-labs', T('Kitty litter labs', 'Laboratorios de arena para gatos'), ['cocaine_pill']],
+  ['m-gangs', T('Gang operations', 'Operaciones de bandas'), ['gang_kingfishers', 'gang_kolt', 'gang_m7', 'gang_polilla_negra', 'gang_final_chapter', 'gang_san4san', 'gang_ppty', 'gang_guardia_bros', 'gang_criminal'], (m, cat) => (m.n && m.n !== cat.en ? `${cat.en}: ${m.n}` : cat.en)],
+  ['m-contacts', T('Contacts', 'Contactos'), ['trailer']],
+  ['m-standout', T('Standout vehicles', 'Vehículos destacados'), ['unique_vehicles']],
+  ['m-randy', T('Randy’s vehicles', 'Vehículos para Randy'), ['randy_vehicle']],
+  ['m-moses', T('Moses’ vehicles', 'Vehículos para Moses'), ['moses_vehicle']],
+  ['m-wyman', T('Wyman’s Untowables', 'Inremolcables de Wyman'), ['wymans_untowables']],
+  ['m-garages', T('Garages for sale', 'Garajes en venta'), ['cash_garage_dropoff', 'garages']],
+];
+const GTA6_MAP_SECTIONS = async () => {
+  const cardSpecs = CARD_SETS.map(([c, name]) => ({ id: 'm-' + c, title: T(name, name), cats: [CARD_CATS[c]] }));
+  const specs = MAP_SPECS.map(([id, title, cats, label]) => ({ id, title, cats, ...(label ? { label } : {}) }));
+  const out = await Tracker.fromMap('/guias/mapdata/gta6/', [...specs, ...cardSpecs]);
+  const by = Object.fromEntries(out.map((s) => [s.id, s]));
+  const pick = (...ids) => ids.map((id) => by[id]);
+  return [
+    { group: T('Stunts', 'Acrobacias'), id: 'stunts-g', note: T('300 of the 397 count for 100%.', 'Para el 100 % cuentan 300 de las 397.'), sections: pick('m-stunt-jumps', 'm-bridges', 'm-knife', 'm-base') },
+    { group: T('Exploration', 'Exploración'), id: 'explore-map-g', sections: pick('m-waink', 'm-underwater', 'm-kenton', 'm-reading', 'm-playlists', 'm-murals', 'm-ahol') },
+    { group: T('Collectible cards', 'Cromos'), id: 'cards-map-g', note: T('15 complete sets of 18 count for 100%.', 'Para el 100 % cuentan 15 colecciones completas de 18.'), sections: CARD_SETS.map(([c]) => by['m-' + c]) },
+    { group: T('Activities', 'Actividades'), id: 'activities-map-g', sections: pick('m-races', 'm-drones', 'm-shooting', 'm-hoops', 'm-pool', 'm-minigolf', 'm-golf', 'm-meditation', 'm-arcade', 'm-fishing') },
+    { group: T('Robberies', 'Golpes'), id: 'robberies-g', sections: pick('m-vaults', 'm-banks', 'm-payday', 'm-jewelry', 'm-pawn', 'm-safes', 'm-labs', 'm-gangs', 'm-contacts') },
+    { group: T('Vehicles and property', 'Vehículos y propiedades'), id: 'vehicles-g', sections: pick('m-standout', 'm-randy', 'm-moses', 'm-wyman', 'm-garages') },
+  ];
+};
+const SECTIONS_ALL = async () => {
+  const map = await GTA6_MAP_SECTIONS();
+  return [...SECTIONS.slice(0, 2), ...map, ...SECTIONS.slice(2)];
+};
+
+Tracker.init({
+  store: 'grand-theft-auto-6',
+  title: 'Grand Theft Auto VI',
+  langs: ['en', 'es'],
+  sectionsLabel: 'secciones',
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/grand-theft-auto-6/' }, { id: 'map', name: 'Mapa', href: '/guias/grand-theft-auto-6/mapa/' }],
+  games: [
+    { id: 'gta6', name: 'Grand Theft Auto VI', short: 'GTA VI', sections: SECTIONS_ALL, notes: T(`
+      <ul>
+        <li>The 100% checklist is in Progress &gt; Stats &gt; 100% Completion and only appears after the story; it unlocks A Long Road.</li>
+        <li>Many lines don't need everything (e.g. 300 of 397 stunts): the target is the number shown here.</li>
+        <li>Story, side missions and trophies come first; the groups marked 100% are the game's own checklist.</li>
+        <li>Nothing on the list is missable. Counts come from guides written in the first week and may still change.</li>
+      </ul>`, `
+      <ul>
+        <li>La lista del 100 % está en Progreso &gt; Estadísticas &gt; 100 % y solo aparece al terminar la historia; da el trofeo A Long Road.</li>
+        <li>Muchas líneas no piden todo (p. ej. 300 de 397 acrobacias): el objetivo es el número que sale aquí.</li>
+        <li>Primero van la historia, las secundarias y los trofeos; los grupos con «100 %» son la lista del propio juego.</li>
+        <li>No hay nada que se pueda perder. Las cifras salen de guías de la primera semana y pueden cambiar.</li>
+      </ul>`) },
+  ],
+});
+</script>
+</body>
+</html>

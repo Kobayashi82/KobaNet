@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>The Outer Worlds 2 · 100 %</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%2366d1c1' stroke-width='2.2'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4' fill='none' stroke='%2366d1c1' stroke-width='1.8' transform='rotate(-20 16 16)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script>
+'use strict';
+/* The Outer Worlds 2: misiones, compañeros, coleccionables y logros (el 100 % es el platino).
+   Fuentes: guía de trofeos de PowerPyx, Trey Exgaming y Selphie1999; las misiones y objetos, con los nombres del mapa (Map Genie).
+   Los nombres propios (misiones, logros, objetos) van en inglés, como en el mapa. Cada texto: T('English', 'Español').
+   Los identificadores salen del inglés (primer idioma). Lo que tiene marcador lleva id fijo o es un contador con map: true:
+   el mapa (/guias/the-outer-worlds-2/mapa/, TOW2_LINKS) lo marca. */
+const T = (en, es) => ({ en, es });
+const Q = (id, name) => ({ id, label: T(name, name) });   // misión con nombre propio: igual en los dos idiomas
+
+const SECTIONS = [
+  { group: T('Quests', 'Misiones'), id: 'quests-g', sections: [
+    { id: 'main', title: T('Main quests', 'Misiones principales'), items: [
+      Q('main:score', 'Recalling the Score'), Q('main:cerebrum', 'A Complication with the Computronic Cerebrum'),
+      Q('main:cause', 'A Cause Worth Killing For'), Q('main:saboteur', 'The Saboteur of Paradise'), Q('main:traitor', 'On the Trail of the Traitor'),
+      Q('main:discrete', 'Discrete Mathematics'), Q('main:fiends', 'Fiends in High Places'), Q('main:instrument', 'An Instrument to Unfold Space & Time'),
+      Q('main:sins', 'Sins of the Past on the Precipice of the Future'),
+      { h: T('Achievements', 'Logros') },
+      T('Capture The Archive The Hard Way: take the Archive on Cloister without calling backup', 'Capture The Archive The Hard Way: toma el Archivo de Cloister sin pedir refuerzos'),
+      T('Well Dressed: defeat the Consul wearing clothing instead of armor', 'Well Dressed: derrota al Cónsul con ropa en vez de armadura')] },
+    { id: 'companion-quests', title: T('Companion quests', 'Misiones de compañero'),
+      note: T('All for One asks for all of them. Inez\'s third quest depends on Dr. Rasmussen\'s fate.', 'All for One pide todas. La tercera de Inez depende de lo que pase con el Dr. Rasmussen.'),
+      items: [
+        { h: T('VALERIE', 'VALERIE') }, Q('cq:healthy', 'A Healthy Improvement'), Q('cq:factors', 'Better by Factors'),
+        { h: T('Niles', 'Niles') }, Q('cq:pressing', 'Pressing Cares'), Q('cq:harm', 'Do More Harm'),
+        { h: T('Inez', 'Inez') }, Q('cq:nature', 'Better than Nature'), Q('cq:specimen', 'A Most Extraordinary Specimen'),
+        Q('cq:inez3', 'Half-Truths in Advertising / Full Measures'),
+        { h: T('Tristan', 'Tristan') }, Q('cq:arbitrary', 'Arbitrary Measures'), Q('cq:clue', 'Listening for a Clue'), Q('cq:veil', 'Casting Off the Veil'),
+        { h: T('Aza', 'Aza') }, Q('cq:dawn', 'The Dawn of a Glorious Betrayal'), Q('cq:shadows', 'Stabbing at Shadows'),
+        { h: T('Marisol', 'Marisol') }, Q('cq:beginning', 'Beginning at the Endpoint'), Q('cq:midpoint', 'The Midpoint to the Endpoint'), Q('cq:end', 'Endpoint\'s End')] },
+    { id: 'faction', title: T('Faction quests', 'Misiones de facción'),
+      note: T('OA and AC (all quests of each faction) can\'t be done in the same run as Corporation Cooperation (An Equitable Arrangement).',
+        'OA y AC (todas las misiones de cada facción) no se pueden hacer en la misma partida que Corporation Cooperation (An Equitable Arrangement).'),
+      items: [
+        { h: T('Order of the Ascendant', 'Orden del Ascendente') },
+        Q('fq:disruption', 'A Study in Disruption'), Q('fq:telemetry', 'Crash Course in Telemetry'), Q('fq:force', 'Methods of Applied Force'),
+        Q('fq:agenda', 'Agenda for Altered States'), Q('fq:tessellation', 'Advanced Tessellation Theory'), Q('fq:lesson', 'The Final Lesson'),
+        { h: T('Auntie\'s Choice', 'Auntie\'s Choice') },
+        Q('fq:hiring', 'Now Hiring: Invaluable Disposable Agent'), Q('fq:modulators', 'Mysteries of the Mental Modulators'), Q('fq:matriarch', 'The Mechanical Matriarch'),
+        Q('fq:equitable', 'An Equitable Arrangement'),
+        { h: T('Achievements', 'Logros') },
+        T('OA: Objectives Accomplished: all Order of the Ascendant quests', 'OA: Objectives Accomplished: todas las misiones de la Orden'),
+        T('AC: All Complete: all Auntie\'s Choice quests', 'AC: All Complete: todas las misiones de Auntie\'s Choice'),
+        T('Corporation Cooperation: get both factions to work together', 'Corporation Cooperation: haz que las dos facciones colaboren'),
+        T('Auntie\'s Old Acquaintance: meet Amos in the Auntie\'s Choice questline', 'Auntie\'s Old Acquaintance: conoce a Amos en las misiones de Auntie\'s Choice'),
+        T('Destroyer of Worlds: lowest standing with both factions', 'Destroyer of Worlds: la peor reputación con las dos facciones')] },
+    { id: 'side', title: T('Side quests', 'Misiones secundarias'), items: [
+      { h: T('Paradise Island', 'Paradise Island') },
+      Q('sq:smugglers', 'Schemes of the Secret Smugglers'), Q('sq:refreshing', 'A Refreshing Bit of News'), Q('sq:brain', 'The Brain Benders of Auntie\'s Choice!'),
+      Q('sq:repair', 'Above and Beyond Repair'), Q('sq:gravity', 'A Final Death for Gravity'), Q('sq:recon', 'The Routine Reconnaissance of Rarefied Resources'),
+      Q('sq:lab', 'The Lab that Shouted Incoherently and Often'), Q('sq:mechanicals', 'The Saga of the Malfunctioning Mechanicals'), Q('sq:aegis', 'An Aegis Against the Miasma'),
+      Q('sq:vapors', 'Vanquishing the Vexing Vapors'), Q('sq:who', 'Who Else But Us'), Q('sq:bridge', 'For Whom the Bridge Tolls'), Q('sq:tower', 'Ascent in the Howling Tower'),
+      { h: T('Golden Ridge', 'Golden Ridge') },
+      Q('sq:company', 'Present and Future Company Excluded'), Q('sq:doctors', 'Doctors Inside Borders'), Q('sq:gas', 'Hazard a Gas'), Q('sq:missive', 'Missive From The Lost Days'),
+      Q('sq:chief', 'The Curious Case of a Cankered Chief'), Q('sq:pupa', 'Pinching the Pupa'), Q('sq:riddles', 'Imprisoned by the Riddles of Reality'),
+      { h: T('Free Market Station', 'Free Market Station') },
+      Q('sq:voyage', 'The Last Voyage of the ACS Free Market'),
+      { h: T('Praetor', 'Praetor') },
+      Q('sq:fulminations', 'Fiddling with Fulgurating Fulminations'), Q('sq:eggshells', 'Walking on Eggshells'), Q('sq:placid', 'Escape From Placid Waters!'),
+      { h: T('Cloister', 'Cloister') },
+      Q('sq:rations', 'The Case of the Mystery Rations'), Q('sq:light', 'A Way Back to the Light'), Q('sq:fusing', 'Fusing Fractured Forces'), Q('sq:contraband', 'Contraband Contrivance'),
+      { h: T('ACS Undisputed Claim', 'ACS Undisputed Claim') },
+      Q('sq:authenticity', 'Wanted: Genuine Authenticity'), Q('sq:forbidden', 'Forbidden Secrets of the Undisputed Claim')] },
+    { id: 'tasks', title: T('Tasks', 'Tareas'), items: [
+      Q('task:cadet', 'The Cadet\'s Degrading Dilemma'), Q('task:marauder', 'The Mystifying Case of the Midnight Marauder'), Q('task:associate', 'Stalking an Associate of Angry Ascendance'),
+      Q('task:grove', 'Perilous Journey to the Grove'), Q('task:drones', 'Diabolical Drones of Doom'), Q('task:pellets', 'Tiny Metal Death Pellets'), Q('task:lucy', 'Adopt Lucy the Crabble'),
+      Q('task:sprat', 'A Sprat to Die For'), Q('task:innocence', 'The Invocation of Inconclusive Innocence'), Q('task:cave', 'Cave Cleanup'), Q('task:resistor', 'The Resistor Assistor'),
+      Q('task:shoes', 'A Mile in Their Shoes'), Q('task:starving', 'The Starving Remainder'), Q('task:finagler', 'Confessions of a Sub-Finagler'),
+      Q('task:raptidon', 'Wanted: Loose Raptidon Wrangler')] },
+  ] },
+
+  { group: T('Companions and pets', 'Compañeros y mascotas'), id: 'crew-g', sections: [
+    { id: 'companions', title: T('Companions', 'Compañeros'),
+      note: T('One for All asks for all of them. Niles and VALERIE join at the start.', 'One for All pide todos. Niles y VALERIE se unen al empezar.'),
+      items: [
+        T('Niles', 'Niles'), T('VALERIE', 'VALERIE'),
+        { id: 'companions:inez', label: T('Inez (Paradise Island)', 'Inez (Paradise Island)') },
+        { id: 'companions:tristan', label: T('Tristan (Free Market Station)', 'Tristan (Free Market Station)') },
+        { id: 'companions:aza', label: T('Aza (Golden Ridge)', 'Aza (Golden Ridge)') },
+        T('Marisol (Golden Ridge: side with Initiate Alva)', 'Marisol (Golden Ridge: ponte de parte de la iniciada Alva)'),
+        { h: T('Achievements', 'Logros') },
+        T('One for All: recruit all companions', 'One for All: recluta a todos los compañeros'),
+        T('All for One: complete all companion quests', 'All for One: completa todas las misiones de compañero'),
+        T('All for None: every living companion dies or leaves for good', 'All for None: que todos los compañeros vivos mueran o se vayan para siempre')] },
+    { id: 'pets', title: T('Pets', 'Mascotas'), items: [
+      T('Hatchling Catcher: have 5 pets on your ship', 'Hatchling Catcher: ten 5 mascotas en la nave')] },
+  ] },
+
+  { group: T('Collectible achievements', 'Logros de coleccionables'), id: 'collect-g', sections: [
+    { id: 'cards', title: T('Pitchball and Tossball cards', 'Cartas de Pitchball y Tossball'),
+      note: T('There are 125; 100 are enough.', 'Hay 125; con 100 basta.'),
+      items: [
+        T('A Journey Of A Thousand Miles: 1 card', 'A Journey Of A Thousand Miles: 1 carta'), T('Whew, That\'s Enough!: 100 cards', 'Whew, That\'s Enough!: 100 cartas')] },
+    { id: 'planets', title: T('By planet', 'Por planeta'), items: [
+      { c: 'stations', label: T('Grounding stations recalibrated (Praetor)', 'Estaciones de toma de tierra recalibradas (Praetor)'), max: 5 },
+      { c: 'excogitation', label: T('Excogitation audio logs (Cloister)', 'Registros de audio de Excogitación (Cloister)'), max: 4 },
+      { c: 'rifts', label: T('Localized rifts explored (Arcadia)', 'Grietas localizadas exploradas (Arcadia)'), max: 33 },
+      { h: T('Collectible quests', 'Misiones de coleccionables') },
+      Q('cl:propaganda', 'In Pursuit of Purloined Propaganda'), Q('cl:pentaptych', 'The Pursuit of the Partite Pentaptych'),
+      Q('cl:rogues', 'A Collection of Rogues'), Q('cl:deviations', 'Deviations Under Duress'),
+      { h: T('Achievements', 'Logros') },
+      T('SA Quarterlies Quantified', 'SA Quarterlies Quantified'), T('Golden Ridge Murals In Plural', 'Golden Ridge Murals In Plural'),
+      T('Praetor Towers Powered', 'Praetor Towers Powered'), T('Cloister Excogitation Logs CEL-ebration', 'Cloister Excogitation Logs CEL-ebration'),
+      T('Rift Drifter (missable: before the point of no return)', 'Rift Drifter (se puede perder: antes del punto sin retorno)')] },
+  ] },
+
+  { group: T('Achievements', 'Logros'), id: 'trophies-g',
+    note: T('No New Game+ and no free roam after the ending: two playthroughs are needed (one on Very Hard, one without spending bits for Anti-Consumerist).',
+      'No hay nueva partida+ ni se puede seguir jugando tras el final: hacen falta dos partidas (una en Muy difícil y otra sin gastar bits para Anti-Consumerist).'),
+    sections: [
+      { id: 'runs', title: T('Playthroughs', 'Partidas'), items: [
+        T('The Outer Worlds 2: finish the game', 'The Outer Worlds 2: termina el juego'),
+        T('Hard: finish on Hard', 'Hard: termínalo en Difícil'), T('Very Hard: finish on Very Hard', 'Very Hard: termínalo en Muy difícil'),
+        T('Anti-Consumerist: finish without spending any bits', 'Anti-Consumerist: termínalo sin gastar ni un bit')] },
+      { id: 'character', title: T('Character', 'Personaje'), items: [
+        T('Flawed Hero: accept 3 flaws', 'Flawed Hero: acepta 3 defectos'), T('Skilled: any skill to level 20', 'Skilled: una habilidad a nivel 20'),
+        T('Level 30: reach level 30', 'Level 30: llega al nivel 30'),
+        T('Maximum Gun: level Rookie\'s Reward to 30 (start early)', 'Maximum Gun: sube Rookie\'s Reward a nivel 30 (empieza pronto)'),
+        T('Upgrades Available: mods on 10 weapons or armor', 'Upgrades Available: modificaciones en 10 armas o armaduras'),
+        T('Everything Must Go: earn 50,000 bits selling to vendors', 'Everything Must Go: gana 50.000 bits vendiendo')] },
+      { id: 'combat', title: T('Combat', 'Combate'), items: [
+        T('Elemental Maelstrom: kill an enemy hit by all six damage types', 'Elemental Maelstrom: mata a un enemigo que haya recibido los seis tipos de daño'),
+        T('Never Seen: 50 sneak attack kills', 'Never Seen: 50 muertes con ataque furtivo'),
+        T('Go Out With A Bang: 3 kills with one Big Bang shot', 'Go Out With A Bang: 3 muertes de un disparo del Big Bang'),
+        T('Float Like A Butterfly, Sting Like A Bee: 5 kills hovering in the Zyranium Automech Suit', 'Float Like A Butterfly, Sting Like A Bee: 5 muertes flotando con el Zyranium Automech Suit'),
+        T('Scary GARY Adversary: 5 kills with Gary\'s tendrils', 'Scary GARY Adversary: 5 muertes con los tentáculos de Gary'),
+        T('Dance Dance Disfiguration: 10 kills with the Spectrum Dance Saber in Spectrum Rainbow mode', 'Dance Dance Disfiguration: 10 muertes con el Spectrum Dance Saber en modo arcoíris'),
+        T('Ad Hominem Homicide: 10 kills on enemies taunted by the Popup Gun drones', 'Ad Hominem Homicide: 10 muertes de enemigos provocados por los drones del Popup Gun'),
+        T('Stop Hitting Yourself: 15 kills using only Armageddon', 'Stop Hitting Yourself: 15 muertes solo con Armageddon'),
+        T('Stompy: stomp 5 enemies shrunk by the Shrink Ray', 'Stompy: pisa a 5 enemigos encogidos con el Shrink Ray'),
+        T('Waylaid Grenades: shoot 3 grenades out of the air', 'Waylaid Grenades: derriba 3 granadas en el aire'),
+        T('Chemically Dependent: crash 20 times with the Medical Inhaler', 'Chemically Dependent: 20 bajones con el inhalador médico'),
+        T('Corpse Warper: melt 20 bodies with Auntie\'s Acidic Dematerializer', 'Corpse Warper: disuelve 20 cuerpos con el Acidic Dematerializer de Auntie'),
+        T('Hatchling Hunter: kill 50 juveniles, hatchlings, mantiwasps, spiderlings or critters', 'Hatchling Hunter: mata a 50 crías, mantiavispas, arañitas o bichos'),
+        T('Winning Hearts and Heads: collect 20 human hearts (Psychopath and Serial Killer traits)', 'Winning Hearts and Heads: reúne 20 corazones humanos (rasgos Psicópata y Asesino en serie)'),
+        T('A Stiff In The Rift: jump into a rift and die', 'A Stiff In The Rift: salta a una grieta y muere')] },
+  ] },
+];
+
+/* Lista completa: además, del mapa (Tracker.fromMap, ids «m:<marcador>»), los coleccionables y objetos únicos uno a uno, por planeta */
+const PLANET = (m) => m.l.split('-').map((w) => (w === 'acs' ? 'ACS' : w[0].toUpperCase() + w.slice(1))).join(' ');
+const SECTIONS_ALL = async () => {
+  const [cards, pets, mags, murals, logs, weapons, armor, helmets, items, lockboxes, mods, recipes, minibosses] = await Tracker.fromMap('/guias/mapdata/tow2/', [
+    { id: 'm-cards', title: T('Pitchball and Tossball cards', 'Cartas de Pitchball y Tossball'), note: T('100 for the achievement.', 'Con 100 basta para el logro.'), cats: ['pitchball_card'], group: PLANET },
+    { id: 'm-pets', title: T('Pets', 'Mascotas'), note: T('5 on your ship for Hatchling Catcher.', '5 en la nave para Hatchling Catcher.'), cats: ['pet'], group: PLANET },
+    { id: 'm-magazines', title: T('Science Adventures Quarterly', 'Science Adventures Quarterly'), cats: ['magazine'], group: PLANET },
+    { id: 'm-murals', title: T('Mural pieces', 'Fragmentos del mural'), cats: ['mural_piece'], group: PLANET },
+    { id: 'm-logs', title: T('Sojourner’s logs', 'Diarios del viajero'), cats: ['sojourners_log'], group: PLANET },
+    { id: 'm-weapons', title: T('Unique weapons', 'Armas únicas'), cats: ['unique_weapon'], group: PLANET },
+    { id: 'm-armor', title: T('Unique armor', 'Armaduras únicas'), cats: ['unique_armor'], group: PLANET },
+    { id: 'm-helmets', title: T('Unique helmets', 'Cascos únicos'), cats: ['unique_helmet'], group: PLANET },
+    { id: 'm-items', title: T('Unique items', 'Objetos únicos'), cats: ['unique_item'], group: PLANET },
+    { id: 'm-lockboxes', title: T('High security lockboxes', 'Cajas de alta seguridad'), cats: ['high_security_lockbox'], group: PLANET },
+    { id: 'm-mods', title: T('Mods', 'Modificaciones'), cats: ['mod'], group: PLANET },
+    { id: 'm-recipes', title: T('Recipes', 'Recetas'), cats: ['recipe'], group: PLANET },
+    { id: 'm-minibosses', title: T('Minibosses', 'Minijefes'), cats: ['miniboss'], group: PLANET },
+  ]);
+  return [
+    ...SECTIONS.slice(0, 2),
+    { group: T('Collectibles', 'Coleccionables'), id: 'collect-map-g', note: T('From the map; mark them here or there.', 'Sacados del mapa; márcalos aquí o allí.'),
+      sections: [cards, pets, mags, murals, logs, lockboxes, recipes] },
+    { group: T('Unique gear', 'Equipo único'), id: 'gear-g', sections: [weapons, armor, helmets, items, mods] },
+    { group: T('Enemies', 'Enemigos'), id: 'enemies-g', sections: [minibosses] },
+    ...SECTIONS.slice(2),
+  ];
+};
+
+Tracker.init({
+  store: 'the-outer-worlds-2',
+  title: 'The Outer Worlds 2',
+  langs: ['en', 'es'],
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/the-outer-worlds-2/' }, { id: 'map', name: 'Mapa', href: '/guias/the-outer-worlds-2/mapa/' }],
+  games: [
+    { id: 'tow2', name: 'The Outer Worlds 2', sections: SECTIONS_ALL, notes: T(`
+      <ul>
+        <li>Almost everything outside the story can be missed: companions, faction quests, Rift Drifter and Anti-Consumerist depend on your choices.</li>
+        <li>Rookie's Reward comes from the Incognito after Horizon Point Station; enemies don't respawn, so level it from the start.</li>
+        <li>On Paradise Island, don't let Fairfield crash in the Vox Relay or you'll need Speech 3 to recruit Inez.</li>
+      </ul>`, `
+      <ul>
+        <li>Casi todo lo que no es la historia se puede perder: los compañeros, las misiones de facción, Rift Drifter y Anti-Consumerist dependen de tus decisiones.</li>
+        <li>Rookie's Reward está en la Incognito tras Horizon Point Station; los enemigos no reaparecen, así que súbela desde el principio.</li>
+        <li>En Paradise Island, que Fairfield no se estrelle en el Vox Relay o necesitarás Habla 3 para reclutar a Inez.</li>
+      </ul>`) },
+  ],
+});
+</script>
+</body>
+</html>

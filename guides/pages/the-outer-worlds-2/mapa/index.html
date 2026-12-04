@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>The Outer Worlds 2 · Mapa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%2366d1c1' stroke-width='2.2'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4' fill='none' stroke='%2366d1c1' stroke-width='1.8' transform='rotate(-20 16 16)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+  <link rel="stylesheet" href="/guias/static/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/guias/static/map.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script src="/guias/static/leaflet/leaflet.js"></script>
+<script src="/guias/static/map.js"></script>
+<script>
+/* Datos: mapdata/tow2, generado con  uv run tools/import_mapgenie.py tow2  (marcadores exportados de Map Genie en Descargas) */
+/* Vínculo con la lista (/guias/the-outer-worlds-2/): misiones por nombre (tabla sacada de la lista), compañeros y contadores por categoría */
+const TOW2_QUESTS = {
+  "Recalling the Score": 'main:score',
+  "A Complication with the Computronic Cerebrum": 'main:cerebrum',
+  "A Cause Worth Killing For": 'main:cause',
+  "The Saboteur of Paradise": 'main:saboteur',
+  "On the Trail of the Traitor": 'main:traitor',
+  "Discrete Mathematics": 'main:discrete',
+  "Fiends in High Places": 'main:fiends',
+  "An Instrument to Unfold Space & Time": 'main:instrument',
+  "Sins of the Past on the Precipice of the Future": 'main:sins',
+  "A Healthy Improvement": 'cq:healthy',
+  "Better by Factors": 'cq:factors',
+  "Pressing Cares": 'cq:pressing',
+  "Do More Harm": 'cq:harm',
+  "Better than Nature": 'cq:nature',
+  "Arbitrary Measures": 'cq:arbitrary',
+  "Listening for a Clue": 'cq:clue',
+  "Casting Off the Veil": 'cq:veil',
+  "The Dawn of a Glorious Betrayal": 'cq:dawn',
+  "Beginning at the Endpoint": 'cq:beginning',
+  "The Midpoint to the Endpoint": 'cq:midpoint',
+  "Endpoint's End": 'cq:end',
+  "A Study in Disruption": 'fq:disruption',
+  "Crash Course in Telemetry": 'fq:telemetry',
+  "Methods of Applied Force": 'fq:force',
+  "Agenda for Altered States": 'fq:agenda',
+  "Advanced Tessellation Theory": 'fq:tessellation',
+  "The Final Lesson": 'fq:lesson',
+  "Now Hiring: Invaluable Disposable Agent": 'fq:hiring',
+  "Mysteries of the Mental Modulators": 'fq:modulators',
+  "The Mechanical Matriarch": 'fq:matriarch',
+  "An Equitable Arrangement": 'fq:equitable',
+  "Schemes of the Secret Smugglers": 'sq:smugglers',
+  "A Refreshing Bit of News": 'sq:refreshing',
+  "The Brain Benders of Auntie's Choice!": 'sq:brain',
+  "Above and Beyond Repair": 'sq:repair',
+  "A Final Death for Gravity": 'sq:gravity',
+  "The Routine Reconnaissance of Rarefied Resources": 'sq:recon',
+  "The Lab that Shouted Incoherently and Often": 'sq:lab',
+  "The Saga of the Malfunctioning Mechanicals": 'sq:mechanicals',
+  "An Aegis Against the Miasma": 'sq:aegis',
+  "Vanquishing the Vexing Vapors": 'sq:vapors',
+  "Who Else But Us": 'sq:who',
+  "For Whom the Bridge Tolls": 'sq:bridge',
+  "Ascent in the Howling Tower": 'sq:tower',
+  "Present and Future Company Excluded": 'sq:company',
+  "Doctors Inside Borders": 'sq:doctors',
+  "Hazard a Gas": 'sq:gas',
+  "Missive From The Lost Days": 'sq:missive',
+  "The Curious Case of a Cankered Chief": 'sq:chief',
+  "Pinching the Pupa": 'sq:pupa',
+  "Imprisoned by the Riddles of Reality": 'sq:riddles',
+  "The Last Voyage of the ACS Free Market": 'sq:voyage',
+  "Fiddling with Fulgurating Fulminations": 'sq:fulminations',
+  "Walking on Eggshells": 'sq:eggshells',
+  "Escape From Placid Waters!": 'sq:placid',
+  "The Case of the Mystery Rations": 'sq:rations',
+  "A Way Back to the Light": 'sq:light',
+  "Fusing Fractured Forces": 'sq:fusing',
+  "Contraband Contrivance": 'sq:contraband',
+  "Wanted: Genuine Authenticity": 'sq:authenticity',
+  "Forbidden Secrets of the Undisputed Claim": 'sq:forbidden',
+  "The Cadet's Degrading Dilemma": 'task:cadet',
+  "The Mystifying Case of the Midnight Marauder": 'task:marauder',
+  "Stalking an Associate of Angry Ascendance": 'task:associate',
+  "Perilous Journey to the Grove": 'task:grove',
+  "Diabolical Drones of Doom": 'task:drones',
+  "Tiny Metal Death Pellets": 'task:pellets',
+  "Adopt Lucy the Crabble": 'task:lucy',
+  "A Sprat to Die For": 'task:sprat',
+  "The Invocation of Inconclusive Innocence": 'task:innocence',
+  "Cave Cleanup": 'task:cave',
+  "The Resistor Assistor": 'task:resistor',
+  "A Mile in Their Shoes": 'task:shoes',
+  "The Starving Remainder": 'task:starving',
+  "Confessions of a Sub-Finagler": 'task:finagler',
+  "Wanted: Loose Raptidon Wrangler": 'task:raptidon',
+  "In Pursuit of Purloined Propaganda": 'cl:propaganda',
+  "The Pursuit of the Partite Pentaptych": 'cl:pentaptych',
+  "A Collection of Rogues": 'cl:rogues',
+  "Deviations Under Duress": 'cl:deviations',
+};
+const TOW2_QUEST_CATS = ['main_quest', 'faction_quest', 'companion_quest', 'side_quest', 'task', 'collectible_quest'];
+const TOW2_COMPANIONS = { Inez: 'companions:inez', Tristan: 'companions:tristan', Aza: 'companions:aza' };
+/* Una casilla por marcador en la lista (Tracker.fromMap allí) */
+const TOW2_LISTED = new Set(['pitchball_card', 'pet', 'magazine', 'mural_piece', 'sojourners_log', 'unique_weapon', 'unique_armor', 'unique_helmet',
+  'unique_item', 'high_security_lockbox', 'mod', 'recipe', 'miniboss']);
+function tow2Link(m) {
+  if (TOW2_QUEST_CATS.includes(m.c)) return TOW2_QUESTS[m.n];
+  if (m.c === 'companion') return TOW2_COMPANIONS[m.n];
+  return TOW2_LISTED.has(m.c) ? 'm:' + m.id : null;
+}
+
+KobaMap.init({
+  links: { store: 'the-outer-worlds-2', version: 2, games: { tow2: tow2Link } },
+  store: 'the-outer-worlds-2-mapa',
+  title: 'The Outer Worlds 2',
+  langs: ['en', 'es'],   // inglés (el original) por defecto
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/the-outer-worlds-2/' }, { id: 'map', name: 'Mapa', href: '/guias/the-outer-worlds-2/mapa/' }],
+  games: [{ id: 'tow2', name: 'The Outer Worlds 2', short: 'TOW2', data: '/guias/mapdata/tow2/' }],
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Phantom Blade Zero · Mapa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M23 6 11 20M9 18l5 5M8 24l3-3' fill='none' stroke='%23ff6b6b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+  <link rel="stylesheet" href="/guias/static/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/guias/static/map.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script src="/guias/static/leaflet/leaflet.js"></script>
+<script src="/guias/static/map.js"></script>
+<script>
+/* Datos: mapdata/pbz, generado con  uv run tools/import_mapgenie.py pbz  (marcadores exportados de Map Genie en Descargas) */
+/* Vínculo con la lista (/guias/phantom-blade-zero/): jefes de trofeo y tesoros de Quick Hand uno a uno (por mapa y nombre),
+   y los accesorios como contador. Los jefes que salen en varios mapas solo cuentan en el del trofeo. */
+const PBZ_BOSSES = {
+  'weeping-creek-valley|Peng Meng, The Axemaster': 'peng-meng', 'weeping-creek-valley|Hua, Deadly Betrothed': 'hua',
+  'weeping-creek-valley|The Hunt, Hunter of the Order': 'the-hunt', 'weeping-creek-valley|The Puppet Scavenger': 'puppet-scavenger',
+  'crimson-forest|Hua Qianxiao, the Sword Fanatic': 'hua-qianxiao', 'crimson-forest|Bai Chilian, Lady of the Twin Serpents': 'bai-chilian',
+  'crimson-forest|Yucong, No. 34 Twisted Puppet': 'yucong',
+  'village-of-lu|Mu Xiaokui, Young Mistress of the Order': 'mu-xiaokui', 'village-of-lu|Yuzan No. 3 Musician Puppet': 'yuzan',
+  'pangzhen|Flame, the Mask-Bound Lion Dance Grandmaster': 'flame', 'pangzhen|Lei Dang, the Tiger Cannon': 'lei-dang',
+  'pangzhen|Yuding, No. 12, Crescent Blade Puppet': 'yuding', 'pangzhen|Cavalrybane, Elite Shadow Warden': 'cavalrybane',
+  'pangzhen|Soulclaimer, Elite Shadow Warden': 'soulclaimer',
+  'the-mandates-encampment|Chief Disciple of the Seven-Stars Formation': 'seven-stars',
+  'the-mandates-encampment|Yubi, No. 21 Swordfighter Puppet': 'yubi',
+  'meigu-lake|Blizzard Blademaster': 'blizzard', 'meigu-lake|You Loong, the Frienzed Blackwater Crew Leader': 'you-loong',
+  'meigu-lake|Yan Qiansui, the Zither Maiden': 'yan-qiansui', 'meigu-lake|One-Eyed Archer': 'one-eyed-archer',
+  'meigu-lake|Zhu Yang, the Searing Blade': 'zhu-yuan', 'meigu-lake|Heartpiercer, Elite Shadow Warden': 'heartpiercer',
+  'mountain-of-imprisonment|Huangxing, the Kunlun Renegade': 'huangxing', 'mountain-of-imprisonment|Bi Feng, Giant Saber Commander': 'bi-feng',
+  'mount-soulrend|The Crusher and The Saw': 'saw-crusher', 'mount-soulrend|Meng Hua, the Merciful Lady of the Blossom Veil': 'meng-hua',
+};
+const PBZ_TREASURES = {
+  "Sect Leader's Snuff Bottle": 'snuff-bottle', 'Bloodstained Seal': 'bloodstained-seal', 'Ancient Crossbow': 'ancient-crossbow',
+  'Wedding Candles': 'wedding-candles', 'White Jade Twins': 'white-jade-twins', 'Unveiled Statue': 'unveiled-statue',
+  'Tiger Paperweight': 'tiger-paperweight', 'Ink Stick': 'ink-stick', 'Carved-Edge Inkstone': 'inkstone', 'Jade Brush Rest': 'brush-rest',
+  "General's Bronze Mirror": 'bronze-mirror', 'Gold-and-Silver Sachet': 'sachet', 'Golden Cloud-Moon Hairpin': 'hairpin',
+  'Blue Blossom Compass': 'compass', 'Blight Astrolabe': 'astrolabe', 'Sundial of Impermanence': 'sundial',
+};
+/* Una casilla por marcador en la lista (Tracker.fromMap allí) */
+const PBZ_LISTED = new Set(['accessory', 'weapon', 'phantom_edge', 'memory_flower', 'book', 'key', 'progression', 'sha_chi_amber', 'blackstone',
+  'soul_tempering_material', 'medicine', 'accessory_fragment', 'talisman', 'talisman2', 'talisman3', 'bell', 'character', 'merchant', 'blacksmith']);
+function pbzLink(m) {
+  if (m.c === 'boss') { const b = PBZ_BOSSES[`${m.l}|${m.n}`]; return b ? `boss:${b}` : null; }
+  if (m.c === 'treasure') { const t = PBZ_TREASURES[m.n]; return t ? `qh:${t}` : null; }
+  return PBZ_LISTED.has(m.c) ? 'm:' + m.id : null;
+}
+KobaMap.init({
+  links: { store: 'phantom-blade-zero', version: 2, games: { pbz: pbzLink } },
+  store: 'phantom-blade-zero-mapa',
+  title: 'Phantom Blade Zero',
+  langs: ['en', 'es'],   // inglés (el original) por defecto
+  modes: [{ id: 'list', name: 'Lista', href: '/guias/phantom-blade-zero/' }, { id: 'map', name: 'Mapa', href: '/guias/phantom-blade-zero/mapa/' }],
+  games: [{ id: 'pbz', name: 'Phantom Blade Zero', short: 'PBZ', data: '/guias/mapdata/pbz/' }],
+});
+</script>
+</body>
+</html>

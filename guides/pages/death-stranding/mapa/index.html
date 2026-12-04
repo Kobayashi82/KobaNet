@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Death Stranding · Mapa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23242424'/%3E%3Cpath d='M9 12h14v11H9z' fill='none' stroke='%23ffc83d' stroke-width='2'/%3E%3Cpath d='M9 12l3-4h8l3 4M16 8v4' fill='none' stroke='%23ffc83d' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/guias/static/page.css">
+  <link rel="stylesheet" href="/guias/static/tracker.css">
+  <link rel="stylesheet" href="/guias/static/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/guias/static/map.css">
+</head>
+<body>
+<script src="/guias/static/tracker.js"></script>
+<script src="/guias/static/leaflet/leaflet.js"></script>
+<script src="/guias/static/map.js"></script>
+<script>
+/* Datos: mapdata/ds1 y mapdata/ds2, generados con  uv run tools/import_mapgenie.py ds1 ds2
+   (marcadores exportados de Map Genie en Descargas). Los id de juego son los de la lista de encargos. */
+const DS1_LISTED = new Set(['uca_facility', 'prepper_shelter', 'mule_territory', 'hot_spring', 'point_of_interest', 'easter_egg', 'auto_paver']);
+const DS2_LISTED = new Set(['main_order', 'sub_order', 'apac_facility', 'location', 'prepper_shelter', 'magellan_dock', 'mine', 'hot_spring',
+  'enemy_territory', 'bt_territory', 'point_of_interest', 'miscellaneous', 'auto_paver', 'tracklayer', 'photo_spot']);
+KobaMap.init({
+  store: 'death-stranding-mapa',
+  title: 'Death Stranding',
+  langs: ['en', 'es'],   // inglés (el original) por defecto
+  modes: [{ id: 'list', name: { es: 'Encargos', en: 'Orders' }, href: '/guias/death-stranding/' }, { id: 'map', name: 'Mapa', href: '/guias/death-stranding/mapa/' }],
+  games: [
+    { id: 'ds1', name: 'Death Stranding', short: 'DS', data: '/guias/mapdata/ds1/' },
+    { id: 'ds2', name: 'Death Stranding 2', short: 'DS2', data: '/guias/mapdata/ds2/' },
+  ],
+  /* Vinculado con la lista: «Memory Chip #N» del mapa = chip N de la lista (se guarda con su número), y una casilla por
+     marcador de instalaciones, refugios, encargos principales de DS2… (panel «Historia y mundo», Tracker.fromMap). */
+  links: {
+    store: 'death-stranding',
+    version: 2,
+    games: {
+      ds1: (m) => (m.c === 'memory_chip' ? /#(\d+)/.exec(m.n || '')?.[1] : DS1_LISTED.has(m.c) ? 'm:' + m.id : null),
+      ds2: (m) => (DS2_LISTED.has(m.c) ? 'm:' + m.id : null),
+    },
+  },
+});
+</script>
+</body>
+</html>
