@@ -27,12 +27,13 @@ export async function loadVps() {
 export const LINKS_KEY = 'links'
 export const DEFAULT_LINKS = [
 	{ name: 'KobaNet', url: 'https://kobayashi82.net/' },
-	{ name: 'KobaWeb', url: 'http://localhost:8080/' },
+	{ name: 'Mail', url: 'https://mail.kobayashi82.net/' },
 ]
 // -- Iconos que trae la extensión, según la web (no según la fila): el resto, el favicon que Chrome tenga guardado
 const BUILTIN_ICONS = {
 	'https://kobayashi82.net': 'icons/icon48.png',
 	'http://localhost:8080': 'icons/kobaweb.png',
+	'https://mail.kobayashi82.net': 'icons/kmail.png', // -- K-Mail's (Chrome may keep the webmail's old one for long)
 }
 
 export function linkIcon(url) {
