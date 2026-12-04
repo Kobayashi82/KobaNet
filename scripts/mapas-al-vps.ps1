@@ -7,6 +7,7 @@
 #
 # Asks for doas's password on the VPS once per map (unless doas lets you in without it).
 
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [string]$Server = 'VPS',
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$Maps
