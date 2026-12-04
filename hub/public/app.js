@@ -629,7 +629,7 @@ function heroHomeHTML() {
     ${img ? pictureHTML(img, 'kn-hero-img') : '<div class="kn-hero-img plain"></div>'}
     <div class="kn-hero-in">
       <h1 class="kn-title"><img src="icons/icon.svg" alt=""><span class="kn-tw"><span class="kn-t1">Koba</span><span class="kn-t2">Net</span></span></h1>
-      <p class="kn-tag">${esc(location.hostname.replace(/^www[.]/, ""))}<i></i></p>
+      <p class="kn-tag">${esc(location.hostname.replace(/^www[.]/, ""))}</p>
       <button class="kn-hero-edit" type="button" data-home-image>${icon('image')}${t('Imagen de portada')}</button>
     </div>
   </section>`
@@ -729,11 +729,12 @@ function renderCrumb(r, s) {
   let html = ''
   if (r.sec) {
     const back = s ? secHref(r.sec.name) : '#/'
-    const sec = s
-      ? `<a class="kn-seg" href="${secHref(r.sec.name)}"><i></i>${esc(secLabel(r.sec))}</a>`
-      : `<span class="kn-seg cur"><i></i>${esc(secLabel(r.sec))}</span>`
-    const page = s ? `<svg class="kn-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="kn-page">${esc(nameOf(s))}</span>` : ''
-    html = `<a class="kn-back" href="${back}" title="${t('Volver')}" aria-label="${t('Volver')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>${sec}${page}`
+    // -- Where you can go back to is a pill (the section, with its colour); where you are, plain text after a chevron.
+    const chev = '<svg class="kn-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>'
+    const path = s
+      ? `<a class="kn-seg" href="${secHref(r.sec.name)}"><i></i>${esc(secLabel(r.sec))}</a>${chev}<span class="kn-page">${esc(nameOf(s))}</span>`
+      : `${chev}<span class="kn-page">${esc(secLabel(r.sec))}</span>`
+    html = `<a class="kn-back" href="${back}" title="${t('Volver')}" aria-label="${t('Volver')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>${path}`
     el.style.setProperty('--acc', r.sec.color)
   }
   el.hidden = !html
@@ -805,8 +806,8 @@ function renderTop() {
   where.hidden = !state.pcLan
   const home = atHome()
   where.className = `kn-where ${home ? 'home' : 'away'}`
-  // -- Auto: only «AUTO»; its light says which one it chose (and the tooltip, in words).
-  const label = whereMode === 'auto' ? `<small>${t('Auto')}</small>` : `<span>${home ? t('Local') : t('Remote')}</span>`
+  // -- Auto: only «Auto», as Local / Remote are written; its light says which one it chose (and the tooltip, in words).
+  const label = `<span>${whereMode === 'auto' ? t('Auto') : home ? t('Local') : t('Remote')}</span>`
   where.innerHTML = `<span class="kn-dot"></span>${label}${icon('down')}`
   const how = home
     ? t('Los servicios del PC se abren por la red de casa ({0}).', state.pcLan)
@@ -1757,10 +1758,16 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       </div>
 
       <div class="field-row">
-        <label class="field" data-field="category"><span>${t('Sección')}</span>
+        <label class="field" data-field="category"><span>Sección</span>
           <input name="category" maxlength="40" value="${esc(s.category ?? '')}" placeholder="${t('Ninguna: en el inicio')}" autocomplete="off"></label>
-        <label class="field" data-field="group"><span>${t('Categoría')}</span>
+        <label class="field" data-field="categoryEn"><span>Section</span>
+          <input name="categoryEn" maxlength="40" value="${esc(sectionNamed(s.category ?? '')?.nameEn ?? '')}" placeholder="${t('Igual')}" autocomplete="off"></label>
+      </div>
+      <div class="field-row">
+        <label class="field" data-field="group"><span>Categoría</span>
           <input name="group" maxlength="40" value="${esc(s.group ?? '')}" placeholder="${t('Opcional')}" autocomplete="off"></label>
+        <label class="field" data-field="groupEn"><span>Category</span>
+          <input name="groupEn" maxlength="40" value="${esc(sectionNamed(s.category ?? '')?.groupsEn?.[groupOf(s)] ?? '')}" placeholder="${t('Igual')}" autocomplete="off"></label>
       </div>
 
       <div class="field" data-field="image"><span>${t('Imagen de la tarjeta')}</span>
@@ -1858,7 +1865,24 @@ function editService(existing, defaults = NEW_DEFAULTS) {
   }
   if (!isKd) {
     combo(F.category, sections().map((x) => x.name))
-    combo(F.group, [...new Set(state.services.filter((x) => norm(catOf(x)) === norm(s.category)).map(groupOf).filter(Boolean))])
+    // -- The categories offered are those of the section chosen (the same list, refilled when it changes).
+    const grpOpts = []
+    const fillGroups = () => grpOpts.splice(0, grpOpts.length, ...groupsOf(inSection(F.category.value), F.category.value).filter(Boolean))
+    fillGroups()
+    combo(F.group, grpOpts)
+    // -- Their names in English are the section's: an existing one brings its own (until written by hand here).
+    let catEnTouched = false, grpEnTouched = false
+    F.categoryEn.addEventListener('input', () => { catEnTouched = true })
+    F.groupEn.addEventListener('input', () => { grpEnTouched = true })
+    const fillGroupEn = () => {
+      if (!grpEnTouched) F.groupEn.value = sectionNamed(F.category.value)?.groupsEn?.[groupsOf(inSection(F.category.value), F.category.value).find((g) => g && norm(g) === norm(F.group.value)) ?? F.group.value.trim()] ?? ''
+    }
+    F.category.addEventListener('input', () => {
+      if (!catEnTouched) F.categoryEn.value = sectionNamed(F.category.value)?.nameEn ?? ''
+      fillGroups()
+      fillGroupEn()
+    })
+    F.group.addEventListener('input', fillGroupEn)
     imagePreview()
     $('[data-image-pick]', el).onclick = async () => {
       const pic = await pickPicture(F.name.value.trim())
@@ -2102,10 +2126,28 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     try {
       const saved = existing ? await api(`api/services/${existing.id}`, { method: 'PUT', body }) : await api('api/services', { method: 'POST', body })
       close()
-      // -- Pinned or not (that's the layout's, not the service's).
+      // -- What's the layout's, not the service's: pinned or not, and the English names of its section and category.
       if (F.pinned && saved?.id) {
-        const was = (state.layout?.pinned ?? []).includes(saved.id)
-        if (F.pinned.checked !== was) togglePin(saved.id, F.pinned.checked)
+        const L = fullLayout()
+        let changed = false
+        const was = L.pinned.includes(saved.id)
+        if (F.pinned.checked !== was) {
+          L.pinned = F.pinned.checked ? [...L.pinned, saved.id] : L.pinned.filter((x) => x !== saved.id)
+          changed = true
+        }
+        const cat = body.category.trim(), grp = body.group.trim().replace(/\s+/g, ' ')
+        if (cat) {
+          let entry = L.sections.find((x) => norm(x.name) === norm(cat))
+          if (!entry) L.sections.push(entry = { name: cat, sub: '', image: '', accent: '', nameEn: '', subEn: '', groupsEn: {} })
+          const catEn = F.categoryEn.value.trim(), grpEn = F.groupEn.value.trim()
+          if ((entry.nameEn ?? '') !== catEn) { entry.nameEn = catEn; changed = true }
+          if (grp && (entry.groupsEn?.[grp] ?? '') !== grpEn) {
+            entry.groupsEn = { ...entry.groupsEn, [grp]: grpEn }
+            if (!grpEn) delete entry.groupsEn[grp]
+            changed = true
+          }
+        }
+        if (changed) saveLayoutData(L)
       }
       toast('ok', existing ? t('Guardado') : t('{0} añadido', body.name.trim()), body.kind === 'link'
         ? t('Abre {0}', body.url.trim())

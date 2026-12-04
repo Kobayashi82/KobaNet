@@ -7,7 +7,8 @@
 - **El inicio:** su portada, el **buscador**, los **fijados**, las tarjetas **sin sección** y las **secciones**
   como tarjetas grandes con su imagen.
 - **Cada sección es una página** (se entra desde su tarjeta): su portada y sus tarjetas, repartidas en categorías.
-  Arriba, junto al nombre, dónde estás: un botón para volver, la sección (con su color) y la página abierta.
+  Arriba, junto al nombre, dónde estás: un botón para volver y el camino («› Juegos», o «● Juegos › GTA VI» en una
+  página abierta dentro, donde la sección, con su color, lleva a ella).
 - **Las tarjetas:** su imagen (o, sin imagen, su icono sobre su propio color), el nombre y una línea. Una tarjeta en
   gris con «Apagado» está caída (el servicio no responde, o está en el PC y el PC está apagado).
 - **Arriba a la derecha:**
@@ -18,8 +19,9 @@
     **Apagar** y **Reiniciar** (por K-Desktop: hace falta el hub emparejado y, en K-Desktop, *Ajustes → Web*,
     permitir apagar desde la web);
   - **Local / Remote** (ver abajo), el **lápiz** y la **rueda** de ajustes.
-- **Tus textos en dos idiomas:** en el editor de una tarjeta, su nombre y su descripción **en inglés**; en el de una
-  sección, su nombre, su línea y sus categorías. Con la página en inglés se ven esos (vacíos, los de siempre).
+- **Tus textos en dos idiomas:** en el editor de una tarjeta, su nombre, su descripción, su sección y su categoría
+  **en inglés** (los de la sección y la categoría son de ellas: cambiarlos en una tarjeta vale para todas); en el de
+  una sección, su nombre, su línea y sus categorías. Con la página en inglés se ven esos (vacíos, los de siempre).
 - Si se pierde la conexión con el VPS, sale un aviso rojo arriba hasta que vuelve.
 
 Pulsar una tarjeta abre su web en una pestaña nueva, o **dentro de KobaNet** si tiene marcado «Abrir dentro de
@@ -33,8 +35,8 @@ Escribir en cualquier parte del inicio ya busca; **Enter** abre el primer result
 
 Desde casa, los servicios del PC se abren **por la red de casa** (`http://192.168.1.150:puerto`), sin pasar por el
 VPS. KobaNet lo sabe solo: si entras desde la misma IP pública desde la que se conecta el PC por WireGuard, estás en
-casa (`projectai-homeip` la apunta cada minuto). El botón **Local / Remote** de arriba dice cuál toca, con **Auto** al
-lado si lo ha decidido solo; pulsándolo se elige **Auto**, **Local** o **Remote** (en ese navegador).
+casa (`projectai-homeip` la apunta cada minuto). El botón **Local / Remote** de arriba dice cuál toca (en **Auto**, el punto: verde
+Local, azul Remote); pulsándolo se elige **Auto**, **Local** o **Remote** (en ese navegador).
 
 - La IP del PC en casa es `PC_LAN` en `/etc/projectai/projectai.conf`. Vacía, todo se abre siempre por el dominio.
 - Un enlace a una página de un servicio del PC (`jellyfin.tudominio.net/web/`) también se abre desde el PC.
