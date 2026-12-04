@@ -1883,7 +1883,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
 
       ${switchRow('strip', t('Quitar la ruta al pasarla a la app'), t('Para apps sin opción de ruta base. Puede que no funcione si la app usa enlaces absolutos.'), s.strip)}
 
-      <details class="adv" data-group="access">
+      <details class="adv" data-group="access" data-fold="access">
         <summary><span>${t('Conexión y acceso')}</span><em data-access-sum></em></summary>
         ${switchRow('tls', t('El servicio usa HTTPS'), t('Con su propio certificado (Sunshine, por ejemplo). No se comprueba.'), s.tls)}
         ${switchRow('auth', t('Pedir Authelia'), t('Inicio de sesión antes de entrar.'), s.auth)}
@@ -1893,7 +1893,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
         </label>
       </details>
 
-      <details class="adv" ${s.startPath || s.openWs || s.stream || s.compress || s.manual ? 'open' : ''}>
+      <details class="adv" data-fold="adv">
         <summary><span>${t('Opciones avanzadas')}</span></summary>
         <label class="field" data-field="startPath"><span>${t('Ruta de inicio (opcional)')}</span>
           <input name="startPath" value="${esc(s.startPath ?? '')}" placeholder="/ui/" spellcheck="false" autocapitalize="off">
@@ -1911,7 +1911,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
       </details>
 
       ${isKd ? '' : `
-      <details class="adv" data-group="prog" ${s.openCmd || s.closeCmd ? 'open' : ''}>
+      <details class="adv" data-group="prog" data-fold="prog">
         <summary><span>${t('Programa en el PC')}</span></summary>
         <p class="hint" data-prog-note></p>
         <label class="field" data-field="openCmd"><span>${t('Comando para abrir')}</span><select name="openCmd"><option value="">${t('— Ninguno —')}</option></select></label>
@@ -1927,6 +1927,22 @@ function editService(existing, defaults = NEW_DEFAULTS) {
         <button class="btn primary" type="submit">${existing ? t('Guardar') : t('Añadir')}</button>
       </div>
     </form>`, { keepOpen: true, wide: true })
+
+  // -- The folding groups stay as you last left them (closed the first time), in this browser.
+  const FOLDS = 'kn-editor-open'
+  let unfolded = []
+  try { unfolded = JSON.parse(localStorage.getItem(FOLDS)) || [] } catch { /* none */ }
+  for (const d of el.querySelectorAll('details[data-fold]')) {
+    d.open = unfolded.includes(d.dataset.fold)
+    d.addEventListener('toggle', () => {
+      // -- Unfolded by an error (a field to fix inside), not by you: not remembered.
+      if (d.dataset.byError) return void delete d.dataset.byError
+      const now = new Set(unfolded)
+      d.open ? now.add(d.dataset.fold) : now.delete(d.dataset.fold)
+      unfolded = [...now]
+      try { localStorage.setItem(FOLDS, JSON.stringify(unfolded)) } catch { /* no storage */ }
+    })
+  }
 
   const form = $('form', el)
   const F = new Proxy({}, { get: (_, key) => form.elements.namedItem(key) })
@@ -2186,7 +2202,8 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     $('.form-error', el).textContent = err.message
     const field = err.field && $(`[data-field="${err.field}"]`, el)
     if (field) {
-      field.closest('details')?.setAttribute('open', '') // -- inside a folded group: unfold it
+      const fold = field.closest('details')
+      if (fold && !fold.open) { fold.dataset.byError = '1'; fold.open = true } // -- inside a folded group: unfold it
       field.classList.add('error')
       field.querySelector('input')?.focus()
     }
