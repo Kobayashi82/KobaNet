@@ -1,8 +1,15 @@
-# KobaNet
+<div align="center">
 
-Tu VPS como puerta de entrada a casa: **encender el PC desde cualquier sitio** y **entrar a tus servicios** (Jellyfin,
-ComfyUI, K-Desktop…) con HTTPS y un solo inicio de sesión. Además, opcionalmente, tu correo, una copia de tus repos,
-tus contraseñas y una carpeta de archivos, todo en el mismo VPS.
+# 🏠 KobaNet
+
+**Tu VPS como puerta de entrada a casa.**
+
+Encender el PC desde cualquier sitio y entrar a tus servicios (Jellyfin, ComfyUI, K-Desktop…) con HTTPS<br>
+y un solo inicio de sesión. Y si quieres, tu correo, tus repos, tus contraseñas, tus archivos y K-Log, en el mismo VPS.
+
+**Español** · [English](README.en.md)
+
+</div>
 
 > **Nombre:** antes se llamaba ProjectAI. Por dentro sigue así (`projectai-hub`, `/etc/projectai`…) para que
 > `install.sh` pueda actualizar las instalaciones que ya existen sin mover nada.
@@ -14,7 +21,7 @@ tus contraseñas y una carpeta de archivos, todo en el mismo VPS.
                             │
   VPS (Alpine) ─────────────┼──────────────────────────────────────────
     Caddy (HTTPS) ── Authelia (inicio de sesión) ── la página de KobaNet
-    Opcional: correo · Gitea · Vaultwarden · FileBrowser
+    Opcional: correo · Gitea · Vaultwarden · FileBrowser · K-Log
                             │ túnel WireGuard
               ┌─────────────┴─────────────┐
          PC 10.0.0.2                 Raspberry 10.0.0.3
@@ -74,6 +81,10 @@ claves, usuarios o datos.
 |---|---|
 | `install.sh` | El instalador. Se puede ejecutar las veces que quieras: la segunda vez actualiza. |
 | `hub/` | La página y su API (Node, sin dependencias). |
+| `log/` | K-Log: tus películas y juegos, sincronizado con K-Movies ([KLOG](docs/KLOG.md)). |
+| `app/` | K-Mail, la app de Android del correo ([su README](app/README.md)). |
+| `extension/` | Las extensiones de Chrome: *KobaNet* (accesos, correo, datos de Orange y estado del VPS), *KobaNet (lanzador)* y la antigua *Correo*. |
+| `shared/` | Código que comparten la extensión y K-Mail. |
 | `config/` | Plantillas de configuración: Caddy, Authelia, WireGuard, correo, Gitea, avisos… |
 | `openrc/` | Los servicios que arrancan con el VPS. |
 | `scripts/` | Usuarios de la web, máquinas nuevas en el túnel, espejos de Gitea, copias y restauración. |
