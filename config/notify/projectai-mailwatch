@@ -202,46 +202,14 @@ def send(body):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Push to the K-Mail app (Android), through Firebase Cloud Messaging (HTTP v1)
+# Push to the K-Mail app (Android), through Firebase (projectai_push: FCM HTTP v1)
 # ---------------------------------------------------------------------------------------------------------------------
-# The devices paired with projectai-mailapi (kobanet-token emparejar) leave their FCM token in its DEVICES database.
-# Each new mail goes to every one of them as a «notification» message with high priority: Android shows it by itself
-# even with the app closed and swiped away, and tapping it opens that mail (data: folder, uid). Tokens Firebase calls
-# dead (UNREGISTERED, or not valid) are removed. The service account key (Firebase console → Service accounts) is
-# FCM_KEY, root only; without it there is no push, the rest works as always. Needs py3-cryptography (JWT RS256).
+# The devices paired with projectai-mailapi (kobanet-token emparejar, or the KobaNet page → Accesos) leave their FCM
+# token in its DEVICES database. Each new mail goes to every one of them; tapping it opens that mail. Tokens Firebase
+# calls dead are removed. Without /etc/projectai/fcm.json there is no push: Telegram goes on as always.
+import projectai_push  # noqa: E402
 
-FCM_KEY = "/etc/projectai/fcm.json"
 DEVICES = "/var/lib/projectai-mailapi/devices.db"
-FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
-_fcm = {"key": None, "token": None, "until": 0}
-
-
-def fcm_access():
-    """An OAuth access token for FCM (kept until 5 minutes before it expires), or None without the key."""
-    if _fcm["token"] and time.time() < _fcm["until"]:
-        return _fcm["token"]
-    if not os.path.exists(FCM_KEY):
-        return None
-    import base64
-    import urllib.request
-    from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import padding
-
-    with open(FCM_KEY, encoding="utf-8") as f:
-        key = json.load(f)
-    b64 = lambda raw: base64.urlsafe_b64encode(raw).rstrip(b"=")
-    now = int(time.time())
-    head = b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
-    claims = b64(json.dumps({"iss": key["client_email"], "scope": FCM_SCOPE, "aud": key["token_uri"],
-                             "iat": now, "exp": now + 3600}).encode())
-    private = serialization.load_pem_private_key(key["private_key"].encode(), password=None)
-    signature = b64(private.sign(head + b"." + claims, padding.PKCS1v15(), hashes.SHA256()))
-    body = urllib.parse.urlencode({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-                                   "assertion": (head + b"." + claims + b"." + signature).decode()}).encode()
-    with urllib.request.urlopen(urllib.request.Request(key["token_uri"], data=body), timeout=20) as answer:
-        got = json.load(answer)
-    _fcm.update(key=key, token=got["access_token"], until=time.time() + int(got.get("expires_in", 3600)) - 300)
-    return _fcm["token"]
 
 
 def push_targets():
@@ -283,45 +251,19 @@ def push_text(kind, msg, folder):
         title = "⚠️ Spam · " + title
     elif folder and folder != "INBOX":
         title = f"{title} · {folder}"
-    return title[:120], (f"🔑 {code} · {subject}" if code else subject)[:300]
+    return title, (f"🔑 {code} · {subject}" if code else subject)
 
 
 def push(kind, msg, folder, uid):
     targets = push_targets()
-    if not targets:
-        return
-    import urllib.error
-    import urllib.request
-    try:
-        access = fcm_access()
-    except Exception as err:  # bad key, no network: no push this time
-        log(f"push: no access token: {err}")
-        return
-    if not access:
+    if not targets or not projectai_push.available():
         return
     title, body = push_text(kind, msg, folder)
-    url = f"https://fcm.googleapis.com/v1/projects/{_fcm['key']['project_id']}/messages:send"
     for device, token in targets:
-        message = {"message": {
-            "token": token,
-            "notification": {"title": title, "body": body},
-            "data": {"folder": folder, "uid": str(uid)},
-            "android": {"priority": "high", "notification": {
-                "channel_id": "correo", "tag": f"{folder}/{uid}", "icon": "ic_stat_mail", "color": "#3d9bff",
-                "notification_priority": "PRIORITY_HIGH", "default_sound": True, "default_vibrate_timings": True}},
-        }}
-        req = urllib.request.Request(url, data=json.dumps(message).encode(), method="POST", headers={
-            "Authorization": f"Bearer {access}", "Content-Type": "application/json; charset=utf-8"})
         try:
-            with urllib.request.urlopen(req, timeout=20):
-                pass
-        except urllib.error.HTTPError as err:
-            detail = err.read().decode(errors="replace")[:400]
-            if err.code == 404 or "UNREGISTERED" in detail or (err.code == 400 and "registration token" in detail):
+            if projectai_push.send(token, title, body, {"folder": folder, "uid": uid}, f"{folder}/{uid}") == "dead":
                 forget_push(device)
-            else:
-                log(f"push to device {device}: HTTP {err.code} {detail}")
-        except OSError as err:
+        except projectai_push.PushError as err:
             log(f"push to device {device}: {err}")
 
 

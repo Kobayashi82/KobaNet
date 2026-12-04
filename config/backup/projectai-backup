@@ -28,6 +28,8 @@ home=$(awk -F: -v u="${ADMIN_USER:-}" '$1 == u { print $6 }' /etc/passwd)
 paths="etc/projectai etc/wireguard etc/fail2ban/jail.d etc/ssh var/lib/projectai var/lib/authelia"
 [ -z "$home" ] || paths="$paths ${home#/}/.ssh"
 paths="$paths etc/maddy var/lib/maddy var/lib/snappymail"
+# -- The devices that can use the mail API (K-Mail phones, browsers): only their token hashes.
+paths="$paths var/lib/projectai-mailapi"
 paths="$paths etc/gitea var/lib/gitea/db"
 paths="$paths etc/conf.d/vaultwarden var/lib/vaultwarden"
 # -- FileBrowser: its settings and users only. Its files (/srv/archivos, the disk image) are not copied: chosen so.

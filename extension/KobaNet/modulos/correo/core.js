@@ -27,7 +27,7 @@ export const setSettings = (changes) => saveSettings(KEY, DEFAULTS, changes)
 // -- Una llamada a la API (shared/correo.js), con el aviso de las opciones si falta el token
 export async function api(path, settings, method = 'GET') {
 	const s = settings || (await getSettings())
-	if (!s.token) throw new Error('Falta el token del VPS: ponlo en las opciones (en el VPS: kobanet-token).')
+	if (!s.token) throw new Error('Falta el token del VPS: ponlo en las opciones (se crea en la página de KobaNet → Accesos).')
 	return request(s, path, method)
 }
 

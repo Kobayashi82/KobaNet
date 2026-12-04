@@ -14,6 +14,7 @@ import { ActionError, Actions, type Notice } from './actions.ts'
 import * as kd from './kdesktop.ts'
 import { Monitor } from './monitor.ts'
 import { cleanupIcons, favicon, fromDataUrl, IconError, iconFromUrl, readIcon, saveIcon } from './icons.ts'
+import { mailAdmin, MailAdminError } from './mailadmin.ts'
 import { cleanCategory, loadServices, saveServices, validate, ValidationError, type Service } from './services.ts'
 
 let services: Service[] = await loadServices()
@@ -417,6 +418,22 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
             monitor.setServices(services)
             broadcast()
             return send(res, 200, { ok: true })
+        }
+
+        // -- Accesos: who can use the mail API (K-Mail phones, browsers with the extension). Through projectai-mailapi's
+        // -- admin socket; only these actions, with their bodies passed on as they are (the API checks them).
+        const mail = path.match(/^\/api\/mail\/(devices|pair|token|rename|remove|legacy|test)$/)
+        if (mail) {
+            const isList = mail[1] === 'devices'
+            if (isList ? method !== 'GET' : method !== 'POST') throw new HttpError(405, 'Método no permitido')
+            try {
+                const answer = await mailAdmin(isList ? 'GET' : 'POST', `/${mail[1]}`, isList ? undefined : await readJson(req))
+                if (!isList) console.log(`accesos: ${me.user} → ${mail[1]}`)
+                return send(res, 200, answer)
+            } catch (err) {
+                if (err instanceof MailAdminError) throw new HttpError(err.status, err.message)
+                throw err
+            }
         }
 
         if (method === 'POST' && path === '/api/caddy/reload') {

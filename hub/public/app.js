@@ -22,6 +22,11 @@ const ICONS = {
   upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
   download: '<path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
   wand: '<path d="M4 20L16 8"/><path d="M15 4v3M18.5 5.5l-2 2M20 9h-3"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l3 3M14.5 8.5l2 2"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  browser: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M6.5 6.5h.01M9 6.5h.01"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   open: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 }
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`
@@ -1495,6 +1500,244 @@ async function kdesktopSheet() {
   })
 }
 
+// ── Accesos: who can use the mail API (projectai-mailapi) ───────────
+// -- The K-Mail phones (paired with a 6-digit code) and the browsers with the KobaNet extension (a token shown
+// -- once), the extension's old token (mailapi.conf) and a test notice to a phone. Through the hub's /api/mail/*.
+
+const mailHost = () => `mail.${location.hostname.replace(/^www\./, '')}`
+const appUrl = () => `https://${mailHost()}/app`
+
+function ago(seconds) {
+  if (!seconds) return t('nunca')
+  const s = Math.max(0, Date.now() / 1000 - seconds)
+  if (s < 90) return t('ahora')
+  if (s < 3600) return t('hace {0} min', Math.round(s / 60))
+  if (s < 86400) return t('hace {0} h', Math.round(s / 3600))
+  if (s < 86400 * 30) return t('hace {0} días', Math.round(s / 86400))
+  return new Date(seconds * 1000).toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES')
+}
+
+async function copyText(button, text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    button.textContent = t('Copiado')
+    setTimeout(() => (button.textContent = t('Copiar')), 1500)
+  } catch {
+    toast('warning', t('No se pudo copiar'), t('Selecciónalo y cópialo a mano'))
+  }
+}
+
+async function accessSheet() {
+  const { el, close } = openSheet(`
+    <h2>${t('Accesos al correo')}</h2>
+    <p>${t('Quién puede usar el correo del VPS: los móviles con K-Mail y los navegadores con la extensión KobaNet. Cada uno tiene su propio token: quitar uno no afecta a los demás.')}</p>
+    <div class="acc" data-acc-body><p class="muted">${t('Cargando…')}</p></div>`)
+  const body = $('[data-acc-body]', el)
+  let data = null
+  let flow = null // -- what is open below a section: { kind: 'pair', ... } / { kind: 'token', ... } / { kind: 'name', ... }
+  let poll = null
+  const stopPoll = () => { clearInterval(poll); poll = null }
+  // -- The sheet closes in many ways (X, Escape, outside): stop polling when it leaves the page.
+  new MutationObserver((_, obs) => { if (!el.isConnected) { stopPoll(); obs.disconnect() } }).observe(document.body, { childList: true })
+
+  async function load() {
+    try {
+      data = await api('api/mail/devices')
+    } catch (err) {
+      body.innerHTML = `<div class="note">${esc(err.message)}</div>`
+      return
+    }
+    draw()
+  }
+
+  const row = (d) => {
+    const isApp = d.kind === 'app'
+    const sub = d.pending
+      ? `<span class="acc-wait">${t('Esperando el código…')}</span>`
+      : [isApp ? (d.push ? `<span class="acc-ok">${icon('bell')}${t('Avisos activos')}</span>` : `<span class="acc-warn">${t('Sin avisos todavía')}</span>`) : '',
+        `<span>${t('Usado {0}', ago(d.seen))}</span>`, `<span>${t('Alta {0}', new Date(d.created * 1000).toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES'))}</span>`]
+        .filter(Boolean).join('<i>·</i>')
+    const renaming = flow?.kind === 'name' && flow.id === d.id
+    return `<div class="acc-row${d.pending ? ' pending' : ''}" data-acc-id="${d.id}">
+      <span class="acc-ico">${icon(isApp ? 'phone' : 'browser')}</span>
+      <div class="acc-main">
+        ${renaming
+          ? `<form class="acc-rename" data-acc-rename><input name="name" maxlength="60" value="${esc(d.name)}" aria-label="${t('Nombre')}"><button class="btn small primary" type="submit">${t('Guardar')}</button></form>`
+          : `<b>${esc(d.name)}</b>`}
+        <small>${sub}</small>
+      </div>
+      <div class="acc-actions">
+        ${isApp && !d.pending && d.push ? `<button class="tool" type="button" data-acc-test title="${t('Enviar un aviso de prueba')}" aria-label="${t('Enviar un aviso de prueba')}">${icon('bell')}</button>` : ''}
+        ${!d.pending ? `<button class="tool" type="button" data-acc-name title="${t('Cambiar el nombre')}" aria-label="${t('Cambiar el nombre')}">${icon('edit')}</button>` : ''}
+        <button class="tool danger" type="button" data-acc-remove title="${d.pending ? t('Cancelar') : t('Quitar acceso')}" aria-label="${d.pending ? t('Cancelar') : t('Quitar acceso')}">${icon(d.pending ? 'x' : 'trash')}</button>
+      </div>
+    </div>`
+  }
+
+  function pairBox() {
+    const left = Math.max(0, flow.until - Date.now() / 1000)
+    const mm = Math.floor(left / 60), ss = String(Math.floor(left % 60)).padStart(2, '0')
+    return `<div class="acc-flow">
+      <p>${t('En el móvil, abre K-Mail y escribe este código. Si aún no tienes la app, descárgala desde el móvil en <a href="{0}" target="_blank" rel="noopener">{1}</a>.', esc(appUrl()), esc(mailHost() + '/app'))}</p>
+      <div class="acc-code">${flow.code.slice(0, 3)}<span></span>${flow.code.slice(3)}</div>
+      <small class="acc-left" data-acc-left>${left ? t('Caduca en {0}', `${mm}:${ss}`) : t('Caducado: crea otro')}</small>
+    </div>`
+  }
+
+  function tokenBox() {
+    return `<div class="acc-flow">
+      <p>${t('Pégalo en la extensión KobaNet: <b>Opciones → Conexión con el VPS → Token</b>. Solo se muestra ahora: si lo pierdes, crea otro y quita este.')}</p>
+      <div class="kv"><div><span>${t('Servidor')}</span><code>https://${esc(mailHost())}<button type="button" data-acc-copy="https://${esc(mailHost())}">${t('Copiar')}</button></code></div>
+      <div><span>${t('Token')}</span><code>${esc(flow.token)}<button type="button" data-acc-copy="${esc(flow.token)}">${t('Copiar')}</button></code></div></div>
+      <button class="btn small" type="button" data-acc-done>${t('Hecho')}</button>
+    </div>`
+  }
+
+  function newForm(kind) {
+    const label = kind === 'pair' ? t('Nombre del móvil') : t('Nombre del navegador')
+    const value = kind === 'pair' ? t('Móvil') : t('Navegador')
+    return `<form class="acc-new" data-acc-new="${kind}"><input name="name" maxlength="60" value="${esc(value)}" aria-label="${label}">
+      <button class="btn small primary" type="submit">${kind === 'pair' ? t('Crear código') : t('Crear token')}</button>
+      <button class="btn small" type="button" data-acc-cancel>${t('Cancelar')}</button></form>`
+  }
+
+  function draw() {
+    const apps = data.devices.filter((d) => d.kind === 'app')
+    const browsers = data.devices.filter((d) => d.kind !== 'app')
+    const section = (kind, title, hint, list, addLabel) => `
+      <section class="acc-sec">
+        <header><h3>${title}</h3>
+          ${flow?.kind === kind ? '' : `<button class="btn small" type="button" data-acc-add="${kind}">${icon('plus')}${addLabel}</button>`}</header>
+        ${flow?.kind === kind && flow.step === 'name' ? newForm(kind) : ''}
+        ${flow?.kind === kind && flow.code ? pairBox() : ''}
+        ${flow?.kind === kind && flow.token ? tokenBox() : ''}
+        ${list.length ? list.map(row).join('') : `<p class="acc-empty">${hint}</p>`}
+      </section>`
+    body.innerHTML = `
+      ${data.pushReady ? '' : `<div class="note">${t('Los avisos de K-Mail no pueden salir: falta la clave de Firebase en el VPS (<code>/etc/projectai/fcm.json</code>, de root y grupo maddy).')}</div>`}
+      ${section('pair', t('Móviles · K-Mail'), t('Ningún móvil emparejado.'), apps, t('Emparejar móvil'))}
+      ${section('token', t('Navegadores · extensión KobaNet'), t('Ningún navegador con token propio.'), browsers, t('Nuevo token'))}
+      ${data.legacy.exists ? `<label class="switch-row acc-legacy">
+        <div><b>${t('Token antiguo de la extensión')}</b><small>${t('El primero, el de <code>mailapi.conf</code> (<code>kobanet-token</code>). Cuando todos tus navegadores usen uno propio, apágalo.')}</small></div>
+        <input type="checkbox" class="switch" data-acc-legacy ${data.legacy.enabled ? 'checked' : ''}></label>` : ''}
+      <a class="acc-dl" href="${esc(appUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar K-Mail para Android')}<small>${esc(mailHost())}/app</small></span></a>`
+    wire()
+  }
+
+  function wire() {
+    body.querySelectorAll('[data-acc-add]').forEach((b) => (b.onclick = () => { stopPoll(); flow = { kind: b.dataset.accAdd, step: 'name' }; draw(); $('[data-acc-new] input', body)?.select() }))
+    body.querySelectorAll('[data-acc-cancel]').forEach((b) => (b.onclick = () => { flow = null; draw() }))
+    body.querySelectorAll('[data-acc-done]').forEach((b) => (b.onclick = () => { flow = null; draw() }))
+    body.querySelectorAll('[data-acc-copy]').forEach((b) => b.addEventListener('click', () => copyText(b, b.dataset.accCopy)))
+    const create = $('[data-acc-new]', body)
+    if (create) create.onsubmit = async (e) => {
+      e.preventDefault()
+      const kind = create.dataset.accNew
+      const name = create.elements.namedItem('name').value
+      try {
+        const r = await api(`api/mail/${kind}`, { method: 'POST', body: { name } })
+        flow = kind === 'pair' ? { kind, code: r.code, until: r.until, id: r.id } : { kind, token: r.token, id: r.id }
+        await load()
+        if (kind === 'pair') watchPairing()
+      } catch (err) {
+        toast('error', t('No se pudo crear'), err.message)
+      }
+    }
+    const rename = $('[data-acc-rename]', body)
+    if (rename) {
+      rename.elements.namedItem('name').select()
+      rename.onsubmit = async (e) => {
+        e.preventDefault()
+        try {
+          await api('api/mail/rename', { method: 'POST', body: { id: flow.id, name: rename.elements.namedItem('name').value } })
+        } catch (err) {
+          toast('error', t('No se pudo cambiar'), err.message)
+        }
+        flow = null
+        load()
+      }
+      rename.elements.namedItem('name').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); flow = null; draw() } })
+    }
+    body.querySelectorAll('.acc-row').forEach((r) => {
+      const id = Number(r.dataset.accId)
+      const d = data.devices.find((x) => x.id === id)
+      const name = $('[data-acc-name]', r)
+      if (name) name.onclick = () => { stopPoll(); flow = { kind: 'name', id }; draw() }
+      const test = $('[data-acc-test]', r)
+      if (test) test.onclick = async () => {
+        test.disabled = true
+        try {
+          await api('api/mail/test', { method: 'POST', body: { id } })
+          toast('ok', t('Aviso enviado'), t('Debería llegar a «{0}» en unos segundos', d.name))
+        } catch (err) {
+          toast('error', t('No se pudo enviar'), err.message)
+        } finally {
+          test.disabled = false
+        }
+      }
+      // -- Quitar: a second click confirms (the button turns red with «¿Seguro?»)
+      const remove = $('[data-acc-remove]', r)
+      remove.onclick = async () => {
+        if (!d.pending && !remove.classList.contains('confirm')) {
+          remove.classList.add('confirm')
+          remove.innerHTML = `<span>${t('¿Quitar?')}</span>`
+          setTimeout(() => { if (remove.isConnected) { remove.classList.remove('confirm'); remove.innerHTML = icon('trash') } }, 3500)
+          return
+        }
+        try {
+          await api('api/mail/remove', { method: 'POST', body: { id } })
+          if (flow?.id === id) { flow = null; stopPoll() }
+          if (!d.pending) toast('ok', t('Acceso quitado'), t('«{0}» ya no puede entrar', d.name))
+        } catch (err) {
+          toast('error', t('No se pudo quitar'), err.message)
+        }
+        load()
+      }
+    })
+    const legacy = $('[data-acc-legacy]', body)
+    if (legacy) legacy.onchange = async () => {
+      try {
+        await api('api/mail/legacy', { method: 'POST', body: { enabled: legacy.checked } })
+        toast('ok', legacy.checked ? t('Token antiguo activo') : t('Token antiguo apagado'))
+      } catch (err) {
+        legacy.checked = !legacy.checked
+        toast('error', t('No se pudo cambiar'), err.message)
+      }
+    }
+  }
+
+  // -- While a code is shown: the countdown, and every 3 s whether the phone used it
+  function watchPairing() {
+    stopPoll()
+    let tick = 0
+    poll = setInterval(async () => {
+      if (!flow?.code) return stopPoll()
+      const left = $('[data-acc-left]', body)
+      const secs = Math.max(0, flow.until - Date.now() / 1000)
+      if (left) left.textContent = secs ? t('Caduca en {0}', `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`) : t('Caducado: crea otro')
+      if (++tick % 3) return
+      try {
+        const next = await api('api/mail/devices')
+        const mine = next.devices.find((d) => d.id === flow.id)
+        if (mine && !mine.pending) {
+          toast('ok', t('Móvil emparejado'), mine.name)
+          flow = null
+          stopPoll()
+          data = next
+          draw()
+        } else if (!mine || !secs) {
+          stopPoll()
+          flow = null
+          data = next
+          draw()
+        }
+      } catch { /* the next tick tries again */ }
+    }, 1000)
+  }
+
+  load()
+}
+
 // -- Export / import the services (a JSON file), as KobaWeb's Exportar / Importar.
 const EXPORT_KEYS = ['id', 'name', 'kind', 'icon', 'category', 'url', 'target', 'host', 'port', 'tls', 'mode', 'slug', 'strip', 'auth', 'open',
   'startPath', 'openWs', 'stream', 'compress', 'manual', 'caddy', 'openCmd', 'closeCmd']
@@ -1577,6 +1820,8 @@ function setupChrome() {
   $('#importBtn').onclick = importServices
   $('#kdBtn').innerHTML = `${icon('link')}<span>K-Desktop</span>`
   $('#kdBtn').onclick = kdesktopSheet
+  $('#accessBtn').hidden = false
+  $('#accessBtn').onclick = accessSheet
   // -- ES / EN, as in KobaWeb.
   $('#langSw').addEventListener('click', (e) => {
     const b = e.target.closest('[data-lang]')
@@ -1593,6 +1838,9 @@ function applyTexts() {
   $('#editToggle').innerHTML = `${icon('edit')}<span>${t('Hecho')}</span>`
   $('#editToggle').setAttribute('aria-label', editing ? t('Terminar') : t('Editar servicios'))
   $('#editToggle').title = editing ? t('Terminar') : t('Editar')
+  $('#accessBtn').innerHTML = icon('key')
+  $('#accessBtn').title = t('Accesos al correo')
+  $('#accessBtn').setAttribute('aria-label', t('Accesos al correo'))
   $('#wakeLinkBtn').innerHTML = `${icon('power')}<span>${t('Encender desde K-Desktop')}</span>`
   $('#wakeLinkBtn').title = t('Encender desde K-Desktop')
   $('#reloadBtn').innerHTML = `${icon('refresh')}<span>${t('Recargar Caddy')}</span>`

@@ -140,9 +140,26 @@ extensión, rojo si algo falla (o el VPS no responde en 15 minutos) y amarillo s
 gastado cada día del ciclo, con lo que apunta el VPS ([RASPBERRY](RASPBERRY.md)), dice a qué ritmo vas (y, si es el
 caso, qué día te quedarías sin datos) y lo compara con el ciclo anterior.
 
-Si usas otro dominio, cambia el servidor en las opciones: Chrome pide permiso para él. **Cambiar el token** (por
-ejemplo si lo has pegado donde no debías): `kobanet-token nuevo` crea otro y lo muestra; el anterior deja de servir
-en todos los navegadores, así que pega el nuevo en cada uno.
+Si usas otro dominio, cambia el servidor en las opciones: Chrome pide permiso para él.
+
+**La app K-Mail** (Android, carpeta `app` del repositorio, [su README](../app/README.md)): lo mismo en el móvil, con un
+aviso al momento por cada correo nuevo aunque la app esté cerrada. Se descarga desde el móvil en
+`https://mail.tudominio.net/app`. Los avisos salen del VPS por Firebase: hace falta un proyecto de Firebase con la app
+Android `net.kobayashi82.mail` y su clave de cuenta de servicio en el VPS como `/etc/projectai/fcm.json` (de root, grupo
+maddy, permisos 640; `install.sh` los corrige si ya existe). Sin ella todo funciona menos los avisos.
+
+**Los accesos** (quién puede usar `https://mail.tudominio.net/api/`): en la página de KobaNet, el botón de la llave
+(**Accesos al correo**). Cada móvil y cada navegador tiene su propio token: quitar uno no afecta a los demás.
+
+- **Emparejar un móvil:** *Emparejar móvil* → nombre → sale un código de 6 cifras (10 minutos, un solo uso) que se
+  escribe en K-Mail. El panel avisa cuando el móvil lo ha usado. Con la campana se le manda un aviso de prueba.
+- **Un navegador nuevo:** *Nuevo token* → nombre → el token se ve solo esa vez: pégalo en las opciones de la extensión.
+- **Quitar:** la papelera de cada fila (pide confirmación). Ese móvil o navegador deja de entrar al momento.
+- **El token antiguo** (`TOKEN` en `/etc/maddy/mailapi.conf`, el que da `kobanet-token`): el que usaba la extensión
+  antes de que hubiera accesos. Cuando todos tus navegadores tengan el suyo, apágalo con su interruptor.
+
+Lo mismo desde la consola del VPS: `kobanet-token emparejar Móvil` (código), `kobanet-token dispositivos` (lista),
+`kobanet-token quitar N`, y `kobanet-token nuevo` para cambiar el token antiguo.
 
 ## 7. Comprobar
 
@@ -187,6 +204,8 @@ Después borra el buzón viejo; el alias se queda para que no se pierda lo que l
 | DKIM o DMARC en FAIL | Faltan los CNAME `brevo1/brevo2._domainkey`, o el dominio no está «Autentificado» en Brevo. |
 | El SPF desapareció de Namecheap | Se añadió antes de cambiar *Mail Settings* a Custom MX. Añádelo otra vez. |
 | Webmail en blanco o error 502 | `doas rc-service php-fpm84 restart`. |
+| K-Mail: no llegan los avisos | En *Accesos*, la fila del móvil debe decir «Avisos activos»: si no, abre la app una vez con conexión. Prueba la campana. En un Xiaomi: *Inicio automático* y batería *Sin restricciones*. Errores: `doas grep push /var/log/messages`. |
+| Accesos: «No responde la API del correo» | `doas rc-service projectai-mailapi restart` (crea la carpeta de su socket, `/run/projectai-mailapi`). |
 | Webmail: «Error de autenticación» con la contraseña buena | Te ha baneado fail2ban: `doas fail2ban-client set snappymail unbanip <tu IP>`. |
 
 ## Anexo: la zona DNS de kobayashi82.net

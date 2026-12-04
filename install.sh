@@ -803,6 +803,11 @@ EOF
     # -- The rules that find codes and links in a mail (shared by the Telegram notices and the API below).
     install -d -m 755 /usr/local/lib/projectai
     install -m 644 config/notify/projectai_mailtext.py /usr/local/lib/projectai/projectai_mailtext.py
+    # -- The K-Mail app's notices through Firebase (shared by projectai-mailwatch and the API's test notice). Its key,
+    # -- /etc/projectai/fcm.json, is put there by hand (CORREO.md, «App K-Mail»): readable by maddy too.
+    apk add -q py3-cryptography
+    install -m 644 config/notify/projectai_push.py /usr/local/lib/projectai/projectai_push.py
+    if [ -f /etc/projectai/fcm.json ]; then chown root:maddy /etc/projectai/fcm.json; chmod 640 /etc/projectai/fcm.json; fi
 
     # -- The mailbox, read-only, for the «KobaNet» extension (Correo): https://mail.<domain>/api/ with its own token.
     # -- mailapi.conf keeps its token and account; the first time, the account is your mailbox (or the first one).
@@ -822,9 +827,12 @@ EOF
     install -m 755 config/maddy/kobanet-token /usr/local/bin/kobanet-token
     rm -f /usr/local/bin/correo-token  # its old name
     install -m 755 openrc/projectai-mailapi /etc/init.d/projectai-mailapi
+    # -- https://mail.<domain>/app: K-Mail's download page (the APK itself: app/compilar.ps1 -Publicar from the PC)
+    install -d -m 755 /var/www/k-mail
+    install -m 644 config/k-mail/index.html config/k-mail/icon.svg /var/www/k-mail/
     rc-update add projectai-mailapi default >/dev/null 2>&1 || true
     if rc-service projectai-mailapi restart >/dev/null 2>&1 || rc-service projectai-mailapi start >/dev/null 2>&1; then
-        ok "API del correo para la extensión (su token: kobanet-token)"
+        ok "API del correo para la extensión y K-Mail (accesos: página de KobaNet → Accesos, o kobanet-token)"
     else
         warn "No arranca projectai-mailapi (mira /var/log/projectai/mailapi.log)"
     fi

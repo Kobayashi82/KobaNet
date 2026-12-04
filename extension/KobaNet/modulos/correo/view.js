@@ -29,7 +29,7 @@ export async function card(open) {
 
 async function fillCard(body, count, open) {
 	if (!settings.token) {
-		body.replaceChildren(el('p', { class: 'muted' }, 'Falta el token del VPS: ponlo en las opciones (en el VPS: kobanet-token).'))
+		body.replaceChildren(el('p', { class: 'muted' }, 'Falta el token del VPS: ponlo en las opciones (se crea en la página de KobaNet → Accesos).'))
 		return
 	}
 	try {

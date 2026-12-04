@@ -19,10 +19,11 @@
 #   POST /api/push  {"token": "<FCM token>"}          where this device gets its push notices ("" = none)
 #   GET /api/device                                   this device: name, whether it gets push notices
 #
-# Tokens: TOKEN in mailapi.conf (the browser extension's) or a device token (the Android app's). A device is paired
-# with a short code made on the VPS («kobanet-token emparejar Móvil», valid 10 minutes, one use): the app swaps it for
-# its own token, which can be taken away alone («kobanet-token quitar N»). Devices live in DEVICES (only token hashes);
-# projectai-mailwatch reads their FCM tokens to send the push notices and drops the ones Firebase says are dead.
+# Tokens: each device has its own, kept in DEVICES (only their hashes): phones (the K-Mail app) pair with a 6-digit
+# code, browsers (the KobaNet extension) get a token shown once. Both are made and taken away in the KobaNet page →
+# Accesos (through the admin socket, below) or with kobanet-token on the VPS. TOKEN in mailapi.conf, the extension's
+# first one, still works unless switched off there. projectai-mailwatch reads the phones' FCM tokens to send the
+# push notices and drops the ones Firebase says are dead.
 #   projectai-mailapi device pair NAME | list | remove ID    what kobanet-token runs (as root)
 #   GET /api/orange                                   the home router's mobile data (Orange module), see below
 #   GET /api/orange/history                           the router's last reading of each day (for the daily chart)
@@ -348,6 +349,11 @@ def devices_db():
     con.execute("CREATE TABLE IF NOT EXISTS devices (id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
                 "token TEXT UNIQUE, pair TEXT, pair_until INTEGER, created INTEGER NOT NULL, seen INTEGER, "
                 "fcm TEXT, fcm_at INTEGER)")
+    con.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
+    # -- «kind» came later (phones and browsers): devices from before are phones
+    if "kind" not in [c[1] for c in con.execute("PRAGMA table_info(devices)")]:
+        con.execute("ALTER TABLE devices ADD COLUMN kind TEXT NOT NULL DEFAULT 'app'")
+        con.commit()
     return con
 
 
@@ -408,6 +414,220 @@ def device_info(device):
     return {"id": row[0], "name": row[1], "created": row[2], "push": bool(row[3])} if row else None
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Admin: the «Accesos» panel of the KobaNet page (the hub) manages the devices through a local socket
+# ---------------------------------------------------------------------------------------------------------------------
+# ADMIN_SOCKET is in a folder only maddy and the hub's user (projectai) can enter (openrc start_pre): the permission
+# of that folder is the whole authentication, so this is never published by Caddy. The hub is behind Authelia.
+#   GET  /devices                       the devices (phones and browsers), pairings waiting, the old token, push ready?
+#   POST /pair     {"name"}             a 6-digit code for the K-Mail app (PAIR_MINUTES, one use)
+#   POST /token    {"name"}             a token for a browser (the KobaNet extension), shown only this once
+#   POST /rename   {"id", "name"}
+#   POST /remove   {"id"}               its token stops working at once (a phone gets no more notices)
+#   POST /legacy   {"enabled"}          TOKEN in mailapi.conf (the extension's first one) allowed or not
+#   POST /test     {"id"}               a test notice to that phone
+ADMIN_SOCKET = os.environ.get("MAILAPI_ADMIN", "/run/projectai-mailapi/admin.sock")
+KINDS = ("app", "extension")
+
+
+def legacy_enabled(con=None):
+    own = con is None
+    con = con or devices_db()
+    try:
+        row = con.execute("SELECT value FROM settings WHERE key = 'legacy'").fetchone()
+        return not row or row[0] != "off"
+    finally:
+        if own:
+            con.close()
+
+
+def admin_list():
+    import projectai_push
+    con = devices_db()
+    try:
+        con.execute("DELETE FROM devices WHERE token IS NULL AND pair_until < ?", (int(time.time()),))
+        con.commit()
+        rows = con.execute("SELECT id, name, kind, created, seen, fcm IS NOT NULL, token IS NOT NULL, pair_until "
+                           "FROM devices ORDER BY id").fetchall()
+        legacy = legacy_enabled(con)
+    finally:
+        con.close()
+    return {
+        "devices": [{"id": i, "name": n, "kind": k or "app", "created": c, "seen": s, "push": bool(p),
+                     "pending": not t, "until": u if not t else None} for i, n, k, c, s, p, t, u in rows],
+        "legacy": {"exists": bool(settings().get("TOKEN")), "enabled": legacy},
+        "pushReady": projectai_push.available() and os.access(projectai_push.FCM_KEY, os.R_OK),
+        "now": int(time.time()),
+    }
+
+
+def clean_name(value, fallback):
+    name = re.sub(r"\s+", " ", str(value or "")).strip()[:60]
+    return name or fallback
+
+
+def admin_pair(body):
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    until = int(time.time()) + PAIR_MINUTES * 60
+    con = devices_db()
+    try:
+        cur = con.execute("INSERT INTO devices (name, kind, pair, pair_until, created) VALUES (?, 'app', ?, ?, ?)",
+                          (clean_name(body.get("name"), "Móvil"), sha(code), until, int(time.time())))
+        con.commit()
+        return {"id": cur.lastrowid, "code": code, "until": until}
+    finally:
+        con.close()
+
+
+def admin_token(body):
+    token = secrets.token_hex(32)
+    con = devices_db()
+    try:
+        cur = con.execute("INSERT INTO devices (name, kind, token, created) VALUES (?, 'extension', ?, ?)",
+                          (clean_name(body.get("name"), "Navegador"), sha(token), int(time.time())))
+        con.commit()
+        log(f"device {cur.lastrowid} (browser) created from the KobaNet page")
+        return {"id": cur.lastrowid, "token": token}
+    finally:
+        con.close()
+
+
+def admin_rename(body):
+    con = devices_db()
+    try:
+        done = con.execute("UPDATE devices SET name = ? WHERE id = ?",
+                           (clean_name(body.get("name"), "Sin nombre"), int(body.get("id", 0)))).rowcount
+        con.commit()
+        return {"ok": bool(done)}
+    finally:
+        con.close()
+
+
+def admin_remove(body):
+    con = devices_db()
+    try:
+        done = con.execute("DELETE FROM devices WHERE id = ?", (int(body.get("id", 0)),)).rowcount
+        con.commit()
+        if done:
+            log(f"device {body.get('id')} removed from the KobaNet page")
+        return {"ok": bool(done)}
+    finally:
+        con.close()
+
+
+def admin_legacy(body):
+    con = devices_db()
+    try:
+        con.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('legacy', ?)",
+                    ("on" if body.get("enabled") else "off",))
+        con.commit()
+        return {"enabled": bool(body.get("enabled"))}
+    finally:
+        con.close()
+
+
+def admin_test(body):
+    import projectai_push
+    con = devices_db()
+    try:
+        row = con.execute("SELECT id, fcm FROM devices WHERE id = ? AND token IS NOT NULL",
+                          (int(body.get("id", 0)),)).fetchone()
+    finally:
+        con.close()
+    if not row:
+        raise LookupError("Ese dispositivo ya no está.")
+    if not row[1]:
+        raise LookupError("Ese móvil aún no ha registrado sus avisos: abre K-Mail una vez con conexión.")
+    if not projectai_push.available():
+        raise LookupError("Falta la clave de Firebase en el VPS (/etc/projectai/fcm.json).")
+    try:
+        result = projectai_push.send(row[1], "K-Mail", "Aviso de prueba desde KobaNet ✔", {"test": "1"}, "test")
+    except projectai_push.PushError as err:
+        raise LookupError(f"Firebase no lo aceptó: {err}") from err
+    if result == "dead":
+        set_push(row[0], {})
+        raise LookupError("Firebase dice que ese móvil ya no existe para él (¿desinstalada?). Se ha olvidado su aviso.")
+    return {"ok": True}
+
+
+ADMIN_ROUTES = {
+    ("GET", "/devices"): lambda body: admin_list(),
+    ("POST", "/pair"): admin_pair,
+    ("POST", "/token"): admin_token,
+    ("POST", "/rename"): admin_rename,
+    ("POST", "/remove"): admin_remove,
+    ("POST", "/legacy"): admin_legacy,
+    ("POST", "/test"): admin_test,
+}
+
+
+class AdminHandler(http.server.BaseHTTPRequestHandler):
+    server_version = "projectai-mailapi-admin"
+    sys_version = ""
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def address_string(self):
+        return "admin"
+
+    def reply(self, status, body):
+        data = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def handle_admin(self, method):
+        route = ADMIN_ROUTES.get((method, urllib.parse.urlsplit(self.path).path.rstrip("/")))
+        if not route:
+            return self.reply(404, {"error": "No existe."})
+        body = {}
+        if method == "POST":
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(size).decode() or "{}") if 0 < size <= 16384 else {}
+            except (ValueError, UnicodeDecodeError):
+                return self.reply(400, {"error": "JSON no válido."})
+            if not isinstance(body, dict):
+                body = {}
+        try:
+            return self.reply(200, route(body))
+        except LookupError as err:
+            return self.reply(422, {"error": str(err)})
+        except (ValueError, TypeError) as err:
+            return self.reply(400, {"error": str(err)})
+        except sqlite3.Error as err:
+            log(f"admin: {err}")
+            return self.reply(500, {"error": str(err)})
+
+    def do_GET(self):
+        self.handle_admin("GET")
+
+    def do_POST(self):
+        self.handle_admin("POST")
+
+
+class AdminServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+
+
+def admin_serve():
+    try:
+        os.unlink(ADMIN_SOCKET)
+    except FileNotFoundError:
+        pass
+    try:
+        server = AdminServer(ADMIN_SOCKET, AdminHandler)
+    except OSError as err:  # folder missing (an old openrc script): the API works, the panel doesn't
+        log(f"admin socket {ADMIN_SOCKET}: {err}")
+        return
+    os.chmod(ADMIN_SOCKET, 0o666)  # who gets in is decided by the folder (maddy:projectai 0750)
+    log(f"admin on {ADMIN_SOCKET}")
+    server.serve_forever()
+
+
 def device_cli(args):
     """projectai-mailapi device pair NAME | list | remove ID — kobanet-token runs it as root; the file stays maddy's."""
     con = devices_db()
@@ -421,10 +641,13 @@ def device_cli(args):
         elif what == "list":
             # -- Pairings never used are cleared once expired.
             con.execute("DELETE FROM devices WHERE token IS NULL AND pair_until < ?", (int(time.time()),))
-            for did, name, created, seen, fcm, token in con.execute(
-                    "SELECT id, name, created, seen, fcm IS NOT NULL, token IS NOT NULL FROM devices ORDER BY id"):
+            for did, name, kind, created, seen, fcm, token in con.execute(
+                    "SELECT id, name, kind, created, seen, fcm IS NOT NULL, token IS NOT NULL FROM devices ORDER BY id"):
                 day = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t)) if t else "nunca"
-                state = ("avisos sí" if fcm else "avisos no") if token else "esperando código"
+                if kind == "extension":
+                    state = "navegador"
+                else:
+                    state = ("móvil, avisos sí" if fcm else "móvil, avisos no") if token else "esperando código"
                 print(f"{did:>3}  {name:<24} alta {day(created)}  última vez {day(seen)}  {state}")
         elif what == "remove" and len(args) > 1 and args[1].isdigit():
             gone = con.execute("DELETE FROM devices WHERE id = ?", (int(args[1]),)).rowcount
@@ -671,6 +894,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.busy():
             return "busy", None
         token = conf.get("TOKEN", "")
+        try:
+            if token and not legacy_enabled():  # switched off in the KobaNet page → Accesos
+                token = ""
+        except sqlite3.Error:
+            pass
         sent = self.headers.get("Authorization", "")
         sent = sent[7:].strip() if sent.startswith("Bearer ") else ""
         if token and sent and hmac.compare_digest(sent.encode(), token.encode()):
@@ -808,6 +1036,7 @@ def main():
         sys.exit(device_cli(sys.argv[2:]))
     syslog.openlog("projectai-mailapi")
     log(f"listening on {LISTEN[0]}:{LISTEN[1]}")
+    threading.Thread(target=admin_serve, daemon=True).start()
     threading.Thread(target=orange_watch, daemon=True).start()
     Server(LISTEN, Handler).serve_forever()
 

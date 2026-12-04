@@ -67,10 +67,20 @@ www.{$DOMAIN} {
 # With WEBMAIL=yes it also serves SnappyMail there (no Authelia: its own login, with fail2ban).
 mail.{$DOMAIN} {
 	import security_headers
-	# -- /api/: the mailbox, read-only, for the «KobaNet» extension (Correo) (projectai-mailapi, its own token).
+	# -- /api/: the mailbox for the «KobaNet» extension (Correo) and the K-Mail app (projectai-mailapi, their own tokens).
 	handle /api/* {
 		encode zstd gzip
 		reverse_proxy 127.0.0.1:4010
+	}
+	# -- /app: K-Mail (the Android app) to download: a page and the APK (app/README.md; app/compilar.ps1 -Publicar).
+	# -- Public: without a pairing code (KobaNet page → Accesos) the app can't open anything.
+	redir /app /app/
+	handle_path /app/* {
+		root * /var/www/k-mail
+		@apk path *.apk
+		header @apk Content-Type application/vnd.android.package-archive
+		header @apk Cache-Control no-cache
+		file_server
 	}
 	# @webmail:begin
 	request_body {
