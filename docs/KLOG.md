@@ -62,11 +62,12 @@ había en `/var/lib/klog/before-restore-….json`).
 | Actualizar el programa | Lo de abajo (solo K-Log), o el instalador entero ([INSTALAR](INSTALAR.md), *Día a día*), que también lo actualiza |
 
 **Actualizar solo K-Log.** Haz push de KobaNet en el Gitea de casa; el espejo lo copia al del VPS al momento
-([GITEA](GITEA.md)). Después, en el VPS (usa la copia de KobaNet de `/root/KobaNet`, hace lo mismo que `install.sh` y no
-toca `/var/lib/klog`):
+([GITEA](GITEA.md)). Después, en el VPS (usa tu copia de KobaNet, `~/KobaNet` como en [INSTALAR](INSTALAR.md), *Día a día*;
+hace lo mismo que `install.sh` y no toca `/var/lib/klog`):
 
 ```sh
-doas sh -c "cd /root/KobaNet && git pull -q && rm -rf /opt/klog.new && install -d -m 755 /opt/klog.new \
+cd ~/KobaNet && git pull -q
+doas sh -c "rm -rf /opt/klog.new && install -d -m 755 /opt/klog.new \
   && cp -R log/src log/public log/package.json /opt/klog.new/ && chown -R root:root /opt/klog.new \
   && chmod -R a+rX,go-w /opt/klog.new && rm -rf /opt/klog && mv /opt/klog.new /opt/klog && rc-service klog restart"
 ```

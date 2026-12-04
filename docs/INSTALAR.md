@@ -117,10 +117,15 @@ Si es una web, mejor añadirla como servicio en la página: así va con HTTPS y 
 
 ## Día a día
 
-Actualizar necesita la copia de KobaNet en `/root/KobaNet`; si ya no está, vuelve a ponerla como en el paso de arriba.
+Para actualizar hace falta una copia de KobaNet en tu usuario, `~/KobaNet` (la de la instalación, en `/root`, puede
+quedarse o borrarse). Si no está:
 
 ```sh
-doas sh -c 'cd /root/KobaNet && git pull && ./install.sh'   # actualizar
+git clone https://gitea.kobayashi82.net/Kobayashi82/KobaNet.git ~/KobaNet   # una vez
+```
+
+```sh
+cd ~/KobaNet && git pull && doas ./install.sh   # actualizar
 doas rc-status                                  # cómo están los servicios
 tail -f /var/log/projectai/hub.log              # registros: hub.log, caddy.log, authelia.log
 doas ./scripts/wg-peer.sh portatil 10.0.0.4     # otra máquina en el túnel

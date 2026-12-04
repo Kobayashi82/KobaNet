@@ -82,6 +82,8 @@ Register-ScheduledTask -TaskPath '\KobaNet\' -TaskName 'Copia del VPS' -Action $
 
    Te enseña de cuándo es la copia y pide confirmación. Después lo reinstala todo con los datos de la copia (solo te
    pide la contraseña de tu usuario) y lo arranca.
+
+   Para el día a día, clona después KobaNet en tu usuario (`~/KobaNet`, [INSTALAR](INSTALAR.md), *Día a día*).
 5. **Antes de cerrar la sesión de root**, comprueba en otra ventana que entras con `ssh VPS` (cambia la IP en
    `~/.ssh/config` si la usabas).
 6. **Fuera del VPS:** añade la IP nueva en Brevo (*IP autorizadas*) y abre el cortafuegos de Clouding. El PC y la
