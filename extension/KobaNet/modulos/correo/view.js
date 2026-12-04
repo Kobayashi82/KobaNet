@@ -1,7 +1,7 @@
 // KobaNet · Correo, en la ventana: la tarjeta del Inicio y la vista completa (pestañas de carpetas, lista y el correo
 // abierto). Abrir un correo lo marca como leído si así está en las opciones.
 import { ICONS, el, icon, status } from '../../lib.js'
-import { hasRemoteImages, hostOf, messageFrame, plainText, size } from '../../compartido/correo.js'
+import { hasRemoteImages, hostOf, messageFrame, plainText, size } from '../../shared/correo.js'
 import { api, countsInBadge, folderLabel, getSettings, sender, sortFolders, when } from './core.js'
 
 const PAGE = 40

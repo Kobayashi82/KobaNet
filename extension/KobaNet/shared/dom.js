@@ -1,6 +1,6 @@
-// KobaNet · compartido: construir la página sin innerHTML (lo que viene de fuera siempre como texto) y los iconos de la
-// casa. Lo usan la extensión (extension/KobaNet) y la app K-Mail (app/). El original está en compartido/; las copias
-// las pone scripts/compartir.mjs: no las edites allí.
+// KobaNet · shared: construir la página sin innerHTML (lo que viene de fuera siempre como texto) y los iconos de la
+// casa. Lo usan la extensión (extension/KobaNet) y la app K-Mail (app/). El original está en shared/; las copias
+// las pone scripts/share.mjs: no las edites allí.
 
 export function el(tag, attrs = {}, ...children) {
 	const node = document.createElement(tag)

@@ -5,7 +5,7 @@
   "description": "K-Mail: el correo del VPS en Android (KobaNet). Ver app/README.md",
   "type": "module",
   "scripts": {
-    "build": "node ../scripts/compartir.mjs && esbuild src/main.js --bundle --format=esm --target=chrome90 --outfile=www/app.js",
+    "build": "node ../scripts/share.mjs && esbuild src/main.js --bundle --format=esm --target=chrome90 --outfile=www/app.js",
     "sync": "npm run build && cap sync android",
     "apk": "npm run sync && cd android && gradlew.bat assembleRelease"
   },

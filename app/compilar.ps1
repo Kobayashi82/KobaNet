@@ -8,7 +8,7 @@ if (-not $env:JAVA_HOME -or -not $env:ANDROID_HOME) { throw 'Faltan JAVA_HOME o 
 if (-not (Test-Path android\keystore.properties)) { throw 'Falta android\keystore.properties (la firma, en Vaultwarden)' }
 if (-not (Test-Path android\app\google-services.json)) { throw 'Falta android\app\google-services.json (Firebase)' }
 
-Write-Host '== 1/2 La página (compartido + esbuild) y Capacitor ==' -ForegroundColor Cyan
+Write-Host '== 1/2 La página (shared + esbuild) y Capacitor ==' -ForegroundColor Cyan
 npm run sync
 if ($LASTEXITCODE) { throw 'Falló npm run sync' }
 

@@ -1,4 +1,4 @@
 node_modules/
 www/app.js
-src/compartido/
+src/shared/
 dist/

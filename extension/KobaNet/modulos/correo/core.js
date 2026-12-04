@@ -1,6 +1,6 @@
 // KobaNet · Correo: ajustes y llamadas a la API del VPS (projectai-mailapi, https://mail.<dominio>/api/).
 // El token nunca sale de este navegador salvo hacia tu servidor.
-import { request } from '../../compartido/correo.js'
+import { request } from '../../shared/correo.js'
 import { loadSettings, loadVps, saveSettings } from '../../lib.js'
 
 export const KEY = 'correo.settings'
@@ -24,11 +24,11 @@ export async function getSettings() {
 }
 export const setSettings = (changes) => saveSettings(KEY, DEFAULTS, changes)
 
-// -- Una llamada a la API (compartido/correo.js), con el aviso de las opciones si falta el token
+// -- Una llamada a la API (shared/correo.js), con el aviso de las opciones si falta el token
 export async function api(path, settings, method = 'GET') {
 	const s = settings || (await getSettings())
 	if (!s.token) throw new Error('Falta el token del VPS: ponlo en las opciones (en el VPS: kobanet-token).')
 	return request(s, path, method)
 }
 
-export { countsInBadge, folderLabel, sender, sortFolders, when } from '../../compartido/correo.js'
+export { countsInBadge, folderLabel, sender, sortFolders, when } from '../../shared/correo.js'

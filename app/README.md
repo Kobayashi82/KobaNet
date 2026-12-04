@@ -4,7 +4,7 @@ El correo del VPS en Android: leer, buscar, marcar como no leído, mover y borra
 correo nuevo (también con la app cerrada). No redacta ni envía: para eso está SnappyMail.
 
 - **Página**: `www/` (HTML y CSS) y `src/` (JS, se empaqueta con esbuild en `www/app.js`). Lo común con la extensión
-  KobaNet está en `../compartido/` y se copia a `src/compartido/` al compilar (`scripts/compartir.mjs`).
+  KobaNet está en `../shared/` y se copia a `src/shared/` al compilar (`scripts/share.mjs`).
 - **Android**: `android/`, proyecto de Capacitor 9 (paquete `net.kobayashi82.mail`). Lo propio en Java es poco:
   `MainActivity.java` (abrir la ficha de K-Mail en los ajustes de Android).
 - **Servidor**: la API del correo del VPS (`projectai-mailapi`) y los avisos de `projectai-mailwatch`

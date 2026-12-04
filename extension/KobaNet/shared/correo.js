@@ -1,7 +1,7 @@
-// KobaNet · compartido: lo del correo que no depende de dónde se muestre. Lo usan la extensión (su módulo Correo) y la
+// KobaNet · shared: lo del correo que no depende de dónde se muestre. Lo usan la extensión (su módulo Correo) y la
 // app K-Mail: las llamadas a la API del VPS (projectai-mailapi, https://mail.<dominio>/api/), los nombres y el orden
-// de las carpetas, las fechas y el cuerpo del correo en un marco aislado. El original está en compartido/; las copias
-// las pone scripts/compartir.mjs: no las edites allí.
+// de las carpetas, las fechas y el cuerpo del correo en un marco aislado. El original está en shared/; las copias
+// las pone scripts/share.mjs: no las edites allí.
 import { el } from './dom.js'
 
 // -- Una llamada a la API con { server, token }. Los errores llegan con el texto del servidor («Token incorrecto.»…)

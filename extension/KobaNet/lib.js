@@ -49,8 +49,8 @@ export async function loadLinks() {
 	return (Array.isArray(links) ? links : DEFAULT_LINKS).map(({ name, url }) => ({ name, url }))
 }
 
-// -- Construir la página y los iconos: en compartido/dom.js (lo comparte con la app K-Mail)
-export { ICONS, el, icon } from './compartido/dom.js'
+// -- Construir la página y los iconos: en shared/dom.js (lo comparte con la app K-Mail)
+export { ICONS, el, icon } from './shared/dom.js'
 
 let statusTimer
 export function status(text, error = false) {

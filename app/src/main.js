@@ -1,16 +1,16 @@
 // K-Mail: el correo del VPS en Android. Habla con la misma API que la extensión (projectai-mailapi,
 // https://mail.<dominio>/api/) con un token propio de este móvil, que consigue emparejándose con un código de 6
-// cifras (en el VPS: kobanet-token emparejar Móvil). Lo común con la extensión está en compartido/ (lo copia
-// scripts/compartir.mjs al compilar). Los avisos llegan por Firebase (push.js).
+// cifras (en el VPS: kobanet-token emparejar Móvil). Lo común con la extensión está en shared/ (lo copia
+// scripts/share.mjs al compilar). Los avisos llegan por Firebase (push.js).
 import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { Clipboard } from '@capacitor/clipboard'
 import { registerPlugin } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
-import { ICONS, el, icon } from './compartido/dom.js'
+import { ICONS, el, icon } from './shared/dom.js'
 import {
 	countsInBadge, folderLabel, hasRemoteImages, hostOf, messageFrame, plainText, request, sender, size, sortFolders, when,
-} from './compartido/correo.js'
+} from './shared/correo.js'
 import { setupPush } from './push.js'
 
 // -- Lo poco nativo propio: abrir la ficha de K-Mail en los ajustes de Android (MainActivity.java)
