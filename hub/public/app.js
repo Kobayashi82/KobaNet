@@ -1424,25 +1424,38 @@ document.addEventListener('click', (e) => {
 
 // ── pictures: a card's or a section's (IGDB through K-Log, a file or an address) ──
 
-/** A bitmap → at most 1600 px wide, JPEG (a photo); keeps the upload small. */
-const photoToDataUrl = (file) => new Promise((resolve, reject) => {
-  const reader = new FileReader()
-  reader.onerror = () => reject(new Error(t('No se pudo leer el archivo')))
-  reader.onload = () => {
-    const img = new Image()
-    img.onerror = () => reject(new Error(t('Formato de imagen no soportado')))
-    img.onload = () => {
-      const k = Math.min(1, 1600 / img.width)
-      const c = document.createElement('canvas')
-      c.width = Math.round(img.width * k)
-      c.height = Math.round(img.height * k)
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-      resolve(c.toDataURL('image/jpeg', 0.86))
-    }
-    img.src = reader.result
+/** A picture → at most 1600 px wide, JPEG (a photo); keeps it small. */
+const PHOTO_W = 1600
+function photoData(img) {
+  const k = Math.min(1, PHOTO_W / img.width)
+  const c = document.createElement('canvas')
+  c.width = Math.round(img.width * k)
+  c.height = Math.round(img.height * k)
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+  return c.toDataURL('image/jpeg', 0.86)
+}
+const photoToDataUrl = async (file) => {
+  const img = await createImageBitmap(file).catch(() => { throw new Error(t('Formato de imagen no soportado')) })
+  return photoData(img)
+}
+/**
+ * A picture saved from an address (or IGDB) made as one from the PC, when it's bigger than that: the hub downloads it,
+ * the page shrinks it and saves the small one (the big one, unused, goes by itself).
+ */
+async function shrinkSaved(name) {
+  if (/\.(svg|ico|gif)$/i.test(name)) return name
+  try {
+    const blob = await (await fetch(`api/${name}`)).blob()
+    const img = await createImageBitmap(blob)
+    if (img.width <= PHOTO_W && blob.size <= 400 * 1024) return name
+    const data = photoData(img)
+    if (data.length * 0.75 >= blob.size) return name
+    const { icon: small } = await api('api/icons', { method: 'POST', body: { data, picture: true } })
+    return small
+  } catch {
+    return name // -- couldn't: the one downloaded stays
   }
-  reader.readAsDataURL(file)
-})
+}
 
 /** The picture chooser. Resolves with the saved picture («icons/…»), '' to remove it, or null (cancelled). */
 function pickPicture(start = '') {
@@ -1474,7 +1487,7 @@ function pickPicture(start = '') {
       err.textContent = ''
       try {
         const { icon: saved } = await api('api/icons', { method: 'POST', body: { ...body, picture: true } })
-        finish(saved)
+        finish(body.url ? await shrinkSaved(saved) : saved)
         close()
       } catch (e) {
         err.textContent = e.message

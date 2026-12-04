@@ -63,7 +63,8 @@ En el editor de una tarjeta o de una sección, **Elegir imagen**:
 
 - **Buscar en IGDB** (juegos): usa las claves de K-Log, así que hace falta K-Log con IGDB configurado. Salen sus
   imágenes panorámicas y sus carátulas.
-- **Subir imagen** (o pegarla con Ctrl+V), o **pegar su dirección**.
+- **Desde el PC** (o pegarla con Ctrl+V) o **desde una dirección**. Se guardan en el VPS; las grandes se reducen a
+  1600 px de ancho en JPG (también las de una dirección o de IGDB).
 - **Sin imagen:** la tarjeta lleva su icono sobre su propio color; la sección, un mosaico con sus iconos.
 
 ## Ajustes (la rueda)
