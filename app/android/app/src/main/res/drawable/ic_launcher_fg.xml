@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- K-Mail's envelope, dark on the blue background (as KobaNet's «K»). The 32-unit icon (config/k-mail/icon.svg)
+     on the 72 dp the launcher shows of the 108: ×2.25, +18. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.78" android:scaleY="0.78">
-        <path android:fillColor="#3D9BFF" android:pathData="M30,33h48a8,8 0,0 1,8 8v28a8,8 0,0 1,-8 8h-48a8,8 0,0 1,-8 -8v-28a8,8 0,0 1,8 -8z"/>
-        <path android:strokeColor="#0B2440" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round"
-            android:fillColor="#00000000" android:pathData="M25,38 L54,59 L83,38"/>
-    </group>
+    <path android:strokeColor="#000E1C" android:strokeWidth="5.85" android:strokeLineJoin="round" android:fillColor="#00000000"
+        android:pathData="M39.6,39.38h28.8a5.85,5.85 0,0 1,5.85 5.85v17.55a5.85,5.85 0,0 1,-5.85 5.85h-28.8a5.85,5.85 0,0 1,-5.85 -5.85v-17.55a5.85,5.85 0,0 1,5.85 -5.85z"/>
+    <path android:strokeColor="#000E1C" android:strokeWidth="5.85" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:fillColor="#00000000" android:pathData="M36.45,42.75 L54,55.8 L71.55,42.75"/>
 </vector>
