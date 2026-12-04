@@ -1126,7 +1126,7 @@ if [ "$FILEBROWSER" = yes ]; then
         [ -z "$(tail -c1 /etc/fstab)" ] || echo >> /etc/fstab
         echo "$img $mnt ext4 loop,nodev,nosuid,noexec,noatime,discard 0 0" >> /etc/fstab
     elif ! grep -q "^$img .*discard" /etc/fstab; then
-        sed -i "s#^($img $mnt ext4 [^ ]*)#,discard#" /etc/fstab
+        sed -i "s#^\($img $mnt ext4 [^ ]*\)#\1,discard#" /etc/fstab
         ! mountpoint -q "$mnt" || mount -o remount,discard "$mnt" || true
     fi
     mountpoint -q "$mnt" || mount "$mnt" || die "No se pudo montar $mnt"
