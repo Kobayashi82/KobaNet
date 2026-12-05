@@ -2556,7 +2556,7 @@ async function accessPanel(el) {
         <input type="checkbox" class="switch" data-acc-telegram ${data.telegram ? 'checked' : ''}></label>` : ''}
       <a class="acc-dl" href="${esc(androidUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar KobaNet para Android')}<small>${esc(extHost())}/android</small></span></a>
       <a class="acc-dl" href="${esc(appUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar K-Mail para Android')}<small>${esc(mailHost())}/app</small></span></a>
-      <a class="acc-dl" href="${esc(extUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar la extensión KobaNet para Chrome')}<small>${esc(extHost())}/extension</small></span></a>`
+      <a class="acc-dl" href="${esc(extUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar la extensión de Chrome')}<small>${esc(extHost())}/extension</small></span></a>`
     wire()
   }
 
