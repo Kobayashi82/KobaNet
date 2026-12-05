@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- KobaNet: la página de descarga de la app de Android en https://<dominio>/android (Caddy, bloque del dominio
+     principal; /var/www/kobanet-android). El APK, version.json, esta página y el icono los sube
+     android/compilar.ps1 -Publicar. android/README.md -->
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="dark">
+	<meta name="robots" content="noindex">
+	<title>KobaNet para Android · descargar</title>
+	<link rel="icon" href="icon.svg" type="image/svg+xml">
+	<style>
+		:root { --bg: #16181c; --panel: #1f2228; --line: #2c3038; --text: #e6e6e6; --muted: #9aa0a6; --accent: #3d9bff; --code: #f5b942; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Roboto, sans-serif; padding: 24px 18px; }
+		main { width: 100%; max-width: 440px; text-align: center; }
+		img { width: 96px; height: 96px; }
+		h1 { margin: 10px 0 2px; font-size: 30px; }
+		.sub { margin: 0 0 24px; color: var(--muted); }
+		.dl { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 16px; border-radius: 14px;
+			background: var(--accent); color: #fff; text-decoration: none; font-weight: 650; font-size: 18px; }
+		.dl svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+		.meta { margin: 10px 0 28px; color: var(--muted); font-size: 14px; min-height: 1.5em; }
+		ol { text-align: left; margin: 0; padding: 18px 18px 18px 38px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+		li { margin: 6px 0; color: var(--muted); font-size: 15px; }
+		li b { color: var(--text); }
+		code { font-family: ui-monospace, monospace; color: var(--code); font-size: 14px; }
+	</style>
+</head>
+<body>
+	<main>
+		<img src="icon.svg" alt="">
+		<h1>KobaNet</h1>
+		<p class="sub">Tu página de KobaNet como app de Android</p>
+		<a class="dl" href="KobaNet.apk" download="KobaNet.apk">
+			<svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Descargar el APK
+		</a>
+		<p class="meta" id="meta"></p>
+		<ol>
+			<li>Abre el APK descargado. Android pedirá <b>permitir instalar apps</b> desde el navegador.</li>
+			<li>Abre <b>KobaNet</b>: la primera vez sale el inicio de sesión de siempre, dentro de la app. Marca la casilla de <b>recordar</b> la sesión para no tener que volver a entrar en un mes.</li>
+			<li>Los servicios de tu dominio se abren dentro de la app; con <b>Atrás</b> vuelves a KobaNet.</li>
+		</ol>
+		<p class="meta">Para actualizarla, descarga el APK otra vez e instálalo encima: no se pierde la sesión.</p>
+	</main>
+	<script>
+		// -- La versión publicada (version.json lo escribe android/compilar.ps1 -Publicar)
+		fetch('version.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((v) => {
+			if (!v) return
+			const kb = Math.round(v.size / 1024)
+			const day = new Date(v.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
+			document.getElementById('meta').textContent = `Versión ${v.version} · ${kb} KB · ${day}`
+		}).catch(() => {})
+	</script>
+</body>
+</html>

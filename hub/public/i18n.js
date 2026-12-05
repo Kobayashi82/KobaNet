@@ -243,6 +243,7 @@ export const EN = {
   [`Crear token`]: `Make token`,
   [`Debería llegar a «{0}» en unos segundos`]: `It should reach «{0}» in a few seconds`,
   [`Descargar K-Mail para Android`]: `Download K-Mail for Android`,
+  [`Descargar KobaNet para Android`]: `Download KobaNet for Android`,
   [`Descargar la extensión KobaNet para Chrome`]: `Download the KobaNet extension for Chrome`,
   [`Si aún no tienes la extensión, descárgala en <a href="{0}" target="_blank" rel="noopener">{1}</a>.`]: `If you don't have the extension yet, download it at <a href="{0}" target="_blank" rel="noopener">{1}</a>.`,
   [`Emparejar móvil`]: `Pair phone`,

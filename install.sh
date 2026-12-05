@@ -869,6 +869,9 @@ with open(os.path.join(out, "version.json"), "w") as f:
     json.dump(info, f)
 os.chmod(os.path.join(out, "version.json"), 0o644)
 PY
+    # -- https://<domain>/android: the Android app's download page (the APK itself: android/compilar.ps1 -Publicar)
+    install -d -m 755 /var/www/kobanet-android
+    install -m 644 config/android/index.html hub/public/icons/icon.svg /var/www/kobanet-android/
     rc-update add projectai-mailapi default >/dev/null 2>&1 || true
     if rc-service projectai-mailapi restart >/dev/null 2>&1 || rc-service projectai-mailapi start >/dev/null 2>&1; then
         ok "API del correo para la extensión y K-Mail (accesos: página de KobaNet → modo edición → Accesos)"

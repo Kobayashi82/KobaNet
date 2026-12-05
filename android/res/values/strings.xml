@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The KobaNet the app opens (its domain and subdomains stay inside the app). Another domain: change it and build. -->
+    <string name="server" translatable="false">https://kobayashi82.net/</string>
+    <string name="no_app">No hay ninguna app para abrir eso</string>
+    <string name="downloading">Descargando %1$s</string>
+    <string name="saved">Guardado en Descargas: %1$s</string>
+</resources>

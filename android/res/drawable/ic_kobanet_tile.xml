@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KobaNet's whole icon as a rounded tile (hub/public/icons/icon.svg): for the splash screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="88dp" android:height="88dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:pathData="M9,0h14a9,9 0,0 1,9 9v14a9,9 0,0 1,-9 9h-14a9,9 0,0 1,-9 -9v-14a9,9 0,0 1,9 -9z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="32" android:endY="32">
+                <item android:offset="0" android:color="#FF6EAEFF"/>
+                <item android:offset="0.45" android:color="#FF3D9BFF"/>
+                <item android:offset="1" android:color="#FF0083F5"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:strokeColor="#000E1C" android:strokeWidth="3.1" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:fillColor="#00000000" android:pathData="M11.5,8.5v15M11.5,17l8.5,-8.5M14.6,14l6.9,9.5"/>
+</vector>

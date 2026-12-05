@@ -2403,6 +2403,7 @@ const mailHost = () => `mail.${location.hostname.replace(/^www\./, '')}`
 const appUrl = () => `https://${mailHost()}/app`
 const extHost = () => location.hostname.replace(/^www\./, '')
 const extUrl = () => `https://${extHost()}/extension/`
+const androidUrl = () => `https://${extHost()}/android/`
 
 function ago(seconds) {
   if (!seconds) return t('nunca')
@@ -2553,6 +2554,7 @@ async function accessPanel(el) {
       ${data.telegramReady ? `<label class="switch-row acc-switch">
         <div><b>${t('Correo nuevo también por Telegram')}</b><small>${t('Además del aviso de K-Mail, un mensaje de Telegram por cada correo, con el código y el enlace. Los demás avisos del VPS siguen llegando igual.')}</small></div>
         <input type="checkbox" class="switch" data-acc-telegram ${data.telegram ? 'checked' : ''}></label>` : ''}
+      <a class="acc-dl" href="${esc(androidUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar KobaNet para Android')}<small>${esc(extHost())}/android</small></span></a>
       <a class="acc-dl" href="${esc(appUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar K-Mail para Android')}<small>${esc(mailHost())}/app</small></span></a>
       <a class="acc-dl" href="${esc(extUrl())}" target="_blank" rel="noopener">${icon('download')}<span>${t('Descargar la extensión KobaNet para Chrome')}<small>${esc(extHost())}/extension</small></span></a>`
     wire()

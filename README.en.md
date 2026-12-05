@@ -89,6 +89,7 @@ your keys, users or data.
 | `hub/` | The page and its API (Node, no dependencies). |
 | `log/` | K-Log: your films and games, synced with K-Movies ([KLOG](docs/KLOG.md)). |
 | `app/` | K-Mail, the Android email app ([its README](app/README.md)). |
+| `android/` | KobaNet for Android: the page as an app, with the login inside ([its README](android/README.md)). |
 | `extension/` | The Chrome extensions: *KobaNet* (access, email, Orange mobile data and VPS status), and *KobaNet (lanzador)*, which only opens the page. |
 | `shared/` | Code shared by the extension and K-Mail. |
 | `config/` | Configuration templates: Caddy, Authelia, WireGuard, email, Gitea, notices… |

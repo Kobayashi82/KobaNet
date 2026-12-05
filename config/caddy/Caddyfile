@@ -62,6 +62,17 @@ www.{$DOMAIN} {
 		file_server
 	}
 
+	# The Android app to download, without Authelia: a page, KobaNet.apk and version.json in /var/www/kobanet-android
+	# (android/compilar.ps1 -Publicar). The app itself asks for the login (Authelia) like the page.
+	redir /android /android/
+	handle_path /android/* {
+		root * /var/www/kobanet-android
+		header /version.json Cache-Control "no-cache"
+		header /KobaNet.apk Content-Type application/vnd.android.package-archive
+		header /KobaNet.apk Cache-Control "no-cache"
+		file_server
+	}
+
 	# Services under mydomain.net/<ruta>/ (added from the page):
 	# @hub:paths
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- KobaNet's page background and its blue -->
+    <color name="window">#0B0F14</color>
+    <color name="blue">#3D9BFF</color>
+</resources>

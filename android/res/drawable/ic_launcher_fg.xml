@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The «K», dark on the blue. The 32-unit icon (hub/public/icons/icon.svg) on the 72 dp the launcher shows of the
+     108: ×2.25, +18. Also the monochrome layer (themed icons). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#000E1C" android:strokeWidth="6.975" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:fillColor="#00000000" android:pathData="M43.875,37.125v33.75M43.875,56.25l19.125,-19.125M50.85,49.5l15.525,21.375"/>
+</vector>
