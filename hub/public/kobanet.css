@@ -593,7 +593,7 @@ button.kn-mach:hover, .kn-where:hover, .kn-ibtn:hover { background: rgba(255, 25
 
 /* inside the PC icon's screen, how its services open now: a green dot Local, a blue one Remote */
 .kn-mach.at-home::after, .kn-mach.at-away::after {
-  content: ""; position: absolute; left: 50%; top: calc(50% - 1.75px); width: 6px; height: 6px; border-radius: 50%; transform: translate(-50%, -50%);
-  background: #4ade80; box-shadow: 0 0 5px rgba(74, 222, 128, .7);
+  content: ""; position: absolute; left: 50%; top: calc(50% - 1.75px); width: 4px; height: 4px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: #4ade80; box-shadow: 0 0 4px rgba(74, 222, 128, .6);
 }
-.kn-mach.at-away::after { background: #5b9dff; box-shadow: 0 0 5px rgba(91, 157, 255, .7); }
+.kn-mach.at-away::after { background: #5b9dff; box-shadow: 0 0 4px rgba(91, 157, 255, .6); }
