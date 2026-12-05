@@ -14,7 +14,12 @@ const SOURCES = { letterboxd: 'Letterboxd', player: 'K-Movies', manual: 'K-Movie
 // ── estado (lo de la vista se recuerda en este navegador) ──
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem('klog') ?? '{}') } catch { /* sin recuerdos */ }
-const S = { kind: 'movies', tab: 'seen', gtab: '', view: 'grid', sort: 'date', desc: true, gsort: 'added', gdesc: true, sizes: { grid: 4, diary: 4 }, show: { imdb: true, title: true, year: true, runtime: false, mine: true }, ...saved }
+const S = { kind: 'movies', tab: 'seen', gtab: '', sort: 'date', desc: true, gsort: 'added', gdesc: true, show: { imdb: true, title: true, year: true, runtime: false, mine: true }, ...saved }
+// -- Vista (cuadrícula/diario/stats) y tamaños, cada página la suya; lo guardado antes de separarlas sirve de punto de partida para las dos.
+const per = () => ({ view: saved.view ?? 'grid', sizes: { grid: 4, diary: 4, ...saved.sizes } })
+S.per = { movies: per(), games: per(), ...saved.per }
+delete S.view; delete S.sizes
+for (const k of ['view', 'sizes']) Object.defineProperty(S, k, { get: () => S.per[S.kind][k], set: (v) => { S.per[S.kind][k] = v } })
 const keep = () => { try { localStorage.setItem('klog', JSON.stringify(S)) } catch { /* da igual */ } }
 let movies = [], F = {}, current = null, curGame = null, setup = null
 // -- La vista pública (/public/): solo lectura; lo que no se puede usar lo esconde app.css (body.pub).
