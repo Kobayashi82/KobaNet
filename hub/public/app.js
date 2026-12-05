@@ -582,8 +582,10 @@ function renderStatus() {
   const pc = $('#pcBtn')
   if (!pc) return
   const st = pcStatus(), rs = rpiStatus()
-  pc.className = `kn-mach ${pcLook()}`
-  pc.title = `PC: ${st.text} · Raspberry: ${rs.text}`
+  // -- A line under it: green Local, blue Remote (how the PC's services open now; chosen in Ajustes → Conexión).
+  const where = state.pcLan ? (atHome() ? 'home' : 'away') : ''
+  pc.className = `kn-mach ${pcLook()}${where ? ` at-${where}` : ''}`
+  pc.title = `PC: ${st.text} · Raspberry: ${rs.text}${where ? ` · ${where === 'home' ? t('Local') : t('Remote')}${whereMode === 'auto' ? ` (${t('Auto')})` : ''}` : ''}`
 }
 
 const LIGHT = { on: '#4ade80', warn: '#fbbf24', down: '#ef6b6b', off: '#596372', busy: '#f5b335' }
@@ -1758,14 +1760,14 @@ function editSection(name) {
 
 /** Settings: one panel, the list on the left and the chosen section on the right (on a phone, tabs on top). */
 const SETTINGS = [
-  ['status', 'activity', 'Estado', 'VPS y datos de Orange'],
   ['where', 'link', 'Conexión', 'Local, remoto o automático'],
   ['access', 'key', 'Accesos', 'K-Desktop, móviles y navegadores'],
   ['wake', 'power', 'Encender desde fuera', 'Para K-Desktop'],
   ['services', 'server', 'Servicios', 'Copia y Caddy'],
   ['lang', 'globe', 'Idioma', 'Español · English'],
+  ['status', 'activity', 'Estado', 'VPS y datos de Orange'],
 ]
-let settingsOpen = 'status'
+let settingsOpen = 'where'
 
 function settingsSheet(start = settingsOpen) {
   const items = SETTINGS.filter(([id]) => id !== 'where' || state.pcLan)
