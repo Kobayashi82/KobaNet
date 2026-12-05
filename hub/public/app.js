@@ -1419,22 +1419,25 @@ function openFinder() {
     }
     if (e.key === 'Enter' && items[findSel]) { e.preventDefault(); items[findSel].click() }
   })
-  // -- Outside the box: closes, and the click goes on to what's under it (the box's shade lets it through).
-  // -- A result chosen: it opens (or its menu) and the box goes.
-  findOutside = (e) => { if (!e.target.closest?.('.kn-find-box, #findBtn')) closeFinder() }
-  document.addEventListener('pointerdown', findOutside, true)
-  box.addEventListener('click', (e) => { if (e.target.closest('.kn-find-it')) setTimeout(closeFinder) })
+  // -- A click outside the box only closes it: the whole click stays on the shade (closing on «pointerdown» would let
+  // -- the click that follows land on the card underneath). A result chosen: it opens (or its menu) and the box goes.
+  let downOutside = false
+  box.addEventListener('pointerdown', (e) => { downOutside = e.target === box })
+  box.addEventListener('click', (e) => {
+    if (e.target === box) {
+      if (downOutside) closeFinder()
+    } else if (e.target.closest('.kn-find-it')) setTimeout(closeFinder)
+    downOutside = false
+  })
   addLayer(closeFinder)
   drawFinder()
   input.focus()
 }
 
-let findOutside = null
 function closeFinder() {
   const box = $('.kn-find')
   if (!box) return
   box.remove()
-  document.removeEventListener('pointerdown', findOutside, true)
   $('#findBtn')?.classList.remove('on')
   removeLayer(closeFinder)
 }
