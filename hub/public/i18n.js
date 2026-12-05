@@ -400,6 +400,8 @@ export const EN = {
   [`Ahora entras desde casa: en Auto, Local.`]: `You're coming from home now: on Auto, Local.`,
   [`Ahora entras desde fuera: en Auto, Remote.`]: `You're coming from outside now: on Auto, Remote.`,
   [`Auto lo decide por tu IP: es la de casa si coincide con la del PC.`]: `Auto decides by your IP: it's home if it matches the PC's.`,
+  [`En uso: {0}`]: `In use: {0}`,
+  [`elegido a mano`]: `chosen by hand`,
   [`Servicios`]: `Services`,
   [`Copia y Caddy`]: `Backup and Caddy`,
   [`Un archivo JSON con todos`]: `A JSON file with all of them`,

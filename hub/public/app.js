@@ -102,6 +102,59 @@ function toast(kind, title, text = '') {
   }, kind === 'error' ? 6000 : 3500)
 }
 
+// ── layers: the browser's «back» closes what's open on top ─────────
+
+// -- While a sheet, a menu or the search box is open there's one extra entry in the history (the guard): «back» (the
+// -- phone's button too) takes it out and closes the top one. Closed by other means, the guard goes away by itself.
+const layers = []
+let guard = false
+let skipPop = 0
+let pendingHref = ''
+function addLayer(close) {
+  layers.push(close)
+  if (!guard) { guard = true; history.pushState({ knGuard: 1 }, '') }
+}
+function removeLayer(close) {
+  const i = layers.indexOf(close)
+  if (i >= 0) layers.splice(i, 1)
+  // -- Later: a menu that closes to open a sheet keeps the same guard.
+  setTimeout(() => {
+    if (layers.length || !guard) return
+    guard = false
+    skipPop++
+    history.back()
+  })
+}
+addEventListener('popstate', () => {
+  if (skipPop) {
+    skipPop--
+    if (pendingHref) { const h = pendingHref; pendingHref = ''; location.hash = h }
+    return
+  }
+  if (!guard) return
+  guard = false
+  layers.at(-1)?.()
+  if (layers.length) { guard = true; history.pushState({ knGuard: 1 }, '') }
+})
+/** Goes to a page of KobaNet (#/…) from inside a layer: the guard becomes that page, so «back» doesn't undo it. */
+function navigate(href) {
+  if (guard) {
+    for (const close of [...layers].reverse()) close()
+    layers.length = 0
+    guard = false
+    history.replaceState(null, '', href)
+    onRoute()
+  } else if (skipPop) pendingHref = href
+  else location.hash = href
+}
+document.addEventListener('click', (e) => {
+  if (!(guard || skipPop) || e.defaultPrevented || e.button) return
+  const a = e.target.closest?.('a[href^="#"]')
+  if (!a || a.target === '_blank') return
+  e.preventDefault()
+  navigate(a.getAttribute('href'))
+}, true)
+
 // ── sheets ──────────────────────────────────────────────────────────
 
 /**
@@ -115,10 +168,14 @@ function openSheet(html, { keepOpen = false, wide = false } = {}) {
   // -- An X in the top right corner closes it too (as Cancelar / Cerrar). It stays in the panel's corner: what
   // -- scrolls is the content under it. «wide»: the settings and the editor, in two columns.
   back.innerHTML = `<div class="sheet${wide ? ' kn-wide' : ''}" role="dialog" aria-modal="true"><button class="sheet-x" type="button" aria-label="${t('Cerrar')}" title="${t('Cerrar')}">${icon('x')}</button><div class="sheet-body">${html}</div></div>`
+  let closed = false
   const close = () => {
+    if (closed) return
+    closed = true
     back.classList.add('out')
     back.addEventListener('animationend', () => back.remove(), { once: true })
     document.removeEventListener('keydown', onKey)
+    removeLayer(close)
   }
   const onKey = (e) => e.key === 'Escape' && close()
   let downOutside = false
@@ -130,6 +187,7 @@ function openSheet(html, { keepOpen = false, wide = false } = {}) {
   document.addEventListener('keydown', onKey)
   $('.sheet-x', back).addEventListener('click', close)
   document.body.append(back)
+  addLayer(close)
   return { el: $('.sheet', back), close }
 }
 
@@ -279,6 +337,16 @@ function setWhere(mode) {
   try { localStorage.setItem(WHERE_KEY, mode) } catch { /* no storage */ }
   viewKey = ''
   render()
+  const note = $('[data-where-note]')
+  if (note) note.innerHTML = whereNote()
+}
+
+/** In the settings, under Auto / Local / Remote: what's in use now, and where Auto thinks you are. */
+function whereNote() {
+  const now = atHome() ? t('Local') : t('Remote')
+  const seen = detectedHome ? t('Ahora entras desde casa: en Auto, Local.') : t('Ahora entras desde fuera: en Auto, Remote.')
+  return `<b>${t('En uso: {0}', now)}</b>${whereMode === 'auto' ? '' : ` (${t('elegido a mano')})`}. ${seen}
+    ${t('Auto lo decide por tu IP: es la de casa si coincide con la del PC.')}`
 }
 
 /** Its address on the house's network: its own (localUrl), the PC's service by PC_LAN and its port, or a link to one. */
@@ -312,11 +380,19 @@ async function checkWhere() {
       detectedHome = r.home
       viewKey = ''
       render()
+      const note = $('[data-where-note]')
+      if (note) note.innerHTML = whereNote()
     }
   } catch { /* next time */ }
 }
-setInterval(checkWhere, 120_000)
+// -- Asked again whenever the network may have changed (Wi-Fi ↔ mobile data): the phone's network changes, the page
+// -- comes back to the front, the live link with the VPS reconnects (see connect); and every 30 s while it's shown.
+setInterval(() => document.visibilityState === 'visible' && checkWhere(), 30_000)
 addEventListener('focus', checkWhere)
+addEventListener('online', checkWhere)
+addEventListener('pageshow', checkWhere)
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && checkWhere())
+navigator.connection?.addEventListener?.('change', () => setTimeout(checkWhere, 1500))
 
 // ── sections, groups, the route ─────────────────────────────────────
 
@@ -369,11 +445,12 @@ function route() {
   return { home: true }
 }
 const secHref = (name) => `#/s/${encodeURIComponent(name)}`
-addEventListener('hashchange', () => {
+function onRoute() {
   viewKey = ''
   render()
   scrollTo(0, 0)
-})
+}
+addEventListener('hashchange', onRoute)
 
 // ── icons and pictures ──────────────────────────────────────────────
 
@@ -561,19 +638,6 @@ async function power(action) {
   }
 }
 
-/** Local (green) / Remote (blue) / Auto (the colour of what it chose): a small menu under its button. */
-const WHERE_COLOR = { home: '#4ade80', away: '#5b9dff' }
-function whereMenu() {
-  const auto = detectedHome ? 'home' : 'away'
-  const r = $('#where').getBoundingClientRect()
-  popMenu(r.right, r.bottom + 8, '', [
-    { go: () => setWhere('home'), dot: WHERE_COLOR.home, label: t('Local'), sub: state.pcLan, on: whereMode === 'home' },
-    { go: () => setWhere('away'), dot: WHERE_COLOR.away, label: t('Remote'), sub: location.hostname, on: whereMode === 'away' },
-    { sep: true },
-    { go: () => setWhere('auto'), dot: WHERE_COLOR[auto], label: t('Auto'), sub: detectedHome ? t('Local: estás en casa') : t('Remote: estás fuera'), on: whereMode === 'auto' },
-  ], { alignRight: true, anchor: '#where' })
-}
-
 // ── cards ───────────────────────────────────────────────────────────
 
 const busyOf = (s) => state.busy?.[s.id] ?? null
@@ -710,8 +774,8 @@ function frameHTML(s) {
 }
 
 /**
- * Where you are, next to the name: a round «back» button and the path as pills (the section with its colour; the page
- * open inside KobaNet after a chevron). Nothing on the home page.
+ * Where you are, next to the name: the path (the section as a pill with its colour; the page open inside KobaNet
+ * after a chevron). When it doesn't fit, a round «back» button and the page's name instead. Nothing on the home page.
  */
 function renderCrumb(r, s) {
   const el = $('#crumb')
@@ -727,8 +791,23 @@ function renderCrumb(r, s) {
     el.style.setProperty('--acc', r.sec.color)
   }
   el.hidden = !html
-  if (el.innerHTML !== html) el.innerHTML = html
+  if (el.dataset.html !== html) {
+    el.innerHTML = html
+    el.dataset.html = html
+  }
+  fitCrumb()
 }
+
+/** The whole path if it fits; if not (or the page's name would be cut), only «back» and the name. */
+function fitCrumb() {
+  const el = $('#crumb')
+  if (el.hidden) return
+  el.classList.remove('tight')
+  const page = $('.kn-page', el)
+  el.classList.toggle('tight', el.scrollWidth > el.clientWidth + 1 || (!!page && page.scrollWidth > page.clientWidth + 1))
+}
+addEventListener('resize', fitCrumb)
+document.fonts?.ready.then(fitCrumb)
 
 function renderView() {
   // -- Mid-drag the cards are being moved by hand: a state update waits until it ends.
@@ -784,21 +863,12 @@ function renderTop() {
     box.innerHTML = html
     box.dataset.html = html
   }
-  const where = $('#where')
-  where.hidden = !state.pcLan
-  const home = atHome()
-  where.className = `kn-where ${home ? 'home' : 'away'}`
-  // -- Auto: only «Auto», as Local / Remote are written; its light says which one it chose (and the tooltip, in words).
-  const label = `<span>${whereMode === 'auto' ? t('Auto') : home ? t('Local') : t('Remote')}</span>`
-  where.innerHTML = `<span class="kn-dot"></span>${label}${icon('down')}`
-  const how = home
-    ? t('Los servicios del PC se abren por la red de casa ({0}).', state.pcLan)
-    : t('Los servicios se abren por {0}.', location.hostname)
-  where.title = whereMode === 'auto' ? `${t('Auto')} · ${home ? t('Local') : t('Remote')}. ${how}` : how
+  // -- Local / Remote / Auto: in the settings («Conexión»).
   $('#findBtn').hidden = editing
   $('#editToggle').hidden = editing
   $('#editDone').hidden = !editing
   renderStatus()
+  fitCrumb()
 }
 
 // ── layout: order, sections, groups, dragging ───────────────────────
@@ -1077,6 +1147,9 @@ function applyState(next) {
 function connect() {
   const conn = $('#conn')
   const events = new EventSource('api/events')
+  let opened = false
+  // -- Connected again (after the network changed, perhaps): maybe it's not where it was.
+  events.onopen = () => { if (opened) checkWhere(); opened = true }
   events.addEventListener('state', (e) => {
     conn.hidden = true
     applyState({ ...JSON.parse(e.data) })
@@ -1147,7 +1220,7 @@ function menuItems(s) {
 
 function doMenu(s, go) {
   if (go === 'web') {
-    if (s.embed) location.hash = cardHref(s)
+    if (s.embed) navigate(cardHref(s))
     else window.open(openUrl(s), '_blank', 'noopener')
   } else if (go === 'tab') window.open(serviceUrl(s), '_blank', 'noopener')
   else if (go === 'wake') wake()
@@ -1196,7 +1269,11 @@ function popMenu(x, y, head, items, { alignRight = false, anchor = null } = {}) 
   const left = alignRight ? x - width : x
   menu.style.left = `${Math.max(8, Math.min(left, innerWidth - width - 8))}px`
   menu.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`
+  let closed = false
   const close = () => {
+    if (closed) return
+    closed = true
+    removeLayer(close)
     menu.remove()
     document.removeEventListener('pointerdown', outside, true)
     document.removeEventListener('keydown', key)
@@ -1214,6 +1291,7 @@ function popMenu(x, y, head, items, { alignRight = false, anchor = null } = {}) 
   addEventListener('resize', close)
   addEventListener('blur', close)
   closeCtx = close
+  addLayer(close)
   menu.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => {
     close()
     items[Number(b.dataset.n)].go()
@@ -1341,16 +1419,24 @@ function openFinder() {
     }
     if (e.key === 'Enter' && items[findSel]) { e.preventDefault(); items[findSel].click() }
   })
-  // -- Outside the box: closes. A result chosen: it opens (or its menu) and the box goes.
-  box.addEventListener('pointerdown', (e) => { if (e.target === box) closeFinder() })
+  // -- Outside the box: closes, and the click goes on to what's under it (the box's shade lets it through).
+  // -- A result chosen: it opens (or its menu) and the box goes.
+  findOutside = (e) => { if (!e.target.closest?.('.kn-find-box, #findBtn')) closeFinder() }
+  document.addEventListener('pointerdown', findOutside, true)
   box.addEventListener('click', (e) => { if (e.target.closest('.kn-find-it')) setTimeout(closeFinder) })
+  addLayer(closeFinder)
   drawFinder()
   input.focus()
 }
 
+let findOutside = null
 function closeFinder() {
-  $('.kn-find')?.remove()
+  const box = $('.kn-find')
+  if (!box) return
+  box.remove()
+  document.removeEventListener('pointerdown', findOutside, true)
   $('#findBtn')?.classList.remove('on')
+  removeLayer(closeFinder)
 }
 
 document.addEventListener('keydown', (e) => {
@@ -1379,13 +1465,12 @@ document.addEventListener('click', (e) => {
   // -- The click that ends a long press or a drag doesn't open the link.
   if ((justPressed() || Date.now() - dragEndedAt < 400) && cardAt(e.target)) return void e.preventDefault()
   if ((Date.now() - dragEndedAt < 400) && e.target.closest('#view a.kn-sec')) return void e.preventDefault()
-  const b = e.target.closest('[data-wake], [data-add], [data-add-kd], [data-edit], [data-unpin], [data-sec-edit], [data-new-section], [data-new-group], [data-grp-move], [data-grp-del], [data-home-image], #pcBtn, #where')
+  const b = e.target.closest('[data-wake], [data-add], [data-add-kd], [data-edit], [data-unpin], [data-sec-edit], [data-new-section], [data-new-group], [data-grp-move], [data-grp-del], [data-home-image], #pcBtn')
   if (b) {
     e.preventDefault()
     if (b.matches('[data-wake]')) return void wake()
     // -- Their menus: a second click on the same button closes it.
     if (b.matches('#pcBtn')) return void (ctxAnchor === '#pcBtn' ? closeCtx() : pcMenu())
-    if (b.matches('#where')) return void (ctxAnchor === '#where' ? closeCtx() : whereMenu())
     if (b.matches('[data-add]')) return void editService(null, { ...NEW_DEFAULTS, category: b.dataset.cat ?? '', group: b.dataset.group ?? '' })
     if (b.matches('[data-add-kd]')) return void editService(null, KDESKTOP_DEFAULTS)
     if (b.matches('[data-edit]')) return void editService(state.services.find((x) => x.id === b.dataset.edit))
@@ -1646,7 +1731,7 @@ function editSection(name) {
         newGroups.set(norm(newName), [...new Set(fresh.map((g) => ren.get(g) ?? g))])
       }
       saveOrder(state.services.map((s) => (norm(catOf(s)) === norm(old.name) ? { ...s, category: newName, group: ren.get(groupOf(s)) ?? s.group } : s)))
-      if (renamed && route().sec) location.hash = secHref(newName)
+      if (renamed && route().sec) navigate(secHref(newName))
     }
   }
   $('[data-delete]', el)?.addEventListener('click', async () => {
@@ -1662,7 +1747,7 @@ function editSection(name) {
     if (await saveLayoutData(L, t('Sección quitada')) && count) {
       saveOrder(state.services.map((s) => (norm(catOf(s)) === norm(old.name) ? { ...s, category: '', group: '' } : s)))
     }
-    if (route().sec) location.hash = '#/'
+    if (route().sec) navigate('#/')
   })
 }
 
@@ -1702,8 +1787,7 @@ function settingsSheet(start = settingsOpen) {
         <h3>${t('Conexión')}</h3>
         <p>${t('Desde casa, los servicios del PC se abren por la red de casa ({0}), sin pasar por el VPS. Fuera, por {1}.', esc(state.pcLan), esc(location.hostname))}</p>
         <div class="field"><span>${t('Abrir los servicios del PC')}</span>${seg('where', [['auto', t('Auto')], ['home', t('Local')], ['away', t('Remote')]], whereMode)}</div>
-        <div class="note">${detectedHome ? t('Ahora entras desde casa: en Auto, Local.') : t('Ahora entras desde fuera: en Auto, Remote.')}
-          ${t('Auto lo decide por tu IP: es la de casa si coincide con la del PC.')}</div>`
+        <div class="note" data-where-note>${whereNote()}</div>`
       return
     }
     if (id === 'services') {

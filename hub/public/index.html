@@ -21,15 +21,14 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <!-- The bar: the name (home), where you are (back + path), and on the right the PC, the Raspberry and K-Desktop,
-       Local / Remote, edit and settings -->
+  <!-- The bar: the name (home), where you are (the path; only «back» when it doesn't fit), and on the right search,
+       the PC (its menu: the Raspberry, K-Desktop, power), edit and settings -->
   <header class="kn-top" id="top">
     <a class="kn-brand" href="#/"><img src="icons/icon.svg" alt=""><span><span class="kn-t1">Koba</span><span class="kn-t2">Net</span></span></a>
     <nav class="kn-crumb" id="crumb" hidden></nav>
     <span class="kn-grow"></span>
-    <div class="kn-machines" id="machines"></div>
-    <button class="kn-where" id="where" type="button" hidden></button>
     <button class="kn-ibtn" id="findBtn" type="button"></button>
+    <div class="kn-machines" id="machines"></div>
     <button class="kn-ibtn" id="editToggle" type="button"></button>
     <button class="kn-done" id="editDone" type="button" hidden></button>
     <button class="kn-ibtn" id="settingsBtn" type="button"></button>
