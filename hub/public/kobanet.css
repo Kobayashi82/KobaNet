@@ -591,9 +591,9 @@ button.kn-mach:hover, .kn-where:hover, .kn-ibtn:hover { background: rgba(255, 25
   .kn-crumb.tight { gap: 8px; }
 }
 
-/* under the PC icon, how its services open now: green Local, blue Remote */
+/* inside the PC icon's screen, how its services open now: a green dot Local, a blue one Remote */
 .kn-mach.at-home::after, .kn-mach.at-away::after {
-  content: ""; position: absolute; left: 10px; right: 10px; bottom: 3px; height: 2px; border-radius: 2px;
-  background: #4ade80; box-shadow: 0 0 6px rgba(74, 222, 128, .55);
+  content: ""; position: absolute; left: 50%; top: calc(50% - 1.5px); width: 5px; height: 5px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: #4ade80; box-shadow: 0 0 5px rgba(74, 222, 128, .7);
 }
-.kn-mach.at-away::after { background: #5b9dff; box-shadow: 0 0 6px rgba(91, 157, 255, .55); }
+.kn-mach.at-away::after { background: #5b9dff; box-shadow: 0 0 5px rgba(91, 157, 255, .7); }

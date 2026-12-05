@@ -582,7 +582,7 @@ function renderStatus() {
   const pc = $('#pcBtn')
   if (!pc) return
   const st = pcStatus(), rs = rpiStatus()
-  // -- A line under it: green Local, blue Remote (how the PC's services open now; chosen in Ajustes → Conexión).
+  // -- A dot inside its screen: green Local, blue Remote (how the PC's services open now; chosen in Ajustes → Conexión).
   const where = state.pcLan ? (atHome() ? 'home' : 'away') : ''
   pc.className = `kn-mach ${pcLook()}${where ? ` at-${where}` : ''}`
   pc.title = `PC: ${st.text} · Raspberry: ${rs.text}${where ? ` · ${where === 'home' ? t('Local') : t('Remote')}${whereMode === 'auto' ? ` (${t('Auto')})` : ''}` : ''}`
