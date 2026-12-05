@@ -14,12 +14,14 @@ const SOURCES = { letterboxd: 'Letterboxd', player: 'K-Movies', manual: 'K-Movie
 // ── estado (lo de la vista se recuerda en este navegador) ──
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem('klog') ?? '{}') } catch { /* sin recuerdos */ }
-const S = { kind: 'movies', tab: 'seen', gtab: '', sort: 'date', desc: true, gsort: 'added', gdesc: true, show: { imdb: true, title: true, year: true, runtime: false, mine: true }, ...saved }
-// -- Vista (cuadrícula/diario/stats) y tamaños, cada página la suya; lo guardado antes de separarlas sirve de punto de partida para las dos.
-const per = () => ({ view: saved.view ?? 'grid', sizes: { grid: 4, diary: 4, ...saved.sizes } })
+const S = { kind: 'movies', tab: 'seen', gtab: '', sort: 'date', desc: true, gsort: 'added', gdesc: true, ...saved }
+// -- Películas y juegos van cada uno por su lado: vista (cuadrícula/diario/stats), tamaños y lo que enseñan los pósters.
+// -- Lo guardado cuando eran comunes sirve de punto de partida para los dos.
+const per = () => ({ view: saved.view ?? 'grid', sizes: { grid: 4, diary: 4, ...saved.sizes }, show: { imdb: true, title: true, year: true, runtime: false, mine: true, ...saved.show } })
 S.per = { movies: per(), games: per(), ...saved.per }
-delete S.view; delete S.sizes
-for (const k of ['view', 'sizes']) Object.defineProperty(S, k, { get: () => S.per[S.kind][k], set: (v) => { S.per[S.kind][k] = v } })
+for (const k of ['movies', 'games']) S.per[k].show ??= per().show
+delete S.view; delete S.sizes; delete S.show
+for (const k of ['view', 'sizes', 'show']) Object.defineProperty(S, k, { get: () => S.per[S.kind][k], set: (v) => { S.per[S.kind][k] = v } })
 const keep = () => { try { localStorage.setItem('klog', JSON.stringify(S)) } catch { /* da igual */ } }
 let movies = [], F = {}, current = null, curGame = null, setup = null
 // -- La vista pública (/public/): solo lectura; lo que no se puede usar lo esconde app.css (body.pub).
@@ -280,7 +282,7 @@ async function waitFill() {
 }
 function openSettings() {
 	const st = (on) => `<span class="${on ? 'okk' : 'miss'}">${on ? 'Set' : 'Missing'}</span>`
-	const SHOW = { imdb: 'IMDb or IGDB rating', title: 'Title', year: 'Year', runtime: 'Runtime (movies)', mine: 'My rating' }
+	const SHOW = { movies: ['Movie posters show', { imdb: 'IMDb rating', title: 'Title', year: 'Year', runtime: 'Runtime', mine: 'My rating' }], games: ['Game covers show', { imdb: 'IGDB rating', title: 'Title', year: 'Year', mine: 'My rating' }] }
 	const p = box(`<h2>Settings</h2>
 	<section><h3>Keys</h3><p>They are kept on the server and never shown here again.</p>
 	<form class="form" data-form="tmdb"><label class="full"><span>TMDb, for movies ${st(setup?.tmdb)}</span><input type="password" name="tmdbKey" autocomplete="off" required placeholder="${setup?.tmdb ? 'Only to change it' : 'API key or token'}"></label><div class="full"><button class="primary">Save</button></div></form>
@@ -288,7 +290,7 @@ function openSettings() {
 	<section class="sect"><h3>Public page</h3><p>A read-only copy anyone can open without logging in: <a class="link" target="_blank" rel="noreferrer" href="${E(location.origin)}/public/">${E(location.origin)}/public/</a> (search engines are asked not to index it). Your text notes are never shown.</p>
 	${[['enabled', 'Public page on'], ['movies', 'Show movies'], ['games', 'Show games'], ['ratings', 'Show my ratings']].map(([k, l]) => `<label class="check"><input type="checkbox" data-pub="${k}"${setup?.public?.[k] ? ' checked' : ''}>${l}</label>`).join('')}</section>
 	<section class="sect"><h3>K-Movies</h3><p>${setup?.kmovies ? (setup.kmoviesAt ? 'Connected. Last sync: ' + E(new Date(setup.kmoviesAt).toLocaleString('en-GB')) + '.' : 'There is a key, but K-Movies has not synced yet.') : 'Not connected.'} In K-Movies, Settings → K-Log: address <b>${E(location.origin)}</b> and a sync key.</p><div class="acts"><button class="ghost" data-synckey>${setup?.kmovies ? 'New sync key…' : 'Create sync key'}</button></div><div data-keyout></div></section>
-	<section class="sect"><h3>What posters show</h3>${Object.entries(SHOW).map(([k, l]) => `<label class="check"><input type="checkbox" data-k="${k}"${S.show[k] ? ' checked' : ''}>${l}</label>`).join('')}</section>
+	${Object.entries(SHOW).map(([kind, [h, o]]) => `<section class="sect"><h3>${h}</h3>${Object.entries(o).map(([k, l]) => `<label class="check"><input type="checkbox" data-kind="${kind}" data-k="${k}"${S.per[kind].show[k] ? ' checked' : ''}>${l}</label>`).join('')}</section>`).join('')}
 	<section class="sect"><h3>Import from Backloggd</h3><p>The JSON exported by the Toolkittd extension. Games already here are left alone.</p><div class="acts"><button class="ghost" data-pick="backloggd">Choose the JSON…</button></div></section>
 	<section class="sect"><h3>Export to Letterboxd</h3><p>Your movies, as the CSV its importer takes. “Only new” leaves out what you already exported or what came from there.</p><div class="acts"><button class="primary" data-new>Only new</button><button class="ghost" data-all>Everything</button></div></section>
 	<section class="sect"><h3>Backup</h3><p>Movies and games in one file. Restoring replaces everything (the current data is saved on the server first).</p><div class="acts"><button class="primary" data-backup>Download backup</button><button class="ghost" data-pick="restore">Restore…</button></div></section>
@@ -320,7 +322,7 @@ function openSettings() {
 	p.querySelector('[data-synckey]').onclick = () => (setup?.kmovies ? confirmBox('Create a new sync key?', 'K-Movies stops syncing until you enter the new key there.', 'Create', newKey) : run(newKey))
 	p.onchange = (e) => {
 		const k = e.target.dataset.k, pk = e.target.dataset.pub
-		if (k) { S.show[k] = e.target.checked; keep(); draw() }
+		if (k) { S.per[e.target.dataset.kind].show[k] = e.target.checked; keep(); draw() }
 		if (pk) run(async () => { setup = await api('PATCH', 'settings', { public: { [pk]: e.target.checked } }); toast(pk === 'enabled' ? (e.target.checked ? 'Public page on' : 'Public page off') : 'Saved') })
 	}
 	const letterboxd = (onlyNew) => run(async () => {
@@ -358,7 +360,17 @@ $('openSettings').onclick = () => openSettings()
 let typing
 $('q').oninput = () => { clearTimeout(typing); typing = setTimeout(draw, 120) }
 $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { if (S.kind === 'games') S.gtab = b.dataset.tab; else { S.tab = b.dataset.tab; F = {} } keep(); drawFilters(); draw() } }
-$('kinds').onclick = (e) => { const b = e.target.closest('button'); if (b && S.kind !== b.dataset.kind) { S.kind = b.dataset.kind; F = {}; $('q').value = ''; keep(); drawFilters(); draw(); scrollTo(0, 0) } }
+// -- Al cambiar entre películas y juegos, cada uno vuelve como se dejó: filtros, búsqueda y por dónde ibas.
+const left = {}
+$('kinds').onclick = (e) => {
+	const b = e.target.closest('button')
+	if (!b || S.kind === b.dataset.kind) return
+	left[S.kind] = { F, q: $('q').value, y: scrollY }
+	S.kind = b.dataset.kind
+	const was = left[S.kind] ?? { F: {}, q: '', y: 0 }
+	F = was.F; $('q').value = was.q
+	keep(); drawFilters(); draw(); scrollTo(0, was.y)
+}
 $('views').onclick = (e) => { const b = e.target.closest('button'); if (b) { S.view = b.dataset.view; keep(); draw() } }
 $('sort').onchange = (e) => { const [k, d] = S.kind === 'games' ? ['gsort', 'gdesc'] : ['sort', 'desc']; S[k] = e.target.value; S[d] = !['title', 'name'].includes(S[k]); keep(); draw() }
 $('dir').onclick = () => { const d = S.kind === 'games' ? 'gdesc' : 'desc'; S[d] = !S[d]; keep(); draw() }
