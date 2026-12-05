@@ -174,12 +174,13 @@ async function settings(b: any): Promise<string | undefined> {
     }
 }
 
+const yearOf = (url: URL) => { const y = Number(url.searchParams.get('year')); return Number.isInteger(y) && y > 1870 && y < 2200 ? y : null }
 async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
     const p = url.pathname.slice(5).split('/'), m = req.method
     if (m === 'GET' && p[0] === 'movies' && p.length === 1) return store.list()
     if (m === 'GET' && p[0] === 'search') {
-        const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100)
-        return q ? tmdb.search(q) : []
+        const q = (url.searchParams.get('q') ?? '').trim().slice(0, 200)
+        return q ? tmdb.search(q, yearOf(url)) : []
     }
     if (m === 'POST' && p[0] === 'movies' && p.length === 1) {
         const b = await body(req)
@@ -215,8 +216,8 @@ async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
         }
     }
     if (m === 'GET' && p[0] === 'gamesearch') {
-        const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100)
-        return q ? igdb.search(q) : []
+        const q = (url.searchParams.get('q') ?? '').trim().slice(0, 200)
+        return q ? igdb.search(q, yearOf(url)) : []
     }
     if (p[0] === 'games' && p.length === 2) {
         const id = Number(p[1])

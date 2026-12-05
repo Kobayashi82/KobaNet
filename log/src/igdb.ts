@@ -55,9 +55,20 @@ export class Igdb {
             cover: g.cover?.image_id ?? null, art: g.artworks?.[0]?.image_id ?? g.screenshots?.[0]?.image_id ?? null, igdbRating: g.total_rating ?? null,
         }
     }
-    async search(q: string): Promise<GameData[]> {
-        const text = q.replace(/[\\"]/g, ' ')
-        return (await this.query('games', `${FIELDS} search "${text}"; where version_parent = null; limit 20;`)).map(Igdb.parse)
+    // -- También un enlace de IGDB. Con año, si no sale nada, otra vez sin él; y si la búsqueda no encuentra nada, por trozo del nombre.
+    // -- Primero lo que se llama exactamente así y lo que empieza así; dentro de eso, el orden de IGDB.
+    async search(q: string, year: number | null = null): Promise<GameData[]> {
+        const slug = q.match(/igdb\.com\/games\/([a-z0-9-]+)/i)?.[1]
+        if (slug) return (await this.query('games', `${FIELDS} where slug = "${slug.toLowerCase()}"; limit 1;`)).map(Igdb.parse)
+        const text = q.replace(/[\\"]/g, ' ').replace(/\s+/g, ' ').trim()
+        if (!text) return []
+        const find = (w: string) => this.query('games', `${FIELDS} search "${text}"; where version_parent = null${w}; limit 30;`)
+        let r = year ? await find(` & first_release_date >= ${Date.UTC(year, 0, 1) / 1000} & first_release_date < ${Date.UTC(year + 1, 0, 1) / 1000}`) : []
+        if (!r.length) r = await find('')
+        if (!r.length) r = await this.query('games', `${FIELDS} where name ~ *"${text}"* & version_parent = null; sort total_rating_count desc; limit 30;`)
+        const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+        const want = fold(text), rank = (g: any) => { const n = fold(g.name ?? ''); return n === want ? 0 : n.startsWith(want) ? 1 : 2 }
+        return r.map((g, i) => [rank(g), i, g] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , g]) => Igdb.parse(g))
     }
     async games(ids: number[]): Promise<GameData[]> {
         const out: GameData[] = []

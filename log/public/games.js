@@ -8,7 +8,6 @@ const cover = (g, size = 't_cover_big') => (g.cover ? `img/${size}/${g.cover}.jp
 const plat = (id) => platformNames[id] ?? `Platform ${id}`
 const dot = (s) => `<i class="dot" style="background:${STATUS[s][1]}"></i>`
 const hrsTxt = (h) => h.toLocaleString('en-GB', { maximumFractionDigits: 1 }) + ' h'
-const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const gcover = (g) => (g.cover ? `<img decoding="async" alt="" src="${E(cover(g))}">` : `<span class="ph">${E(g.name)}</span>`)
 
 async function loadGames() {
@@ -19,7 +18,7 @@ async function loadGames() {
 		g.hours = g.plays.reduce((n, p) => n + (p.hours ?? 0), 0) || null
 		g.last = g.plays.map((p) => p.finished ?? p.started).filter(Boolean).sort().at(-1) ?? ''
 		g.plats = [...new Set(g.plays.flatMap((p) => [p.platform, p.playedOn]).filter(Boolean))]
-		g.text = fold([g.name, ...g.companies].join('\n'))
+		g.text = searchText([g.name, g.year, ...g.companies, ...g.plats.map(plat)])
 	}
 	if (S.kind === 'games') draw()
 	if (curGame && $('detail').open) { const g = games.find((x) => x.igdb === curGame); g ? gameDetail(g) : $('detail').close() }
@@ -28,8 +27,8 @@ async function loadGames() {
 // ── lista ──
 const gameValue = (g) => (S.gsort === 'added' ? g.addedAt : S.gsort === 'last' ? g.last : g[S.gsort])
 function gameList() {
-	const q = fold($('q').value.trim())
-	return games.filter((g) => (!S.gtab || g.status === S.gtab) && (!q || g.text.includes(q)) && (F.genres ?? []).every((x) => g.genres.includes(x)) &&
+	const q = finds($('q').value)
+	return games.filter((g) => (!S.gtab || g.status === S.gtab) && q(g.text) && (F.genres ?? []).every((x) => g.genres.includes(x)) &&
 		(!F.platform || g.plats.includes(+F.platform)) && (!F.full || g.plays.some((p) => p.full)) && (!F.rated || (F.rated === 'yes') === (g.rating != null)) &&
 		inRange(g.year, F.year0, F.year1) && inRange(g.rating, F.mine0, F.mine1) && inRange(g.igdbRating, F.igdb0, F.igdb1) && inRange(g.hours, F.h0, F.h1))
 		.sort((a, b) => {
@@ -86,7 +85,7 @@ function drawGames() {
 	$('clear').hidden = !n && !$('q').value
 	$('count').textContent = `${L.length} ${L.length === 1 ? 'game' : 'games'}`
 	$('sort').hidden = $('dir').hidden = S.view !== 'grid'
-	$('out').innerHTML = !L.length ? `<p class="empty">${n || $('q').value || S.gtab ? 'No games match those filters.' : 'No games yet. Add them with + or import them from Backloggd in Settings.'}</p>`
+	$('out').innerHTML = !L.length ? `<p class="empty">${n || $('q').value || S.gtab ? (n || S.gtab ? 'No games match those filters.' : `No games match “${E($('q').value.trim())}”.`) + lookOut('IGDB') : 'No games yet. Add them with + or import them from Backloggd in Settings.'}</p>`
 		: S.view === 'grid' ? `<div class="grid">${L.map(gameCard).join('')}</div>` : S.view === 'diary' ? gameDiary(L) : gameStats(L)
 }
 $('notice').onclick = (e) => { if (e.target.closest('[data-settings]')) openSettings() }
@@ -160,21 +159,19 @@ $('detail').addEventListener('click', (e) => {
 })
 
 // ── añadir ──
-function addGame() {
-	const p = box('<h2>Add game</h2><input type="search" placeholder="Title" aria-label="Title" style="width:100%" autocomplete="off"><div data-res style="margin-top:10px;min-height:120px"></div><p class="n" style="font-size:12px;margin:10px 0 0">Data from IGDB.com</p>')
-	const input = p.querySelector('input'), out = p.querySelector('[data-res]')
-	let t, turn = 0
-	input.focus()
-	input.oninput = () => {
-		clearTimeout(t)
-		const n = ++turn
-		t = setTimeout(() => run(async () => {
-			const r = await api('GET', 'gamesearch?q=' + encodeURIComponent(input.value))
-			if (n !== turn) return
-			out.innerHTML = r.map((g) => { const own = games.find((x) => x.igdb === g.igdb); return `<button class="res" data-n="${g.igdb}">${g.cover ? `<img alt="" src="img/t_cover_small/${E(g.cover)}.jpg">` : '<span class="noimg"></span>'}<span>${E(g.name)}<small>${[g.year, g.companies[0], own && STATUS[own.status][0]].filter(Boolean).map(E).join(' · ')}</small></span></button>` }).join('') || (input.value.trim() ? '<p>No results.</p>' : '')
-			for (const b of out.querySelectorAll('button')) b.onclick = () => pickGame(r.find((g) => g.igdb === +b.dataset.n))
-		}), 350)
-	}
+function addGame(query) {
+	finder({
+		title: 'Add game', path: 'gamesearch', query,
+		hint: 'Type a title. An IGDB link also works.',
+		credit: 'Data from IGDB.com',
+		row: (g) => {
+			const own = games.find((x) => x.igdb === g.igdb), ps = g.platforms.slice(0, 4).map(plat)
+			return `${g.cover ? `<img alt="" loading="lazy" src="img/t_cover_small/${E(g.cover)}.jpg">` : '<span class="noimg"></span>'}<span class="ri"><span class="rt"><b>${E(g.name)}</b>${g.year ? ` <span class="n">${g.year}</span>` : ''}</span>` +
+				`<small>${[g.companies[0], ps.join(', ') + (g.platforms.length > 4 ? '…' : '')].filter(Boolean).map(E).join(' · ')}</small>${g.summary ? `<span class="ov">${E(g.summary)}</span>` : ''}` +
+				tags(own ? [dot(own.status) + STATUS[own.status][0]] : []) + '</span>'
+		},
+		pick: pickGame,
+	})
 }
 function pickGame(g) {
 	const own = games.find((x) => x.igdb === g.igdb)

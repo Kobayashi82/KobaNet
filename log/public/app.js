@@ -57,10 +57,23 @@ async function load() {
 	for (const m of movies) {
 		m.last = m.viewings[0]?.day ?? m.watchlistAt?.slice(0, 10) ?? ''
 		m.mine = m.viewings.find((v) => v.rating)?.rating ?? null
-		m.text = [m.title, m.originalTitle, ...m.directors, ...m.cast].join('\n').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+		m.text = searchText([m.title, m.originalTitle, m.year, ...m.directors, ...m.cast])
 	}
 	draw()
 	if (current && $('detail').open) { const m = movies.find((x) => x.tmdb === current); m ? detail(m) : $('detail').close() }
+}
+
+// ── buscar en lo propio (como K-Movies) ──
+// -- Sin tildes, mayúsculas ni signos: «amelie» encuentra «Amélie», «spider man» y «spiderman» encuentran «Spider-Man».
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+// -- Cada campo en su línea, para que una palabra no empiece en uno y acabe en otro; y una copia sin espacios.
+function searchText(fields) { const t = fields.filter((x) => x != null && x !== '').map(fold).join('\n'); return { t, flat: t.replace(/ /g, '') } }
+// -- Cada palabra en cualquier sitio y en cualquier orden («kubrick 1980», «nolan batman»); o todo junto sin espacios.
+function finds(raw) {
+	const q = fold(raw)
+	if (!q) return () => true
+	const words = q.split(' '), joined = q.replace(/ /g, '')
+	return (x) => words.every((w) => x.t.includes(w)) || x.flat.includes(joined)
 }
 
 // ── filtros y orden ──
@@ -69,9 +82,9 @@ const inRange = (v, a, b) => (a === undefined && b === undefined) || (v != null 
 const onTab = (m) => (S.tab === 'seen' ? m.viewings.length > 0 : m.watchlist)
 const valueOf = (m) => (S.sort === 'date' ? m.last : S.sort === 'times' ? m.viewings.length : m[S.sort])
 function list() {
-	const q = $('q').value.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+	const q = finds($('q').value)
 	const has = (k, a) => !F[k] || a.includes(F[k])
-	return movies.filter((m) => onTab(m) && (!q || m.text.includes(q)) && (F.genres ?? []).every((g) => m.genres.includes(g)) &&
+	return movies.filter((m) => onTab(m) && q(m.text) && (F.genres ?? []).every((g) => m.genres.includes(g)) &&
 		(!F.director || m.directors.includes(F.director)) && (!F.actor || m.cast.includes(F.actor)) && has('country', m.countries) && (!F.language || m.language === F.language) &&
 		(!F.seenYear || m.viewings.some((v) => v.day.startsWith(F.seenYear))) && (!F.rewatched || m.viewings.length > 1) &&
 		(!F.rated || (F.rated === 'yes') === (m.mine != null)) &&
@@ -153,7 +166,7 @@ function drawMovies() {
 	$('clear').hidden = !n && !$('q').value
 	$('count').textContent = `${L.length} ${L.length === 1 ? 'movie' : 'movies'}`
 	$('sort').hidden = $('dir').hidden = S.view !== 'grid'
-	$('out').innerHTML = !L.length ? `<p class="empty">${n || $('q').value ? 'No movies match those filters.' : S.tab === 'pending' ? 'Your watchlist is empty. Use + to add movies you want to see.' : 'No movies yet.'}</p>`
+	$('out').innerHTML = !L.length ? `<p class="empty">${n || $('q').value ? (n ? 'No movies match those filters.' : `No movies match “${E($('q').value.trim())}”.`) + lookOut('TMDB') : S.tab === 'pending' ? 'Your watchlist is empty. Use + to add movies you want to see.' : 'No movies yet.'}</p>`
 		: S.view === 'grid' ? `<div class="grid">${L.map(card).join('')}</div>` : S.view === 'diary' ? diary(L) : stats(L)
 	size()
 }
@@ -236,22 +249,60 @@ $('detail').addEventListener('click', (e) => {
 })
 
 // ── añadir ──
-$('openAdd').onclick = () => {
-	if (S.kind === 'games') return addGame()
-	const p = box('<h2>Add movie</h2><input type="search" placeholder="Title" aria-label="Title" style="width:100%" autocomplete="off"><div data-res style="margin-top:10px;min-height:120px"></div><p class="n" style="font-size:12px;margin:10px 0 0">Data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>')
-	const input = p.querySelector('input'), out = p.querySelector('[data-res]')
-	let t, turn = 0
-	input.focus()
-	input.oninput = () => {
+// -- El buscador de TMDb / IGDB (como el de K-Movies): título y año aparte, también un enlace o un id, busca al dejar de
+// -- escribir, dice si ya lo tienes, y se maneja con el teclado (Intro elige el primero, flechas para moverse).
+function finder({ title, hint, credit, path, row, pick, query = $('q').value.trim() }) {
+	const p = box(`<h2>${E(title)}</h2><div class="sfind"><input type="search" data-q placeholder="Title" aria-label="Title" autocomplete="off" spellcheck="false"><input type="text" data-y class="yr" inputmode="numeric" maxlength="4" placeholder="Year" aria-label="Year" autocomplete="off"></div><p class="n shint" data-hint>${E(hint)}</p><div class="results" data-res></div><p class="n credit">${E(credit)}</p>`)
+	const input = p.querySelector('[data-q]'), year = p.querySelector('[data-y]'), out = p.querySelector('[data-res]'), say = p.querySelector('[data-hint]')
+	let t, turn = 0, found = []
+	const status = (text, err) => { say.textContent = text; say.classList.toggle('err', !!err) }
+	const go = () => {
 		clearTimeout(t)
-		const n = ++turn
-		t = setTimeout(() => run(async () => {
-			const r = await api('GET', 'search?q=' + encodeURIComponent(input.value))
-			if (n !== turn) return
-			out.innerHTML = r.map((m) => { const own = movies.find((x) => x.tmdb === m.tmdb); return `<button class="res" data-n="${m.tmdb}">${m.poster ? `<img alt="" src="${E(img(m.poster, 'w92'))}">` : '<span class="noimg"></span>'}<span>${E(m.title)}<small>${[m.year, own && (own.viewings.length ? 'watched' : 'on watchlist')].filter(Boolean).join(' · ')}</small></span></button>` }).join('') || (input.value.trim() ? '<p>No results.</p>' : '')
-			for (const b of out.querySelectorAll('button')) b.onclick = () => pick(r.find((m) => m.tmdb === +b.dataset.n))
-		}), 300)
+		const n = ++turn, q = input.value.trim(), y = year.value.length === 4 ? year.value : ''
+		// -- Con una letra no: salvo que sea un enlace o un id.
+		if (q.length < 2) { found = []; out.innerHTML = ''; status(hint); return }
+		status('Searching…')
+		t = setTimeout(async () => {
+			try {
+				const r = await api('GET', `${path}?q=${encodeURIComponent(q)}${y ? '&year=' + y : ''}`)
+				if (n !== turn) return
+				found = r
+				out.innerHTML = r.map((x, i) => `<button class="res" data-i="${i}">${row(x)}</button>`).join('')
+				status(r.length ? `${r.length} ${r.length === 1 ? 'result' : 'results'}${r.length > 1 ? ' · Enter picks the first one' : ''}` : y ? 'Nothing found, not even without the year.' : 'Nothing found. Try the original title, fewer words, or paste a link.')
+			} catch (e) { if (n === turn) { found = []; out.innerHTML = ''; status(e.message, true) } }
+		}, 300)
 	}
+	input.oninput = go
+	year.oninput = () => { year.value = year.value.replace(/\D/g, '').slice(0, 4); if (!year.value.length || year.value.length === 4) go() }
+	out.onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) pick(found[+b.dataset.i]) }
+	const res = () => [...out.querySelectorAll('.res')]
+	p.addEventListener('keydown', (e) => {
+		const all = res(), i = all.indexOf(document.activeElement), inField = e.target === input || e.target === year
+		if (e.key === 'Enter' && inField) { e.preventDefault(); clearTimeout(t); if (found.length && all.length) pick(found[0]) }
+		else if (e.key === 'ArrowDown' && (inField || i >= 0)) { e.preventDefault(); all[i + 1]?.focus() }
+		else if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (all[i - 1] ?? input).focus() }
+	})
+	input.value = query
+	input.focus()
+	input.select()
+	go()
+}
+// -- Lo que ya tienes, en las etiquetas del resultado.
+const tags = (a) => (a.length ? `<span class="tags">${a.map((x) => `<span class="tag">${x}</span>`).join('')}</span>` : '')
+$('openAdd').onclick = () => (S.kind === 'games' ? addGame() : addMovie())
+function addMovie(query) {
+	finder({
+		title: 'Add movie', path: 'search', query,
+		hint: 'Type a title. An IMDb id (tt0133093) or a TMDB or IMDb link also works.',
+		credit: 'Data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
+		row: (m) => {
+			const own = movies.find((x) => x.tmdb === m.tmdb), n = own?.viewings.length
+			return `${m.poster ? `<img alt="" loading="lazy" src="${E(img(m.poster, 'w154'))}">` : '<span class="noimg"></span>'}<span class="ri"><span class="rt"><b>${E(m.title)}</b>${m.year ? ` <span class="n">${m.year}</span>` : ''}</span>` +
+				`${m.originalTitle && m.originalTitle !== m.title ? `<small>${E(m.originalTitle)}</small>` : ''}${m.overview ? `<span class="ov">${E(m.overview)}</span>` : ''}` +
+				tags([n && (n > 1 ? `Watched ${n} times` : 'Watched'), own?.watchlist && 'On watchlist'].filter(Boolean)) + '</span>'
+		},
+		pick,
+	})
 }
 function pick(m) {
 	const own = movies.find((x) => x.tmdb === m.tmdb)
@@ -359,6 +410,41 @@ $('openSettings').onclick = () => openSettings()
 // ── controles ──
 let typing
 $('q').oninput = () => { clearTimeout(typing); typing = setTimeout(draw, 120) }
+// -- Teclado, como en K-Movies: Esc borra (y si ya está vacío, sale); flecha abajo o Intro, al primero de la lista.
+$('q').addEventListener('keydown', (e) => {
+	if (e.key === 'Escape') { e.preventDefault(); if ($('q').value) { $('q').value = ''; clearTimeout(typing); draw() } else $('q').blur() }
+	else if (e.key === 'ArrowDown' || e.key === 'Enter') {
+		clearTimeout(typing)
+		draw()
+		const first = $('out').querySelector('.c, .row')
+		if (first) { e.preventDefault(); first.focus(); first.scrollIntoView({ block: 'nearest' }) }
+	}
+})
+// -- «/» lleva a la búsqueda desde cualquier sitio (menos escribiendo en otro campo o con un diálogo abierto).
+document.addEventListener('keydown', (e) => {
+	if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || e.target.closest?.('input, select, textarea, [contenteditable]')) return
+	e.preventDefault()
+	$('q').focus()
+	$('q').select()
+})
+// -- Flechas por los pósters o por el diario: arriba y abajo van a la fila de al lado, a lo que quede más cerca en horizontal.
+$('out').addEventListener('keydown', (e) => {
+	if (!e.key.startsWith('Arrow')) return
+	const all = [...$('out').querySelectorAll('.c, .row')], i = all.indexOf(document.activeElement)
+	if (i < 0) return
+	e.preventDefault()
+	let next
+	if (e.key === 'ArrowLeft') next = all[i - 1]
+	else if (e.key === 'ArrowRight') next = all[i + 1]
+	else {
+		const down = e.key === 'ArrowDown', r = all[i].getBoundingClientRect(), box = all.map((b) => b.getBoundingClientRect())
+		const tops = box.map((b) => b.top).filter((t) => (down ? t > r.top + 4 : t < r.top - 4))
+		const row = down ? Math.min(...tops) : Math.max(...tops)
+		next = all.filter((b, k) => box[k].top === row).sort((a, b) => Math.abs(a.getBoundingClientRect().left - r.left) - Math.abs(b.getBoundingClientRect().left - r.left))[0]
+		if (!next && !down) next = $('q')
+	}
+	if (next) { next.focus(); if (next !== $('q')) next.scrollIntoView({ block: 'nearest' }) }
+})
 $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { if (S.kind === 'games') S.gtab = b.dataset.tab; else { S.tab = b.dataset.tab; F = {} } keep(); drawFilters(); draw() } }
 // -- Al cambiar entre películas y juegos, cada uno vuelve como se dejó: filtros, búsqueda y por dónde ibas.
 const left = {}
@@ -392,7 +478,10 @@ $('filters').onclick = (e) => {
 	drawFilters()
 	draw()
 }
+// -- Sin nada propio que encaje: el mismo texto, a buscarlo fuera para añadirlo.
+const lookOut = (site) => ($('q').value.trim() ? `<br><button class="link priv" data-lookout>Search ${site} for “${E($('q').value.trim())}”</button>` : '')
 $('out').onclick = (e) => {
+	if (e.target.closest('[data-lookout]')) return S.kind === 'games' ? addGame() : addMovie()
 	const go = e.target.closest('[data-go]'), c = e.target.closest('[data-id]')
 	const gc = e.target.closest('[data-g]')
 	if (gc) gameDetail(games.find((g) => g.igdb === +gc.dataset.g))

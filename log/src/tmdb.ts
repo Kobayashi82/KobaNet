@@ -14,9 +14,17 @@ export class Tmdb {
         if (!r.ok) throw new Error(`TMDb answered ${r.status}`)
         return r.json()
     }
-    async search(q: string) {
-        const v = await this.#get('/search/movie', { query: q, language: this.language, include_adult: 'false' })
-        return v.results.slice(0, 12).map((m: any) => ({ tmdb: m.id, title: m.title, year: Number(m.release_date?.slice(0, 4)) || null, poster: m.poster_path, overview: m.overview }))
+    // -- Como en K-Movies: también un id de IMDb (tt0133093) o un enlace de TMDb o de IMDb. Con año, si no sale nada, otra vez sin él.
+    async search(q: string, year: number | null = null) {
+        const cand = (m: any) => ({ tmdb: m.id, title: m.title, originalTitle: m.original_title ?? null, year: Number(m.release_date?.slice(0, 4)) || null, poster: m.poster_path, overview: m.overview })
+        const imdb = q.match(/\btt\d{7,9}\b/)?.[0]
+        if (imdb) return (await this.#get(`/find/${imdb}`, { external_source: 'imdb_id', language: this.language })).movie_results.slice(0, 1).map(cand)
+        const id = q.match(/themoviedb\.org\/movie\/(\d+)/)?.[1]
+        if (id) { try { return [cand(await this.#get(`/movie/${id}`, { language: this.language }))] } catch { return [] } }
+        const base = { query: q, language: this.language, include_adult: 'false' }
+        let v = year ? await this.#get('/search/movie', { ...base, year: String(year) }) : null
+        if (!v?.results.length) v = await this.#get('/search/movie', base)
+        return v.results.slice(0, 20).map(cand)
     }
     async details(id: number): Promise<MovieData> {
         const m = await this.#get(`/movie/${id}`, { language: this.language, append_to_response: 'credits' })
