@@ -58,7 +58,7 @@ async function image(size: string, file: string): Promise<Buffer> {
             // Solo se guardan las de películas de la lista (no las de las búsquedas).
             const ours = game ? store.db.prepare('SELECT 1 FROM games WHERE cover=? OR art=?').get(file.slice(0, -4), file.slice(0, -4))
                 : store.db.prepare('SELECT 1 FROM movies WHERE poster=? OR backdrop=?').get('/' + file, '/' + file)
-            if (size !== 'w92' && size !== 't_cover_small' && ours) {
+            if (!['w92', 'w154', 't_cover_small'].includes(size) && ours) {
                 const tmp = `${path}.${randomUUID()}.part`
                 await writeFile(tmp, b)
                 await rename(tmp, path)
@@ -264,7 +264,7 @@ async function sendFile(req: http.IncomingMessage, res: http.ServerResponse, f: 
     if (req.headers['if-none-match'] === tag) return void res.writeHead(304).end()
     res.writeHead(200, { ...HEADERS, ...extra, 'content-type': f[1], 'cache-control': 'no-cache', etag: tag }).end(b)
 }
-const IMG = /^\/img\/(w92|w342|w780|t_cover_small|t_cover_big|t_720p)\/([A-Za-z0-9_-]+\.(?:jpg|png))$/
+const IMG = /^\/img\/(w92|w154|w342|w780|t_cover_small|t_cover_big|t_720p)\/([A-Za-z0-9_-]+\.(?:jpg|png))$/
 
 /** /public/…: solo GET y solo lo que se ha elegido enseñar (sin notas de texto, ni ajustes, ni claves). */
 async function publicView(req: http.IncomingMessage, res: http.ServerResponse, path: string, json: (c: number, v: unknown) => void) {
