@@ -18,6 +18,18 @@
 	}
 }
 
+# A service that doesn't answer (Caddy can't reach it, or it times out): KobaNet's «no responde» page instead of an
+# empty one, the same inside KobaNet's frame and outside. Only Caddy's own errors: a 503 the service itself sends passes.
+# It is the hub's hub/public/no-responde.html, and it reloads by itself once the service is back.
+(service_down) {
+	handle_errors 502 503 504 {
+		root * /opt/projectai/hub/public
+		rewrite * /no-responde.html
+		header Cache-Control "no-store"
+		file_server
+	}
+}
+
 (authelia) {
 	forward_auth 127.0.0.1:9091 {
 		uri /api/authz/forward-auth
@@ -36,6 +48,8 @@ www.{$DOMAIN} {
 
 {$DOMAIN} {
 	import security_headers
+	# -- The services under mydomain.net/<ruta>/ that don't answer (the hub itself down too).
+	import service_down
 
 	# Waking the PC without Authelia (K-Desktop's «Encender mediante URL»): the hub checks the token.
 	handle /wake {

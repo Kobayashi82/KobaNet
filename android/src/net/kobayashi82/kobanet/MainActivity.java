@@ -4,8 +4,17 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -45,6 +54,7 @@ public class MainActivity extends Activity {
     private static final String OFFLINE = "file:///android_asset/offline.html";
 
     private WebView web;
+    private Puller puller;
     private String home;
     private String domain;
     /** The last address that failed to load: «Reintentar» on the offline page goes back there. */
@@ -61,10 +71,17 @@ public class MainActivity extends Activity {
         domain = Uri.parse(home).getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
         paintBars();
 
-        web = new WebView(this);
+        web = new Web(this);
         // -- See-through until the page draws: the window shows the logo (res/drawable/splash.xml) meanwhile.
         web.setBackgroundColor(Color.TRANSPARENT);
-        setContentView(web);
+        // -- Over the page, the circle of «pull down to reload».
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        puller = new Puller(this);
+        int size = dp(42);
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        root.addView(puller, at);
+        setContentView(root);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -160,6 +177,172 @@ public class MainActivity extends Activity {
     private void offline(String url) {
         failedUrl = url;
         web.loadUrl(OFFLINE);
+    }
+
+    private int dp(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    /** Pulled down far enough: the page again (on the offline page, the address that failed). */
+    private void refresh() {
+        puller.spin();
+        if (OFFLINE.equals(web.getUrl())) {
+            forgetOffline = true;
+            web.loadUrl(failedUrl != null ? failedUrl : home);
+        } else {
+            web.reload();
+        }
+    }
+
+    // ── pull down to reload ──────────────────────────────────────────
+
+    /**
+     * The page tells (through the overscroll the WebView gets, also from a frame or a box that scrolls inside it) when
+     * the finger pulls down with nothing above: from there the finger's travel moves the circle; let go past the mark,
+     * the page reloads. A page that keeps the gesture for itself (a map, dragging cards) never overscrolls: no reload.
+     */
+    private class Web extends WebView {
+        private boolean touching;
+        private float lastY, pullFrom = -1;
+
+        Web(Context c) {
+            super(c);
+        }
+
+        @Override
+        protected boolean overScrollBy(int dx, int dy, int sx, int sy, int rangeX, int rangeY, int maxX, int maxY, boolean touch) {
+            if (touching && dy < 0 && sy == 0 && pullFrom < 0 && !puller.busy()) pullFrom = lastY;
+            return super.overScrollBy(dx, dy, sx, sy, rangeX, rangeY, maxX, maxY, touch);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    touching = true;
+                    pullFrom = -1;
+                    lastY = e.getY();
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    lastY = e.getY();
+                    if (pullFrom >= 0) {
+                        float d = lastY - pullFrom;
+                        if (d < 0) {
+                            pullFrom = -1;
+                            puller.hide();
+                        } else {
+                            puller.drag(d);
+                        }
+                    }
+                    break;
+                case MotionEvent.ACTION_POINTER_DOWN:   // -- two fingers: zooming, not pulling
+                case MotionEvent.ACTION_CANCEL:
+                    touching = false;
+                    if (pullFrom >= 0) puller.hide();
+                    pullFrom = -1;
+                    break;
+                case MotionEvent.ACTION_UP:
+                    touching = false;
+                    if (pullFrom >= 0) {
+                        if (puller.ready()) refresh();
+                        else puller.hide();
+                    }
+                    pullFrom = -1;
+                    break;
+            }
+            return super.onTouchEvent(e);
+        }
+    }
+
+    /** The circle that comes down from the top: an arc that fills while pulling, blue when letting go reloads; spins while loading. */
+    private class Puller extends View {
+        private final Paint disc = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF box = new RectF();
+        private final float mark = dp(76);        // -- how far it comes down before letting go reloads
+        private final float most = dp(110);
+        private float progress;
+        private boolean armed, spinning;
+        private float angle;
+        private final Runnable giveUp = this::done;
+
+        Puller(Context c) {
+            super(c);
+            disc.setColor(Color.rgb(22, 29, 39));
+            rim.setStyle(Paint.Style.STROKE);
+            rim.setStrokeWidth(dp(1));
+            rim.setColor(Color.rgb(42, 52, 66));
+            arc.setStyle(Paint.Style.STROKE);
+            arc.setStrokeWidth(dp(2.6f));
+            arc.setStrokeCap(Paint.Cap.ROUND);
+            setTranslationY(-dp(60));
+            setAlpha(0);
+            setElevation(dp(6));
+        }
+
+        boolean busy() {
+            return spinning;
+        }
+
+        boolean ready() {
+            return armed;
+        }
+
+        void drag(float finger) {
+            if (spinning) return;
+            // -- Resistance: the circle moves at about half the finger's speed, slower and slower near the end.
+            float y = Math.min(most, finger * 0.5f);
+            progress = Math.min(1f, y / mark);
+            boolean nowArmed = y >= mark;
+            if (nowArmed && !armed) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            armed = nowArmed;
+            animate().cancel();
+            setTranslationY(y - getHeight() + dp(8));
+            setAlpha(Math.min(1f, progress * 1.6f));
+            setRotation(progress * 270);
+            invalidate();
+        }
+
+        void spin() {
+            spinning = true;
+            armed = false;
+            progress = 1;
+            animate().translationY(mark - getHeight() + dp(8)).alpha(1).setDuration(150).start();
+            removeCallbacks(giveUp);
+            postDelayed(giveUp, 20000);           // -- a page that never finishes: not forever
+            invalidate();
+        }
+
+        /** The page finished (or gave up): away. */
+        void done() {
+            if (!spinning) return;
+            spinning = false;
+            removeCallbacks(giveUp);
+            hide();
+        }
+
+        void hide() {
+            armed = false;
+            animate().translationY(-dp(60)).alpha(0).setDuration(200).withEndAction(() -> setRotation(0)).start();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), r = w / 2f;
+            c.drawCircle(r, h / 2f, r - dp(1), disc);
+            c.drawCircle(r, h / 2f, r - dp(1), rim);
+            float inset = w * 0.3f;
+            box.set(inset, inset, w - inset, h - inset);
+            arc.setColor(spinning || armed ? Color.rgb(61, 155, 255) : Color.rgb(139, 150, 165));
+            if (spinning) {
+                angle = (angle + 9) % 360;
+                c.drawArc(box, angle, 280, false, arc);
+                postInvalidateOnAnimation();
+            } else {
+                c.drawArc(box, -90, Math.max(8, progress * 300), false, arc);
+            }
+        }
     }
 
     // ── downloads ────────────────────────────────────────────────────
@@ -297,6 +480,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            puller.done();
             if (forgetOffline && !url.startsWith("file:")) {
                 forgetOffline = false;
                 view.clearHistory();
@@ -338,6 +522,14 @@ public class MainActivity extends Activity {
                 forgetOffline = true;
                 web.loadUrl(failedUrl != null ? failedUrl : home);
             });
+        }
+
+        /** «Abrir en el navegador» of KobaNet's menu: the phone's browser (Chrome), never this app. */
+        @JavascriptInterface
+        public void openOutside(String url) {
+            Uri u = Uri.parse(url);
+            if (!"https".equals(u.getScheme()) && !"http".equals(u.getScheme())) return;
+            runOnUiThread(() -> MainActivity.this.openOutside(u));
         }
 
         @JavascriptInterface

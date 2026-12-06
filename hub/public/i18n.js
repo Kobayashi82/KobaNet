@@ -328,6 +328,7 @@ export const EN = {
   [`Crear`]: `Create`,
   [`Abrir aquí`]: `Open here`,
   [`Abrir en una pestaña`]: `Open in a tab`,
+  [`Abrir en el navegador`]: `Open in the browser`,
   [`Fijar en el inicio`]: `Pin to home`,
   [`Imagen`]: `Picture`,
   [`Busca en IGDB (juegos), sube una o pega su dirección.`]: `Search IGDB (games), upload one or paste its address.`,

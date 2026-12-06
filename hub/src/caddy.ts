@@ -85,7 +85,8 @@ function pathBlock(s: Service): string[] {
 
 /** <slug>.mydomain.net: a site of its own. */
 function siteBlock(s: Service): string[] {
-    return [`# ${s.id}`, `${s.slug}.{$DOMAIN} {`, ...indent(inner(s)), '}']
+    // -- Not answering: KobaNet's «no responde» page (also for the ones written by hand).
+    return [`# ${s.id}`, `${s.slug}.{$DOMAIN} {`, ...indent(['import service_down', ...inner(s)]), '}']
 }
 
 /** Puts the blocks where the markers are, with the marker's own indentation. */

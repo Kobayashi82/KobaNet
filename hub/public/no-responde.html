@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Lo que se ve cuando un servicio no contesta (Caddy no llega a él: 502/503/504). Caddy la sirve tal cual desde
+     /opt/projectai/hub/public en cualquier servicio (snippet «service_down» del Caddyfile base), dentro de KobaNet
+     (las páginas abiertas dentro) o fuera. Sin nada de otro origen: está en la dirección del propio servicio.
+     Cada 5 s mira si ya contesta y entonces recarga sola. -->
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="color-scheme" content="dark">
+	<meta name="robots" content="noindex">
+	<title>No responde</title>
+	<style>
+		* { box-sizing: border-box; }
+		html { background: #0b0f14; }
+		body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; color: #e6edf3;
+			font: 16px/1.5 "IBM Plex Sans", "Segoe UI", system-ui, Roboto, sans-serif; text-align: center;
+			background: radial-gradient(60% 45% at 50% 38%, rgba(61, 155, 255, .07), transparent 70%); }
+		main { max-width: 420px; }
+		.k { position: relative; width: 72px; height: 72px; margin: 0 auto; }
+		.k svg { width: 72px; height: 72px; filter: drop-shadow(0 10px 30px rgba(61, 155, 255, .25)) grayscale(.35); opacity: .9; }
+		.k i { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; background: #f5b335;
+			border: 4px solid #0b0f14; animation: pulse 1.6s ease-in-out infinite; }
+		@keyframes pulse { 50% { opacity: .45; } }
+		@media (prefers-reduced-motion: reduce) { .k i { animation: none; } }
+		h1 { margin: 20px 0 6px; font-size: 22px; font-weight: 650; overflow-wrap: anywhere; }
+		h1 b { background: linear-gradient(135deg, #6eaeff, #3d9bff 45%, #0083f5); -webkit-background-clip: text; background-clip: text; color: transparent; }
+		p { margin: 0 0 24px; color: #8b96a5; font-size: 15px; }
+		code { font: 500 13px/1 "IBM Plex Mono", ui-monospace, Consolas, monospace; color: #8b96a5; }
+		button { padding: 12px 28px; border: 0; border-radius: 99px; background: #3d9bff; color: #fff; cursor: pointer;
+			font: 600 15px "IBM Plex Sans", "Segoe UI", system-ui, Roboto, sans-serif; }
+		button:hover { background: #5aaaff; }
+		button:active { transform: scale(.97); }
+		small { display: block; margin-top: 18px; color: #5d6876; font-size: 13px; }
+	</style>
+</head>
+<body>
+	<main>
+		<div class="k"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6eaeff"/><stop offset=".45" stop-color="#3d9bff"/><stop offset="1" stop-color="#0083f5"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#g)"/><path d="M11.5 8.5v15M11.5 17l8.5-8.5M14.6 14l6.9 9.5" stroke="#000e1c" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><i></i></div>
+		<h1 id="title">No responde</h1>
+		<p id="text">Está apagado o no contesta. En cuanto vuelva, la página se recarga sola.</p>
+		<button type="button" id="retry" onclick="location.reload()">Reintentar</button>
+		<small><code id="where"></code></small>
+	</main>
+	<script>
+		(function () {
+			// -- The service's name: its subdomain (echo.mydomain.net) or its path (mydomain.net/echo/).
+			var host = location.hostname, parts = host.split('.')
+			var seg = location.pathname.split('/')[1] || ''
+			var name = parts.length > 2 ? parts[0] : seg || host
+			name = decodeURIComponent(name).replace(/[-_]+/g, ' ')
+			name = name.charAt(0).toUpperCase() + name.slice(1)
+			var en = !/^es\b/i.test(navigator.language || 'es')
+			var b = document.createElement('b')
+			b.textContent = name
+			var title = document.getElementById('title')
+			title.textContent = ''
+			title.append(b, en ? ' is not responding' : ' no responde')
+			document.title = name + (en ? ' is not responding' : ' no responde')
+			document.documentElement.lang = en ? 'en' : 'es'
+			if (en) {
+				document.getElementById('text').textContent = "It's off or not answering. As soon as it's back, this page reloads by itself."
+				document.getElementById('retry').textContent = 'Try again'
+			}
+			document.getElementById('where').textContent = host + (parts.length > 2 || !seg ? '' : '/' + seg)
+
+			// -- Back by itself: every 5 s, a HEAD to the same address; when Caddy no longer answers 502-504, reload.
+			setInterval(function () {
+				if (document.hidden) return
+				fetch(location.href, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin', redirect: 'manual' })
+					.then(function (r) { if (r.type === 'opaqueredirect' || r.status < 502 || r.status > 504) location.reload() })
+					.catch(function () {})
+			}, 5000)
+		})()
+	</script>
+</body>
+</html>

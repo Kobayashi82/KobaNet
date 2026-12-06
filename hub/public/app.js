@@ -1204,7 +1204,7 @@ function menuItems(s) {
   const items = []
   if (s.up || !pcOff) {
     items.push({ go: 'web', icon: 'open', label: s.embed ? t('Abrir aquí') : t('Abrir la web'), sub: whereLine(s) })
-    if (s.embed) items.push({ go: 'tab', icon: 'open', label: t('Abrir en una pestaña'), sub: serviceWhere(s) })
+    if (s.embed) items.push({ go: 'tab', icon: 'open', label: window.KobaNetApp?.openOutside ? t('Abrir en el navegador') : t('Abrir en una pestaña'), sub: serviceWhere(s) })
   }
   if (s.openCmd && !s.up) {
     if (!paired) items.push({ go: 'open', icon: 'play', label: t('Abrir programa'), sub: t('Falta emparejar el hub con K-Desktop'), disabled: true })
@@ -1224,7 +1224,11 @@ function doMenu(s, go) {
   if (go === 'web') {
     if (s.embed) navigate(cardHref(s))
     else window.open(openUrl(s), '_blank', 'noopener')
-  } else if (go === 'tab') window.open(serviceUrl(s), '_blank', 'noopener')
+  } else if (go === 'tab') {
+    // -- In KobaNet for Android a «tab» is the phone's browser (Chrome): the app has only one page.
+    if (window.KobaNetApp?.openOutside) window.KobaNetApp.openOutside(serviceUrl(s))
+    else window.open(serviceUrl(s), '_blank', 'noopener')
+  }
   else if (go === 'wake') wake()
   else if (go === 'pin') togglePin(s.id, !(state.layout?.pinned ?? []).includes(s.id))
   else program(s, go)
