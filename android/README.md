@@ -12,6 +12,8 @@ La página de KobaNet como app: una ventana con la web dentro (como la app de K-
   red, entra sola.
 - Descargas: las de los servicios van a las descargas de Android; las que hace la propia página (exportar servicios)
   se guardan en Descargas.
+- **El micrófono**: las páginas del dominio que lo piden (el botón de hablar de Echo) lo tienen; la primera vez Android
+  pregunta. La cámara y lo demás, nunca. En la web de KobaNet, el marco de los servicios también lo deja (`allow`).
 - La página sabe que va en la app por el `User-Agent` (`KobaNetApp/<versión>`) y `window.KobaNetApp`.
 
 Todo el código está en `src/net/kobayashi82/kobanet/MainActivity.java`.

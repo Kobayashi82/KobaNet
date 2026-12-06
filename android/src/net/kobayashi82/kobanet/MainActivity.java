@@ -14,7 +14,9 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.Window;
 import android.webkit.CookieManager;
+import android.content.pm.PackageManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -38,6 +40,8 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER = 1;
+    private static final int MICROPHONE = 2;
+    private PermissionRequest pendingMic;      // a page asked for the mic while Android's own permission was asked
     private static final String OFFLINE = "file:///android_asset/offline.html";
 
     private WebView web;
@@ -233,7 +237,40 @@ public class MainActivity extends Activity {
         if (callback != null) callback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
     }
 
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        if (requestCode != MICROPHONE || pendingMic == null) {
+            super.onRequestPermissionsResult(requestCode, permissions, results);
+            return;
+        }
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED)
+            pendingMic.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+        else
+            pendingMic.deny();
+        pendingMic = null;
+    }
+
     private class Chrome extends WebChromeClient {
+        /** The microphone, for the domain's own pages only (Echo's talk button); the camera and the rest, never. */
+        @Override
+        public void onPermissionRequest(PermissionRequest request) {
+            runOnUiThread(() -> {
+                boolean audio = false;
+                for (String r : request.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) audio = true;
+                if (!audio || !inside(request.getOrigin())) {
+                    request.deny();
+                    return;
+                }
+                if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                    return;
+                }
+                if (pendingMic != null) pendingMic.deny();
+                pendingMic = request;
+                requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, MICROPHONE);
+            });
+        }
+
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (pendingFiles != null) pendingFiles.onReceiveValue(null);

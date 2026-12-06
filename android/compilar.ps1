@@ -12,7 +12,7 @@
 param([switch]$Publicar, [switch]$SoloPublicar)
 $ErrorActionPreference = 'Stop'
 
-$Version = '1.0.0'
+$Version = '1.0.1'
 
 $root = $PSScriptRoot
 $dist = Join-Path $root 'dist'

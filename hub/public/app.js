@@ -772,7 +772,7 @@ function sectionHTML(sec) {
 }
 
 function frameHTML(s) {
-  return `<iframe class="kn-frame" src="${esc(serviceUrl(s))}" title="${esc(nameOf(s))}" allow="clipboard-read; clipboard-write; fullscreen"></iframe>`
+  return `<iframe class="kn-frame" src="${esc(serviceUrl(s))}" title="${esc(nameOf(s))}" allow="clipboard-read; clipboard-write; fullscreen; microphone; autoplay"></iframe>`
 }
 
 /**
