@@ -1,0 +1,26 @@
+# KobaNet: ntfy, the pushes of K-Radar (docs/RADAR.md): «report now» and proximity alerts, to a private topic per
+# phone (kr-…). Installed as /etc/ntfy/server.yml by install.sh (RADAR=yes). Published by Caddy at
+# https://radar.<domain>/push/ (the prefix is stripped). No web app, no sign-up: two users made by install.sh,
+# kradar-server (writes kr-*) and kradar-app (reads kr-*; its token goes to the phones, each knows only its own topic).
+
+listen-http: "127.0.0.1:4025"
+behind-proxy: true
+
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"
+enable-signup: false
+enable-login: false
+web-root: "disable"
+
+# -- A phone that reconnects gets what it missed meanwhile (since=<last id>); old wakes are useless anyway.
+cache-file: "/var/lib/ntfy/cache.db"
+cache-duration: "1h"
+
+# -- The phone keeps one connection open in its foreground service: few keepalives, little battery. Mobile networks
+# -- drop silent connections after some minutes; tuned in K-Radar's phase 4 (K-Radar.md).
+keepalive-interval: "4m"
+
+# -- K-Radar's server publishes from this machine: never rate limited.
+visitor-request-limit-exempt-hosts: "127.0.0.1"
+
+log-level: "warn"

@@ -38,6 +38,8 @@ paths="$paths var/lib/filebrowser"
 paths="$paths var/lib/klog/klog.db var/lib/klog/config.json"
 # -- K-Radar: its database (users, pairs, last positions) and its settings (the registration secret).
 paths="$paths etc/k-radar var/lib/k-radar"
+# -- ntfy (K-Radar's pushes): its users and tokens (not its cache of messages)
+paths="$paths var/lib/ntfy/user.db"
 
 work=$(mktemp -d /var/tmp/projectai-backup.XXXXXX)
 trap 'rm -rf "$work"' EXIT

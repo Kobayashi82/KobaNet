@@ -12,6 +12,7 @@ en el VPS.
 | Datos | `/var/lib/k-radar/k-radar.db` (SQLite) |
 | Ajustes | `/etc/k-radar/k-radar.conf` (`KRADAR_*`; entre ellos el secreto de registro) |
 | Registro | `/var/log/k-radar.log` (sin coordenadas) |
+| Avisos a los móviles (push) | ntfy en `127.0.0.1:4025`, publicado en `https://radar.<dominio>/push/`; `/etc/ntfy/server.yml` (`config/ntfy/`), usuarios en `/var/lib/ntfy/user.db` |
 
 Se activa con `RADAR=yes` en `projectai.conf`. DNS: un registro para `radar` (o el comodín `*`).
 
@@ -26,6 +27,19 @@ Se activa con `RADAR=yes` en `projectai.conf`. DNS: un registro para `radar` (o 
   `/var/www/k-radar`. La app instalada mira `version.json` al abrirse (como mucho cada 6 h, o con «Buscar» en Ajustes)
   y, si hay una versión mayor, ofrece **Actualizar**: la descarga y Android pide confirmar.
 
+## ntfy
+
+Cada móvil mantiene una conexión abierta con ntfy (dentro del servicio de la app) y escucha su propio tema, `kr-…`
+(aleatorio, lo da `/register`). Por ahí le llegan «manda tu posición ahora», «alguien tiene el radar abierto» y los
+avisos de cercanía. Todo cerrado por defecto (`deny-all`), sin web ni registro; dos usuarios:
+
+| Usuario | Permiso | Su token |
+|---|---|---|
+| `kradar-server` | escribir en `kr-*` | `KRADAR_NTFY_TOKEN` en `/etc/k-radar/k-radar.conf` |
+| `kradar-app` | leer `kr-*` | `KRADAR_NTFY_APP_TOKEN`: K-Radar se lo da a cada móvil registrado (`GET /push`) |
+
+Los temas no se pueden adivinar, y un móvil solo conoce el suyo. `doas ntfy user list` enseña los permisos.
+
 ## El primer móvil
 
 Nadie puede registrarse sin un código de invitación de alguien que ya esté dentro. El primero entra con el secreto de
@@ -39,8 +53,8 @@ Para cambiarlo, edita ese archivo y `doas rc-service k-radar restart`. Vacío: s
 
 ## Copias
 
-`projectai-backup` guarda `/etc/k-radar` y `/var/lib/k-radar` (la base de datos con `.backup`, coherente aunque el
-servicio esté en marcha). La base solo tiene usuarios, parejas y la última posición de cada uno: no hay historial.
+`projectai-backup` guarda `/etc/k-radar`, `/var/lib/k-radar` (la base de datos con `.backup`, coherente aunque el
+servicio esté en marcha) y los usuarios de ntfy (`/var/lib/ntfy/user.db`). La base solo tiene usuarios, parejas y la última posición de cada uno: no hay historial.
 
 ## Si algo falla
 

@@ -235,8 +235,8 @@ log.{$DOMAIN} {
 # @klog:end
 
 # @radar:begin  (install.sh leaves this block out when RADAR isn't yes)
-# K-Radar (docs/RADAR.md): its API, without Authelia (the app has its own token), and /app: the Android app to
-# download and its updates (a page, K-Radar.apk and version.json in /var/www/k-radar; K-Radar's app/compilar.ps1 -Publicar).
+# K-Radar (docs/RADAR.md): its API, without Authelia (the app has its own token), /push: ntfy, and /app: the Android
+# app to download and its updates (a page, K-Radar.apk and version.json in /var/www/k-radar; K-Radar's app/compilar.ps1 -Publicar).
 radar.{$DOMAIN} {
 	import security_headers
 	redir /app /app/
@@ -246,6 +246,13 @@ radar.{$DOMAIN} {
 		header /K-Radar.apk Content-Type application/vnd.android.package-archive
 		header /K-Radar.apk Cache-Control "no-cache"
 		file_server
+	}
+	# -- ntfy: the pushes to the phones (its own users and tokens: config/ntfy/server.yml). Long-lived connections:
+	# -- nothing buffered.
+	handle_path /push/* {
+		reverse_proxy 127.0.0.1:4025 {
+			flush_interval -1
+		}
 	}
 	handle {
 		request_body {

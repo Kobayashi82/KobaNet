@@ -1225,6 +1225,30 @@ EOF
         install -o root -g kradar -m 640 "$tmp" /etc/k-radar/k-radar.conf
         rm -f "$tmp"
     fi
+    # -- ntfy, the pushes to the phones (https://radar.<domain>/push/): two users, the server's (writes kr-*) and the
+    # -- phones' (reads kr-*); their tokens go to k-radar.conf the first time.
+    apk add -q ntfy ntfy-openrc
+    install -m 644 config/ntfy/server.yml /etc/ntfy/server.yml
+    install -d -o ntfy -g ntfy -m 750 /var/lib/ntfy
+    rc-update add ntfy default >/dev/null 2>&1 || true
+    rc-service ntfy restart >/dev/null || die "No arranca ntfy (mira /var/log/ntfy.log)"
+    for u in kradar-server:write-only kradar-app:read-only; do
+        name=${u%%:*}
+        ntfy user list 2>&1 | grep -q "user $name " || NTFY_PASSWORD=$(openssl rand -hex 16) ntfy user add "$name" >/dev/null 2>&1
+        ntfy access "$name" 'kr-*' "${u#*:}" >/dev/null 2>&1
+    done
+    chown ntfy:ntfy /var/lib/ntfy/user.db
+    if ! grep -q '^KRADAR_NTFY_TOKEN=' /etc/k-radar/k-radar.conf; then
+        server_tok=$(ntfy token add kradar-server 2>&1 | grep -o 'tk_[A-Za-z0-9]*' | head -n 1)
+        app_tok=$(ntfy token add kradar-app 2>&1 | grep -o 'tk_[A-Za-z0-9]*' | head -n 1)
+        cat >> /etc/k-radar/k-radar.conf <<EOF
+# ntfy (pushes): K-Radar publishes with the first token; the phones read with the second
+KRADAR_NTFY_URL=http://127.0.0.1:4025
+KRADAR_NTFY_TOKEN=$server_tok
+KRADAR_NTFY_APP_TOKEN=$app_tok
+EOF
+    fi
+    ok "ntfy en marcha: los avisos de K-Radar (https://radar.$DOMAIN/push/)"
     # -- https://radar.<domain>/app: the app's download page (the APK and version.json: K-Radar's app/compilar.ps1 -Publicar)
     install -m 644 config/k-radar/index.html config/k-radar/icon.svg /var/www/k-radar/
     install -m 755 openrc/k-radar /etc/init.d/k-radar
@@ -1236,9 +1260,11 @@ EOF
         warn "Falta el programa de K-Radar: súbelo desde el PC con server/desplegar.ps1 (repo K-Radar)"
     fi
 elif rc-update show default 2>/dev/null | grep -qw k-radar; then
-    # -- Off: the service stops; its data stays in /var/lib/k-radar.
+    # -- Off: the services stop; their data stays in /var/lib/k-radar and /var/lib/ntfy.
     rc-service -q k-radar stop 2>/dev/null || true
     rc-update del k-radar default >/dev/null 2>&1 || true
+    rc-service -q ntfy stop 2>/dev/null || true
+    rc-update del ntfy default >/dev/null 2>&1 || true
 fi
 
 # ── backups ──────────────────────────────────────────────────────────
