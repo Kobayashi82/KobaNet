@@ -8,6 +8,7 @@ en el VPS.
 |---|---|
 | API (sin Authelia: la app lleva su propio token) | `https://radar.<dominio>/` → `127.0.0.1:4020` |
 | La app para descargar, y sus actualizaciones | `https://radar.<dominio>/app/` → `/var/www/k-radar` |
+| Enlaces de invitación (abren la app si está instalada; si no, la página de descarga con el código) | `https://radar.<dominio>/i/<código>`; la verificación de Android en `/.well-known/assetlinks.json` (lo escribe `app\compilar.ps1 -Publicar` con la huella de la firma) |
 | Programa | `/opt/k-radar` (con su `.venv`), servicio `k-radar` (`openrc/k-radar`), usuario `kradar` |
 | Datos | `/var/lib/k-radar/k-radar.db` (SQLite) |
 | Ajustes | `/etc/k-radar/k-radar.conf` (`KRADAR_*`; entre ellos el secreto de registro) |

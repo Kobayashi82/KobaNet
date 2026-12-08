@@ -1,5 +1,6 @@
 <!doctype html>
-<!-- KobaNet: K-Radar's download page at https://radar.<dominio>/app (Caddy, radar block; /var/www/k-radar). install.sh
+<!-- KobaNet: K-Radar's download page at https://radar.<dominio>/app, and for invite links /i/<code> (Caddy, radar
+     block; /var/www/k-radar). Links are absolute (/app/…) because of the two places. install.sh
      puts this page and the icon; the APK and version.json come from K-Radar's app/compilar.ps1 -Publicar. docs/RADAR.md -->
 <html lang="es">
 <head>
@@ -8,7 +9,7 @@
 	<meta name="color-scheme" content="dark">
 	<meta name="robots" content="noindex">
 	<title>K-Radar · descargar</title>
-	<link rel="icon" href="icon.svg" type="image/svg+xml">
+	<link rel="icon" href="/app/icon.svg" type="image/svg+xml">
 	<style>
 		:root { --bg: #0f1a1c; --panel: #162426; --line: #23373a; --text: #e6efee; --muted: #93a7a5; --accent: #2ee6a6; }
 		* { box-sizing: border-box; }
@@ -25,14 +26,22 @@
 		ol { text-align: left; margin: 0; padding: 18px 18px 18px 38px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 		li { margin: 6px 0; color: var(--muted); font-size: 15px; }
 		li b { color: var(--text); }
+		.invite { margin: 0 0 22px; padding: 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--accent); }
+		.invite .code { font: 700 32px/1.3 ui-monospace, monospace; color: var(--accent); letter-spacing: 2px; margin: 6px 0; }
+		.invite .small { color: var(--muted); font-size: 14px; }
 	</style>
 </head>
 <body>
 	<main>
-		<img src="icon.svg" alt="">
+		<img src="/app/icon.svg" alt="">
 		<h1>K-Radar</h1>
 		<p class="sub">Tus amigos en un radar, y un aviso cuando están cerca</p>
-		<a class="dl" href="K-Radar.apk" download="K-Radar.apk">
+		<div class="invite" id="invite" hidden>
+			<div>Te han invitado. Tu código:</div>
+			<div class="code" id="code"></div>
+			<div class="small">Vale 10 minutos y una sola vez. Instala la app y escríbelo al registrarte.</div>
+		</div>
+		<a class="dl" href="/app/K-Radar.apk" download="K-Radar.apk">
 			<svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Descargar el APK
 		</a>
 		<p class="meta" id="meta"></p>
@@ -43,8 +52,15 @@
 		</ol>
 	</main>
 	<script>
+		// -- An invite link (/i/<code>): show the code
+		const m = location.pathname.match(/^\/i\/([A-Za-z0-9-]{6,12})\/?$/)
+		if (m) {
+			const c = m[1].toUpperCase().replace(/-/g, '')
+			document.getElementById('code').textContent = c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c
+			document.getElementById('invite').hidden = false
+		}
 		// -- The published version (version.json is written by K-Radar's app/compilar.ps1 -Publicar)
-		fetch('version.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((v) => {
+		fetch('/app/version.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((v) => {
 			if (!v) return
 			const mb = (v.size / 1048576).toFixed(1).replace('.', ',')
 			const day = new Date(v.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
