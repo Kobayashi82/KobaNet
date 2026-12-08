@@ -642,6 +642,7 @@ if [ "$WEBMAIL" = yes ]; then drop="$drop -e /#.@nowebmail:begin/,/#.@nowebmail:
 [ "$VAULTWARDEN" = yes ] || drop="$drop -e /^#.@vault:begin/,/^#.@vault:end/d"
 [ "$FILEBROWSER" = yes ] || drop="$drop -e /^#.@drive:begin/,/^#.@drive:end/d"
 [ "$KLOG" = yes ] || drop="$drop -e /^#.@klog:begin/,/^#.@klog:end/d"
+[ "${RADAR:-no}" = yes ] || drop="$drop -e /^#.@radar:begin/,/^#.@radar:end/d"
 # shellcheck disable=SC2086
 sed -e '' $drop config/caddy/Caddyfile > /etc/projectai/Caddyfile
 chmod 644 /etc/projectai/Caddyfile
@@ -1202,6 +1203,44 @@ elif rc-update show default 2>/dev/null | grep -qw klog; then
     rc-update del klog default >/dev/null 2>&1 || true
 fi
 
+# ── K-Radar ──────────────────────────────────────────────────────────
+
+if [ "${RADAR:-no}" = yes ]; then
+    say "K-Radar"
+    # -- The program is in its own repo (K-Radar): its server/desplegar.ps1 puts it in /opt/k-radar from the PC and
+    # -- installs its Python packages there with uv. Here only what it needs around it.
+    apk add -q uv
+    system_user kradar /var/lib/k-radar
+    install -d -o kradar -g kradar -m 700 /var/lib/k-radar
+    install -d -m 755 /opt/k-radar /var/www/k-radar
+    install -d -o root -g kradar -m 750 /etc/k-radar
+    # -- The registration secret: made once (the first phone registers with it; the rest, with an invite).
+    if [ ! -f /etc/k-radar/k-radar.conf ]; then
+        tmp=$(mktemp)
+        cat > "$tmp" <<EOF
+# Written by install.sh: K-Radar's settings (KRADAR_* in server/k_radar/config.py of K-Radar). Not in git.
+# The secret to register the first phone (later ones come in with an invite from the app).
+KRADAR_REGISTER_SECRET=$(openssl rand -hex 12)
+EOF
+        install -o root -g kradar -m 640 "$tmp" /etc/k-radar/k-radar.conf
+        rm -f "$tmp"
+    fi
+    # -- https://radar.<domain>/app: the app's download page (the APK and version.json: K-Radar's app/compilar.ps1 -Publicar)
+    install -m 644 config/k-radar/index.html config/k-radar/icon.svg /var/www/k-radar/
+    install -m 755 openrc/k-radar /etc/init.d/k-radar
+    rc-update add k-radar default >/dev/null 2>&1 || true
+    if [ -x /opt/k-radar/.venv/bin/python ]; then
+        rc-service k-radar restart >/dev/null || die "No arranca K-Radar (mira /var/log/k-radar.log)"
+        ok "K-Radar en marcha: https://radar.$DOMAIN (datos en /var/lib/k-radar)"
+    else
+        warn "Falta el programa de K-Radar: súbelo desde el PC con server/desplegar.ps1 (repo K-Radar)"
+    fi
+elif rc-update show default 2>/dev/null | grep -qw k-radar; then
+    # -- Off: the service stops; its data stays in /var/lib/k-radar.
+    rc-service -q k-radar stop 2>/dev/null || true
+    rc-update del k-radar default >/dev/null 2>&1 || true
+fi
+
 # ── backups ──────────────────────────────────────────────────────────
 
 say "Copias de seguridad"
@@ -1341,6 +1380,9 @@ fi
 if [ "$KLOG" = yes ]; then
     if listening 4030; then ok "K-Log escucha en el puerto 4030"; else warn "K-Log no escucha en el puerto 4030 (mira /var/log/klog.log)"; fi
 fi
+if [ "${RADAR:-no}" = yes ]; then
+    if listening 4020; then ok "K-Radar escucha en el puerto 4020"; else warn "K-Radar no escucha en el puerto 4020 (mira /var/log/k-radar.log)"; fi
+fi
 
 say "Listo"
 cat <<EOF
@@ -1398,6 +1440,12 @@ if [ "$KLOG" = yes ]; then
     cat <<EOF
   K-Log:            https://log.$DOMAIN (DNS: CNAME log → $DOMAIN, si no tienes el comodín *)
                     con tu login de Authelia; claves y K-Movies en sus Settings (docs/KLOG.md)
+EOF
+fi
+if [ "${RADAR:-no}" = yes ]; then
+    cat <<EOF
+  K-Radar:          https://radar.$DOMAIN (DNS: CNAME radar → $DOMAIN, si no tienes el comodín *); la app en /app
+                    secreto de registro en /etc/k-radar/k-radar.conf (docs/RADAR.md)
 EOF
 fi
 cat <<EOF

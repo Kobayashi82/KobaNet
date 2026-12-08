@@ -234,6 +234,30 @@ log.{$DOMAIN} {
 }
 # @klog:end
 
+# @radar:begin  (install.sh leaves this block out when RADAR isn't yes)
+# K-Radar (docs/RADAR.md): its API, without Authelia (the app has its own token), and /app: the Android app to
+# download and its updates (a page, K-Radar.apk and version.json in /var/www/k-radar; K-Radar's app/compilar.ps1 -Publicar).
+radar.{$DOMAIN} {
+	import security_headers
+	redir /app /app/
+	handle_path /app/* {
+		root * /var/www/k-radar
+		header /version.json Cache-Control "no-cache"
+		header /K-Radar.apk Content-Type application/vnd.android.package-archive
+		header /K-Radar.apk Cache-Control "no-cache"
+		file_server
+	}
+	handle {
+		request_body {
+			max_size 64KB
+		}
+		request_header -Remote-User
+		request_header -Remote-Groups
+		reverse_proxy 127.0.0.1:4020
+	}
+}
+# @radar:end
+
 
 # Services at <subdominio>.mydomain.net (added from the page):
 # @hub:sites

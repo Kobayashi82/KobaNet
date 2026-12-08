@@ -28,6 +28,7 @@ HTTPS y, si toca, con Authelia delante. Lo único que no pasa por Caddy es el co
   vault.…         ──► Vaultwarden (su /admin, con Authelia)
   drive.…         ──► Authelia ──► FileBrowser
   log.…           ──► Authelia ──► K-Log (salvo /public y /sync)
+  radar.…         ──► API de K-Radar (su propio token) · /app
   …y los servicios que añades en la página (los del PC y la Raspberry, por el túnel)
 ```
 
@@ -50,6 +51,7 @@ Los que se llaman `projectai-…` son nuestros; el nombre viene de cuando el pro
 | **Vaultwarden**: las contraseñas | `vaultwarden` | 127.0.0.1:8222 | vaultwarden | vault.kobayashi82.net |
 | **FileBrowser**: los archivos (disco de 1 GB aparte) | `filebrowser` | 127.0.0.1:8086 | filebrowser | drive.kobayashi82.net |
 | **K-Log**: películas y juegos | `klog` | 127.0.0.1:4030 | klog | log.kobayashi82.net |
+| **K-Radar**: el radar de amigos ([RADAR](RADAR.md)) | `k-radar` | 127.0.0.1:4020 | kradar | radar.kobayashi82.net |
 | **Aviso al arrancar** (correo + Telegram tras cada reinicio) | `projectai-boot` | — | root | — |
 | Defensa: **fail2ban** (banea IPs que fallan contraseñas) | `fail2ban` | — | root | — |
 | Tareas programadas | `crond` | — | root | — |
@@ -65,6 +67,7 @@ Cada servicio corre con **su propio usuario**: si uno tuviera un fallo de seguri
 | `/etc/maddy/` | El correo: `maddy.conf`, `aliases`, `carpetas` (qué dirección va a qué carpeta), `relay.conf` (la clave de Brevo) y `mailapi.conf` (qué buzón enseña la API del correo). |
 | `/opt/projectai/hub/` | El programa del hub (la página KobaNet): `src/` (el servidor) y `public/` (la página). |
 | `/opt/klog/` | El programa de K-Log. |
+| `/opt/k-radar/` | El programa de K-Radar (lo sube su repo, `server\desplegar.ps1`); sus ajustes en `/etc/k-radar/`. |
 | `/usr/local/sbin/projectai-*` | **Nuestros programas**: la API del correo, los avisos de correo, enviar avisos (`projectai-notify`, `projectai-telegram`), el reparto en carpetas… |
 | `/usr/local/lib/projectai/` | Código compartido en Python: encontrar códigos y enlaces en un correo, enviar avisos por Firebase. |
 | `/usr/local/bin/kobanet-token` | Los accesos del correo desde la consola (lo mismo que *Accesos* en la página). |

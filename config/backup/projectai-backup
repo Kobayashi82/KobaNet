@@ -36,6 +36,8 @@ paths="$paths etc/conf.d/vaultwarden var/lib/vaultwarden"
 paths="$paths var/lib/filebrowser"
 # -- K-Log: its database and keys (the posters are downloaded again).
 paths="$paths var/lib/klog/klog.db var/lib/klog/config.json"
+# -- K-Radar: its database (users, pairs, last positions) and its settings (the registration secret).
+paths="$paths etc/k-radar var/lib/k-radar"
 
 work=$(mktemp -d /var/tmp/projectai-backup.XXXXXX)
 trap 'rm -rf "$work"' EXIT

@@ -52,6 +52,7 @@ The guides are in Spanish.
 | [VAULTWARDEN](docs/VAULTWARDEN.md) | Your passwords, with the Bitwarden apps |
 | [FILEBROWSER](docs/FILEBROWSER.md) | A files folder at `drive.yourdomain.net` |
 | [KLOG](docs/KLOG.md) | Your films and games at `log.yourdomain.net`, synced with K-Movies |
+| [RADAR](docs/RADAR.md) | The K-Radar server (friends radar) at `radar.yourdomain.net` and its app at `/app` (in Spanish) |
 | [GUIAS](docs/GUIAS.md) | The game guides and maps, with your progress, inside the page |
 | [COPIAS](docs/COPIAS.md) | Daily backups and how to restore on a new VPS |
 | [AVISOS](docs/AVISOS.md) | Notices by email and Telegram, and automatic updates |

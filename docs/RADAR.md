@@ -1,0 +1,52 @@
+# K-Radar
+
+El servidor de K-Radar (la app para ver a tus amigos en un radar y recibir un aviso cuando están cerca) y la descarga
+de su app de Android. El programa está en su propio repo, **K-Radar** (`server/` y `app/`); aquí solo lo que lo rodea
+en el VPS.
+
+| Qué | Dónde |
+|---|---|
+| API (sin Authelia: la app lleva su propio token) | `https://radar.<dominio>/` → `127.0.0.1:4020` |
+| La app para descargar, y sus actualizaciones | `https://radar.<dominio>/app/` → `/var/www/k-radar` |
+| Programa | `/opt/k-radar` (con su `.venv`), servicio `k-radar` (`openrc/k-radar`), usuario `kradar` |
+| Datos | `/var/lib/k-radar/k-radar.db` (SQLite) |
+| Ajustes | `/etc/k-radar/k-radar.conf` (`KRADAR_*`; entre ellos el secreto de registro) |
+| Registro | `/var/log/k-radar.log` (sin coordenadas) |
+
+Se activa con `RADAR=yes` en `projectai.conf`. DNS: un registro para `radar` (o el comodín `*`).
+
+## Qué pone cada uno
+
+- **`install.sh`** (con `RADAR=yes`): `uv`, el usuario `kradar`, las carpetas, el servicio, el bloque de Caddy, la
+  página de descarga (`config/k-radar/`) y, la primera vez, `/etc/k-radar/k-radar.conf` con un secreto de registro
+  aleatorio.
+- **K-Radar, `server\desplegar.ps1`** (desde el PC): pasa los tests, sube el código a `/opt/k-radar`, instala sus
+  paquetes con `uv sync` y reinicia el servicio.
+- **K-Radar, `app\compilar.ps1 -Publicar`** (desde el PC): compila el APK y deja `K-Radar.apk` y `version.json` en
+  `/var/www/k-radar`. La app instalada mira `version.json` al abrirse (como mucho cada 6 h, o con «Buscar» en Ajustes)
+  y, si hay una versión mayor, ofrece **Actualizar**: la descarga y Android pide confirmar.
+
+## El primer móvil
+
+Nadie puede registrarse sin un código de invitación de alguien que ya esté dentro. El primero entra con el secreto de
+registro, escrito en el campo del código:
+
+```sh
+doas sed -n 's/^KRADAR_REGISTER_SECRET=//p' /etc/k-radar/k-radar.conf
+```
+
+Para cambiarlo, edita ese archivo y `doas rc-service k-radar restart`. Vacío: solo se entra con invitación.
+
+## Copias
+
+`projectai-backup` guarda `/etc/k-radar` y `/var/lib/k-radar` (la base de datos con `.backup`, coherente aunque el
+servicio esté en marcha). La base solo tiene usuarios, parejas y la última posición de cada uno: no hay historial.
+
+## Si algo falla
+
+| Qué pasa | Qué mirar |
+|---|---|
+| `radar.<dominio>` da 502 | `doas rc-service k-radar status` y `doas tail /var/log/k-radar.log` |
+| No arranca: «K-Radar no está en /opt/k-radar» | Falta subirlo: `server\desplegar.ps1` en el repo K-Radar |
+| La app no ve la versión nueva | `https://radar.<dominio>/app/version.json`: su `code` tiene que ser mayor que el instalado |
+| Android no instala la actualización | El APK tiene que estar firmado con la misma clave (K-Radar `app\keystore\`, en Vaultwarden) |
