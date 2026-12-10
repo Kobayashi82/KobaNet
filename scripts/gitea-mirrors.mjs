@@ -30,7 +30,9 @@
 //
 // New repos and organizations get the same visibility as at home. The .profile repos (Gitea's profile README) go to
 // GitLab's equivalents: <user>/<user> for the user and <group>/gitlab-profile for a group. On GitHub only the user's
-// goes (<user>/<user>): an organization's profile has to be .github/profile/README.md, which a mirror can't make.
+// goes as a mirror (<user>/<user>); an organization's has to be profile/README.md in its .github repo, which a mirror
+// can't make, so its README.md and README.en.md are copied there on every run instead (only when they changed), with
+// the links between the two languages made absolute.
 // On GitHub, Actions are switched off (per repo for the user, for the whole organization otherwise) before the first
 // push, so mirrored workflows never run; the default branch is set to the one at home once the first push is there.
 // On GitLab, branch protection is removed (a mirror must accept force-pushes) and the default branch is set to the
@@ -197,6 +199,7 @@ async function mirror(name, target, user, token, label) {
 }
 
 const toSync = new Set();
+const ghProfiles = [];
 const glFixups = [];
 for (const repo of repos) {
   const name = repo.full_name;
@@ -234,7 +237,7 @@ for (const repo of repos) {
   if (ghToken && ghOwner[repo.owner.login]) {
     const owner = ghOwner[repo.owner.login];
     if (repo.name === '.profile' && owner !== ghUser) {
-      console.log(`${name} → GitHub: el perfil de una organización va en .github/profile/README.md; lo salto`);
+      ghProfiles.push({ repo, owner });
       continue;
     }
     const project = repo.name === '.profile' ? ghUser : repo.name;
@@ -259,8 +262,10 @@ for (const repo of repos) {
       console.log(`${name} → GitHub: esperando ${ghDelay / 1000} s…`);
       const first = Math.min(20000, ghDelay);
       await sleep(first);
-      const br = await gh('GET', `/repos/${p.body.full_name}/branches?per_page=1`);
-      if (Array.isArray(br.body) && !br.body.length) {
+      // (only if the mirror really hasn't started: a sync on top of a running push collides, "reference already exists")
+      const mine = ((await home('GET', `/repos/${name}/push_mirrors`)).body || [])
+        .find((m) => norm(m.remote_address) === norm(`${GITHUB}/${p.body.full_name}`));
+      if (mine && mine.last_update?.startsWith('1970')) {
         const r = await home('POST', `/repos/${name}/push_mirrors-sync`);
         console.log(ok(r) ? `${name} → GitHub: no había empezado; sincronización pedida` : fail(`${name}: sincronizar`, r));
       }
@@ -307,4 +312,29 @@ if (glFixups.length) {
     }
   }
 }
+// -- GitHub: an organization's profile README, copied from its .profile at home to .github/profile/.
+for (const { repo, owner } of ghProfiles) {
+  const full = `${owner}/.github`;
+  if ((await gh('GET', `/repos/${full}`)).status !== 200) {
+    const r = await gh('POST', `/orgs/${owner}/repos`, { name: '.github', description: 'Perfil de la organización', private: false });
+    if (!ok(r)) { console.log(fail(`GitHub ${full}: no se pudo crear`, r)); continue; }
+    console.log(`GitHub ${full}: creado (perfil de la organización)`);
+  }
+  for (const file of ['README.md', 'README.en.md']) {
+    const src = await home('GET', `/repos/${repo.full_name}/contents/${enc(file)}`);
+    if (src.status !== 200) continue;
+    const text = Buffer.from(src.body.content, 'base64').toString('utf8')
+      .replaceAll('](README.en.md)', `](${GITHUB}/${full}/blob/HEAD/profile/README.en.md)`)
+      .replaceAll('](README.md)', `](${GITHUB}/${owner})`);
+    const dest = `/repos/${full}/contents/profile/${enc(file)}`;
+    const cur = await gh('GET', dest);
+    if (cur.status === 200 && Buffer.from(cur.body.content, 'base64').toString('utf8') === text) continue;
+    const r = await gh('PUT', dest, {
+      message: `Perfil: ${file} desde ${repo.full_name} (Gitea)`, content: Buffer.from(text).toString('base64'),
+      sha: cur.status === 200 ? cur.body.sha : undefined,
+    });
+    console.log(ok(r) ? `GitHub ${full}: profile/${file} actualizado` : fail(`GitHub ${full}: profile/${file}`, r));
+  }
+}
+
 console.log(`\nEstado de cada uno: en el Gitea de casa, el repo → Configuración → Repositorio → Espejos.`);
