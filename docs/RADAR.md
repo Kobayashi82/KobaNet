@@ -52,6 +52,21 @@ doas sed -n 's/^KRADAR_REGISTER_SECRET=//p' /etc/k-radar/k-radar.conf
 
 Para cambiarlo, edita ese archivo y `doas rc-service k-radar restart`. Vacío: solo se entra con invitación.
 
+## El GPS del coche
+
+K-Radar puede enseñarle a su dueño un GPS TK-Star (el del coche) como una persona más, y avisarle por la app y por
+Telegram si el coche se mueve sin él (K-Radar.md, fase 8). Se activa añadiendo a mano a `/etc/k-radar/k-radar.conf`
+(no lo pregunta `install.sh`: son los datos del GPS) y reiniciando con `doas rc-service k-radar restart`:
+
+```sh
+KRADAR_TKSTAR_USER=…      # el usuario (número del dispositivo) de la app TKSTAR
+KRADAR_TKSTAR_PASS=…
+KRADAR_TKSTAR_OWNER=1     # id del dueño en K-Radar: doas sqlite3 /var/lib/k-radar/k-radar.db 'select id, name from users'
+```
+
+El aviso por Telegram usa `KRADAR_TELEGRAM_CMD` (lo pone `install.sh`) y la regla `/etc/doas.d/k-radar.conf`, que deja
+a `kradar` ejecutar `projectai-telegram` y nada más. Lo que lee del GPS sale en `/var/log/k-radar.log` («car fix …»).
+
 ## Copias
 
 `projectai-backup` guarda `/etc/k-radar`, `/var/lib/k-radar` (la base de datos con `.backup`, coherente aunque el

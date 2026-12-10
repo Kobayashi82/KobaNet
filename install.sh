@@ -1249,6 +1249,16 @@ KRADAR_NTFY_APP_TOKEN=$app_tok
 EOF
     fi
     ok "ntfy en marcha: los avisos de K-Radar (https://radar.$DOMAIN/push/)"
+    # -- The car's theft alert (K-Radar.md, phase 8) also goes by Telegram: kradar may run projectai-telegram as root
+    # -- (its session is root's), exactly that and with no arguments; the text goes on stdin.
+    printf 'permit nopass kradar as root cmd /usr/local/sbin/projectai-telegram args\n' > /etc/doas.d/k-radar.conf
+    chmod 600 /etc/doas.d/k-radar.conf
+    if ! grep -q '^KRADAR_TELEGRAM_CMD=' /etc/k-radar/k-radar.conf; then
+        cat >> /etc/k-radar/k-radar.conf <<EOF
+# Telegram (the car's theft alert): a command that sends what it gets on stdin
+KRADAR_TELEGRAM_CMD="doas -n /usr/local/sbin/projectai-telegram"
+EOF
+    fi
     # -- https://radar.<domain>/app: the app's download page (the APK and version.json: K-Radar's app/compilar.ps1 -Publicar)
     install -m 644 config/k-radar/index.html config/k-radar/icon.svg /var/www/k-radar/
     install -m 755 openrc/k-radar /etc/init.d/k-radar
