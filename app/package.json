@@ -1,6 +1,6 @@
 {
   "name": "k-mail",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "private": true,
   "description": "K-Mail: el correo del VPS en Android (KobaNet). Ver app/README.md",
   "type": "module",

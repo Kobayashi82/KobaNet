@@ -33,6 +33,8 @@ let settings = { ...DEFAULTS }
 let folders = [], allFolders = [], view = 'unread', rows = [], done = false, loading = false
 let trashName = null, junkName = null, trashTotal = 0, current = null, query = ''
 let webmailBase = null
+const selected = new Set() // -- selección múltiple (dejar pulsado): claves «carpeta/uid»
+const keyOf = (m) => m.folder + '/' + m.uid
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Ajustes (en el móvil, con Preferences)
@@ -196,7 +198,7 @@ async function selectView(key) {
 async function loadList(reset) {
 	if (loading) return
 	loading = true
-	if (reset) { rows = []; done = false }
+	if (reset) { rows = []; done = false; selected.clear() }
 	const last = rows[rows.length - 1]
 	let path
 	if (query) {
@@ -224,13 +226,24 @@ function renderList() {
 		const empty = query ? 'Nada con eso.' : view === 'unread' ? 'Nada sin leer 🎉' : view === trashName ? 'La papelera está vacía.' : view === junkName ? 'No hay spam.' : 'No hay correos aquí.'
 		$('list').replaceChildren(el('div', { class: 'empty' }, empty))
 	} else {
-		$('list').replaceChildren(...rows.map((m) => el('div', { class: 'row' + (m.seen ? '' : ' unread'), onclick: () => openMessage(m.folder, m.uid) },
-			el('span', { class: 'dot' }),
-			el('span', { class: 'who' }, sender(m.from)),
-			el('span', { class: 'when' }, when(m.date)),
-			el('span', { class: 'subj' }, mixed ? el('span', { class: 'tag' }, folderLabel(m.folder)) : null, m.subject || '(sin asunto)'),
-		)))
+		$('list').replaceChildren(...rows.map((m) => {
+			const row = el('div', { class: 'row' + (m.seen ? '' : ' unread') + (selected.has(keyOf(m)) ? ' selected' : '') },
+				el('span', { class: 'dot' }),
+				el('span', { class: 'who' }, sender(m.from)),
+				el('span', { class: 'when' }, when(m.date)),
+				el('span', { class: 'subj' }, mixed ? el('span', { class: 'tag' }, folderLabel(m.folder)) : null, m.subject || '(sin asunto)'),
+			)
+			// -- Detrás de la fila, lo que hace al deslizarla: a la derecha leído/no leído, a la izquierda borrar
+			const box = el('div', { class: 'swipe' },
+				el('div', { class: 'swipe-bg' },
+					el('span', { class: 'sw-seen' }, icon(m.seen ? ICONS.unread : ICONS.check)),
+					el('span', { class: 'sw-del' }, icon(ICONS.trash))),
+				row)
+			wireRow(box, row, m)
+			return box
+		}))
 	}
+	renderSelection()
 	$('more').hidden = done || !rows.length
 	const inTrash = !query && !!trashName && view === trashName && rows.length > 0
 	$('trash-bar').hidden = !inTrash
@@ -238,6 +251,148 @@ function renderList() {
 		const n = Math.max(rows.length, trashTotal)
 		$('trash-count').textContent = n === 1 ? '1 correo' : `${n} correos`
 	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Gestos en la lista: tocar abre; dejar pulsado selecciona (luego, tocar añade o quita); deslizar a la izquierda
+// borra y a la derecha marca como leído (o como no leído, si ya lo estaba)
+// ---------------------------------------------------------------------------------------------------------------------
+
+let swiping = false // -- (para que «tirar para actualizar» no se active a la vez)
+// -- Tras dejar pulsado, el toque de soltar llega a la fila ya redibujada: se ignora
+let ignoreClick = false
+
+function wireRow(box, row, m) {
+	let x0, y0, dx = 0, dir = null, timer = null, long = false, moved = false
+	const reset = () => {
+		row.classList.remove('dragging')
+		row.style.transform = ''
+		box.classList.remove('armed')
+		delete box.dataset.dir
+	}
+	row.addEventListener('touchstart', (e) => {
+		x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dir = null; long = false; moved = false
+		ignoreClick = false
+		clearTimeout(timer)
+		timer = setTimeout(() => {
+			long = true
+			ignoreClick = true
+			navigator.vibrate?.(25)
+			toggleSelected(m)
+		}, 500)
+	}, { passive: true })
+	row.addEventListener('touchmove', (e) => {
+		const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0
+		if (!dir && (Math.abs(mx) > 10 || Math.abs(my) > 10)) {
+			dir = Math.abs(mx) > Math.abs(my) * 1.2 && !selected.size ? 'h' : 'v'
+			moved = true
+			clearTimeout(timer)
+		}
+		if (dir !== 'h') return
+		swiping = true
+		dx = mx
+		row.classList.add('dragging')
+		row.style.transform = `translateX(${dx}px)`
+		box.dataset.dir = dx < 0 ? 'left' : 'right'
+		box.classList.toggle('armed', Math.abs(dx) > box.clientWidth * 0.3)
+	}, { passive: true })
+	row.addEventListener('touchend', async () => {
+		clearTimeout(timer)
+		if (dir !== 'h') return
+		swiping = false
+		if (!box.classList.contains('armed')) return reset()
+		row.classList.remove('dragging')
+		row.style.transform = `translateX(${dx < 0 ? '-' : ''}100%)`
+		const done = dx < 0 ? await deleteMessages([m]) : await setSeen([m], !m.seen)
+		if (!done) { reset(); renderList() }
+	})
+	row.addEventListener('touchcancel', () => { clearTimeout(timer); swiping = false; reset() })
+	row.addEventListener('click', () => {
+		if (long || moved || ignoreClick) { ignoreClick = false; return }
+		if (selected.size) toggleSelected(m)
+		else openMessage(m.folder, m.uid)
+	})
+}
+
+function toggleSelected(m) {
+	const k = keyOf(m)
+	if (selected.has(k)) selected.delete(k)
+	else selected.add(k)
+	renderList()
+}
+
+const selectedRows = () => rows.filter((m) => selected.has(keyOf(m)))
+
+// -- Con algo seleccionado, la barra de arriba pasa a ser la de la selección
+function renderSelection() {
+	const n = selected.size
+	$('list').classList.toggle('selecting', n > 0)
+	$('select-row').hidden = !n
+	if (!n) {
+		// -- Sin selección: vuelve la barra que hubiera (la del título o la de la búsqueda)
+		if ($('title-row').hidden && $('search-row').hidden) $(query ? 'search-row' : 'title-row').hidden = false
+		return
+	}
+	$('title-row').hidden = true
+	$('search-row').hidden = true
+	$('select-count').textContent = n === 1 ? '1 seleccionado' : `${n} seleccionados`
+	// -- Si todo lo elegido ya está leído, el botón lo marca como no leído
+	const allSeen = selectedRows().every((m) => m.seen)
+	$('select-seen').replaceChildren(icon(allSeen ? ICONS.unread : ICONS.check))
+	$('select-seen').setAttribute('aria-label', allSeen ? 'Marcar como no leído' : 'Marcar como leído')
+}
+
+function clearSelection() {
+	selected.clear()
+	renderList()
+}
+
+// -- Borrar varios: a la papelera; los que ya estaban en ella, para siempre (pregunta antes)
+async function deleteMessages(list) {
+	if (!list.length) return false
+	const forGood = list.filter((m) => m.folder === trashName).length
+	if (forGood && !confirm(forGood === 1 ? '¿Borrar este correo para siempre?' : `¿Borrar ${forGood} correos para siempre?`)) return false
+	let n = 0
+	for (const m of list) {
+		try {
+			await api(`/api/delete?folder=${encodeURIComponent(m.folder)}&uid=${m.uid}`, 'POST')
+		} catch (err) {
+			status(err.message, true)
+			break
+		}
+		n++
+		rows = rows.filter((r) => keyOf(r) !== keyOf(m))
+		selected.delete(keyOf(m))
+		trashTotal = Math.max(0, trashTotal + (m.folder === trashName ? -1 : 1))
+		const f = folders.find((x) => x.name === m.folder)
+		if (f && !m.seen && f.unread) f.unread--
+	}
+	if (n) status(forGood === list.length ? (n === 1 ? 'Borrado' : `${n} borrados`) : (n === 1 ? 'A la papelera' : `${n} a la papelera`))
+	renderTabs()
+	renderList()
+	return n === list.length
+}
+
+// -- Leído / no leído de varios
+async function setSeen(list, seen) {
+	let n = 0
+	for (const m of list) {
+		if (m.seen === seen) continue
+		try {
+			await api(`/api/seen?folder=${encodeURIComponent(m.folder)}&uid=${m.uid}&seen=${seen ? 1 : 0}`, 'POST')
+		} catch (err) {
+			status(err.message, true)
+			break
+		}
+		n++
+		const f = folders.find((x) => x.name === m.folder)
+		if (f) f.unread = Math.max(0, f.unread + (seen ? -1 : 1))
+		m.seen = seen
+	}
+	if (n) status(seen ? (n === 1 ? 'Marcado como leído' : `${n} marcados como leídos`) : (n === 1 ? 'Marcado como no leído' : `${n} marcados como no leídos`))
+	renderTabs()
+	renderList()
+	return true
 }
 
 async function refresh() {
@@ -288,6 +443,7 @@ function wirePull() {
 	box.addEventListener('touchstart', (e) => { startY = box.scrollTop <= 0 ? e.touches[0].clientY : null; dy = 0 }, { passive: true })
 	box.addEventListener('touchmove', (e) => {
 		if (startY === null) return
+		if (swiping) { dy = 0; pull.style.height = '0'; return }
 		dy = Math.max(0, Math.min(90, (e.touches[0].clientY - startY) * 0.5))
 		pull.style.height = dy + 'px'
 		pull.textContent = dy > 60 ? 'Suelta para actualizar' : 'Tira para actualizar'
@@ -386,17 +542,8 @@ function backToList() {
 
 async function deleteCurrent() {
 	if (!current) return
-	const forGood = current.folder === trashName
-	if (forGood && !confirm('¿Borrar este correo para siempre?')) return
-	try {
-		await api(`/api/delete?folder=${encodeURIComponent(current.folder)}&uid=${current.uid}`, 'POST')
-	} catch (err) {
-		return status(err.message, true)
-	}
-	rows = rows.filter((r) => !(r.folder === current.folder && r.uid === current.uid))
-	trashTotal = Math.max(0, trashTotal + (forGood ? -1 : 1))
-	status(forGood ? 'Borrado' : 'A la papelera')
-	backToList()
+	const m = rows.find((r) => r.folder === current.folder && r.uid === current.uid) || { ...current, seen: true }
+	if (await deleteMessages([m])) backToList()
 }
 
 async function markUnread() {
@@ -495,6 +642,11 @@ function wire() {
 	$('refresh').onclick = refresh
 	$('more').onclick = () => loadList(false)
 	$('empty-trash').onclick = emptyTrash
+	setIcon('select-close', ICONS.close); setIcon('select-all', ICONS.checkAll); setIcon('select-delete', ICONS.trash)
+	$('select-close').onclick = clearSelection
+	$('select-all').onclick = () => { for (const m of rows) selected.add(keyOf(m)); renderList() }
+	$('select-seen').onclick = () => { const list = selectedRows(); setSeen(list, !list.every((m) => m.seen)) }
+	$('select-delete').onclick = () => deleteMessages(selectedRows())
 	$('search-open').onclick = openSearch
 	$('search-close').onclick = () => closeSearch()
 	$('search').addEventListener('keydown', (e) => {
@@ -521,6 +673,7 @@ function wire() {
 	App.addListener('backButton', () => {
 		if (!$('sheet').hidden) $('sheet').hidden = true
 		else if (visible('msg-view')) backToList()
+		else if (visible('list-view') && selected.size) clearSelection()
 		else if (visible('settings')) leaveSettings()
 		else if (query || !$('search-row').hidden) closeSearch()
 		else App.minimizeApp()

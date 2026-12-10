@@ -83,6 +83,21 @@ code { font-family: ui-monospace, monospace; background: var(--panel); padding: 
 .row .subj { grid-column: 2 / 4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; }
 .row.unread .subj { color: #c9cdd2; }
 .row .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-right: 6px; }
+/* Deslizar: detrás de la fila, azul (leído) a la derecha o rojo (borrar) a la izquierda */
+.row { touch-action: pan-y; -webkit-touch-callout: none; }
+.row.dragging { transition: none; }
+.swipe { position: relative; overflow: hidden; }
+.swipe-bg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; color: #fff; }
+.swipe-bg svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .55; transition: opacity .1s, transform .1s; }
+.swipe.armed .swipe-bg svg { opacity: 1; transform: scale(1.15); }
+.swipe[data-dir="right"] .swipe-bg { background: var(--accent); }
+.swipe[data-dir="left"] .swipe-bg { background: var(--danger); }
+.swipe[data-dir="right"] .sw-del, .swipe[data-dir="left"] .sw-seen, .swipe:not([data-dir]) .swipe-bg { visibility: hidden; }
+/* Selección (dejar pulsado): un círculo a la izquierda, relleno en las elegidas */
+.selecting .row { grid-template-columns: 20px 1fr auto; }
+.selecting .row .dot { width: 18px; height: 18px; margin-top: 2px; border: 2px solid var(--muted); background: none; }
+.selecting .row.selected { background: var(--accent-soft); }
+.selecting .row.selected .dot { border-color: var(--accent); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 12px no-repeat; }
 .row .row-code { grid-column: 2 / 4; font: 700 14px ui-monospace, monospace; color: var(--code); }
 .empty { padding: 48px 20px; text-align: center; color: var(--muted); }
 .empty button { margin-top: 12px; }

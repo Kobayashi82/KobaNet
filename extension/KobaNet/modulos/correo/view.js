@@ -42,9 +42,16 @@ async function fillCard(body, count, open) {
 		const chips = folders.filter((f) => f.unread).map((f) => el('span', { class: 'chip' }, `${folderLabel(f.name)} ${f.unread}`))
 		const list = messages.map((m) => {
 			const code = el('span', { class: 'mini-code', hidden: true })
+			// -- Leído o a la papelera sin abrir la vista del correo
+			const act = (paths, title, cls, action) => el('button', {
+				class: 'icon ' + cls, title, onclick: (e) => { e.stopPropagation(); quickAction(m, action, body, count, open) },
+			}, icon(paths))
 			const row = el('div', {
 				class: 'mini', onclick: (e) => { e.stopPropagation(); open({ folder: m.folder, uid: m.uid }) },
-			}, el('b', {}, sender(m.from)), el('span', { class: 'mini-subj' }, m.subject || '(sin asunto)'), code)
+			}, el('b', {}, sender(m.from)), el('span', { class: 'mini-subj' }, m.subject || '(sin asunto)'), code,
+			el('span', { class: 'mini-actions' },
+				act(ICONS.check, 'Marcar como leído', 'seen', 'seen'),
+				act(ICONS.trash, 'A la papelera', 'danger', 'delete')))
 			if (settings.showCode) findCode(m, code)
 			return row
 		})
@@ -55,6 +62,18 @@ async function fillCard(body, count, open) {
 	} catch (err) {
 		body.replaceChildren(el('p', { class: 'error-text' }, err.message))
 	}
+}
+
+async function quickAction(m, action, body, count, open) {
+	const where = `folder=${encodeURIComponent(m.folder)}&uid=${m.uid}`
+	try {
+		await api(action === 'seen' ? `/api/seen?${where}&seen=1` : `/api/delete?${where}`, settings, 'POST')
+	} catch (err) {
+		return status(err.message, true)
+	}
+	status(action === 'seen' ? 'Marcado como leído' : 'Movido a la papelera')
+	recheck()
+	fillCard(body, count, open)
 }
 
 async function findCode(m, holder) {
@@ -172,6 +191,10 @@ function renderList() {
 			el('span', { class: 'who' }, sender(m.from)),
 			el('span', { class: 'when' }, when(m.date)),
 			el('button', {
+				class: 'icon seen', title: m.seen ? 'Marcar como no leído' : 'Marcar como leído',
+				onclick: (e) => { e.stopPropagation(); setSeen(m, !m.seen) },
+			}, icon(m.seen ? ICONS.unread : ICONS.check)),
+			el('button', {
 				class: 'icon del', title: m.folder === trashName ? 'Borrar para siempre' : 'A la papelera',
 				onclick: (e) => { e.stopPropagation(); deleteMessage(m) },
 			}, icon(ICONS.trash)),
@@ -205,6 +228,24 @@ async function deleteMessage(m) {
 	renderTabs()
 	renderList()
 	status(forGood ? 'Borrado' : 'Movido a la papelera')
+	recheck()
+	return true
+}
+
+// -- Leído / no leído desde la lista (o desde el correo abierto)
+async function setSeen(m, seen) {
+	try {
+		await api(`/api/seen?folder=${encodeURIComponent(m.folder)}&uid=${m.uid}&seen=${seen ? 1 : 0}`, settings, 'POST')
+	} catch (err) {
+		status(err.message, true)
+		return false
+	}
+	const f = folders.find((x) => x.name === m.folder)
+	if (f && m.seen !== seen) f.unread = Math.max(0, f.unread + (seen ? -1 : 1))
+	m.seen = seen
+	renderTabs()
+	renderList()
+	status(seen ? 'Marcado como leído' : 'Marcado como no leído')
 	recheck()
 	return true
 }
@@ -306,6 +347,11 @@ export function wire() {
 	$('junk').onclick = () => selectView(view === junkName ? 'unread' : junkName)
 	$('inbox').onclick = () => selectView(view === 'INBOX' ? 'unread' : 'INBOX')
 	$('empty-trash').onclick = emptyTrash
+	$('m-unread').onclick = async () => {
+		if (!current) return
+		const m = rows.find((r) => r.folder === current.folder && r.uid === current.uid) || { ...current, seen: true }
+		if (await setSeen(m, false)) backToList()
+	}
 	$('m-delete').onclick = async () => {
 		if (!current) return
 		const m = rows.find((r) => r.folder === current.folder && r.uid === current.uid) || { ...current, seen: true }
