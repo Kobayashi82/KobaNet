@@ -1,5 +1,5 @@
-// Push mirrors from the Gitea at home to the Gitea on the VPS and, optionally, to GitLab.com: one per repo and
-// destination, synced on every commit (and every 8 h). Run it on the PC (Node 18 or newer) whenever there are new
+// Push mirrors from the Gitea at home to the Gitea on the VPS and, optionally, to GitLab.com and GitHub: one per repo
+// and destination, synced on every commit (and every 8 h). Run it on the PC (Node 18 or newer) whenever there are new
 // repos; the ones that already have their mirrors are left alone.
 //
 //   PowerShell:  $env:DOMAIN = "tudominio.net"; $env:VPS_TOKEN = "<token del Gitea del VPS>"
@@ -13,15 +13,26 @@
 //   mirror. Without it, git's stored credential for gitlab.com is used; with neither, GitLab is skipped.
 // GITLAB_GROUPS: "org=group,org2=group2", the GitLab group for each organization at home (group paths are unique on
 //   all of gitlab.com, so the same name is often taken). Organizations not listed keep their name.
+// GITHUB_TOKEN (GitHub → Settings → Developer settings → Tokens (classic)): scopes repo and workflow (workflow lets the
+//   mirror push .github/workflows files), plus admin:org to switch off Actions for a whole organization. Also stored
+//   in each mirror. Without it, git's stored credential for github.com is used; with neither, GitHub is skipped.
+// GITHUB_ORGS: "org=org2", the GitHub organization for each one at home. GitHub can't create organizations through
+//   the API: make them on the web (github.com/organizations/plan) first, or their repos are skipped.
+// GITHUB_DELAY: seconds to wait after each new GitHub repo (default 120), so the account doesn't create dozens of
+//   repos in a burst. Repos that already have their GitHub mirror don't wait.
 // HOME_TOKEN (Gitea at home): write:repository and read:user. Optional: without it, git's stored credential for
 //   HOME_URL is used.
 // HOME_URL (default http://localhost:3000), VPS_URL (default https://gitea.<DOMAIN>, from DOMAIN), VPS_USER (default
 //   the user of VPS_TOKEN), GITLAB_URL (default https://gitlab.com).
-// --replace: deletes the existing mirrors (to the VPS and GitLab) and creates them again (new token).
-// --no-vps / --no-gitlab: skip that destination.
+// ONLY: "owner/repo,owner/repo2", work only on those repos (to try a new destination with one first).
+// --replace: deletes the existing mirrors (to the VPS, GitLab and GitHub) and creates them again (new token).
+// --no-vps / --no-gitlab / --no-github: skip that destination.
 //
 // New repos and organizations get the same visibility as at home. The .profile repos (Gitea's profile README) go to
-// GitLab's equivalents: <user>/<user> for the user and <group>/gitlab-profile for a group.
+// GitLab's equivalents: <user>/<user> for the user and <group>/gitlab-profile for a group. On GitHub only the user's
+// goes (<user>/<user>): an organization's profile has to be .github/profile/README.md, which a mirror can't make.
+// On GitHub, Actions are switched off (per repo for the user, for the whole organization otherwise) before the first
+// push, so mirrored workflows never run; the default branch is set to the one at home once the first push is there.
 // On GitLab, branch protection is removed (a mirror must accept force-pushes) and the default branch is set to the
 // one at home, once the first sync has arrived.
 import { execFileSync } from 'node:child_process';
@@ -32,8 +43,12 @@ const trim = (u) => (u || '').replace(/\/$/, '');
 const HOME = trim(process.env.HOME_URL || 'http://localhost:3000');
 const VPS = trim(process.env.VPS_URL || (process.env.DOMAIN ? `https://gitea.${process.env.DOMAIN}` : ''));
 const GITLAB = trim(process.env.GITLAB_URL || 'https://gitlab.com');
-const groupMap = Object.fromEntries((process.env.GITLAB_GROUPS || '').split(',').filter(Boolean)
-  .map((p) => p.split('=').map((s) => s.trim())));
+const pairs = (v) => Object.fromEntries((v || '').split(',').filter(Boolean).map((p) => p.split('=').map((s) => s.trim())));
+const groupMap = pairs(process.env.GITLAB_GROUPS);
+const ghOrgMap = pairs(process.env.GITHUB_ORGS);
+const GITHUB = 'https://github.com';
+const GH_API = 'https://api.github.com';
+const ghDelay = Number(process.env.GITHUB_DELAY ?? 120) * 1000;
 
 function stored(url) {
   const u = new URL(url);
@@ -56,8 +71,9 @@ if (process.env.HOME_TOKEN) {
 }
 const vpsToken = arg('--no-vps') || !VPS ? null : process.env.VPS_TOKEN || stored(VPS).password;
 const glToken = arg('--no-gitlab') ? null : process.env.GITLAB_TOKEN || stored(GITLAB).password;
-if (!vpsToken && !glToken) {
-  console.error('No hay a dónde copiar: faltan VPS_URL (o DOMAIN) y VPS_TOKEN, o GITLAB_TOKEN. Mira el principio de este archivo.');
+const ghToken = arg('--no-github') ? null : process.env.GITHUB_TOKEN || stored(GITHUB).password;
+if (!vpsToken && !glToken && !ghToken) {
+  console.error('No hay a dónde copiar: faltan VPS_URL (o DOMAIN) y VPS_TOKEN, GITLAB_TOKEN o GITHUB_TOKEN. Mira el principio de este archivo.');
   process.exit(1);
 }
 
@@ -79,6 +95,10 @@ async function call(url, headers, method, body) {
 const home = (m, p, b) => call(`${HOME}/api/v1${p}`, { Authorization: homeAuth }, m, b);
 const vps = (m, p, b) => call(`${VPS}/api/v1${p}`, { Authorization: `token ${vpsToken}` }, m, b);
 const gl = (m, p, b) => call(`${GITLAB}/api/v4${p}`, { 'PRIVATE-TOKEN': glToken }, m, b);
+const gh = (m, p, b) => call(`${GH_API}${p}`, {
+  Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
+  'User-Agent': 'gitea-mirrors',
+}, m, b);
 const ok = (r) => r.status >= 200 && r.status < 300;
 const msg = (r) => (typeof r.body === 'string' ? r.body : JSON.stringify(r.body.message ?? r.body.error ?? r.body));
 const fail = (what, r) => `${what}: ${r.status} ${msg(r)}`;
@@ -88,7 +108,7 @@ const enc = encodeURIComponent;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // -- Who we are on each side.
-let vpsUser, glUser;
+let vpsUser, glUser, ghUser;
 if (vpsToken) {
   const me = await vps('GET', '/user');
   if (me.status !== 200) { console.error(fail('El token del VPS no vale', me)); process.exit(1); }
@@ -99,6 +119,11 @@ if (glToken) {
   if (me.status !== 200) { console.error(fail('El token de GitLab no vale', me)); process.exit(1); }
   glUser = me.body.username;
 }
+if (ghToken) {
+  const me = await gh('GET', '/user');
+  if (me.status !== 200) { console.error(fail('El token de GitHub no vale', me)); process.exit(1); }
+  ghUser = me.body.login;
+}
 
 const repos = [];
 for (let page = 1; ; page++) {
@@ -107,6 +132,8 @@ for (let page = 1; ; page++) {
   repos.push(...r.body.data);
   if (r.body.data.length < 50) break;
 }
+const only = (process.env.ONLY || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+if (only.length) repos.splice(0, repos.length, ...repos.filter((r) => only.includes(r.full_name.toLowerCase())));
 const homeUser = (await home('GET', '/user')).body.login;
 const orgs = [...new Set(repos.map((r) => r.owner.login).filter((o) => o !== homeUser))];
 const orgVisibility = {};
@@ -136,6 +163,22 @@ if (glToken) {
       if (!ok(g)) continue;
     }
     glNamespace[org] = { path, id: g.body.id };
+  }
+}
+
+const ghOwner = {}; // home owner → GitHub owner
+if (ghToken) {
+  ghOwner[homeUser] = ghUser;
+  for (const org of orgs) {
+    const name = ghOrgMap[org] || org;
+    const o = await gh('GET', `/orgs/${name}`);
+    if (o.status !== 200) {
+      console.log(`GitHub, organización ${name}: no existe; créala en la web (${GITHUB}/organizations/plan) y vuelve a ejecutar el script; sus repos se saltan`);
+      continue;
+    }
+    ghOwner[org] = name;
+    const a = await gh('PUT', `/orgs/${name}/actions/permissions`, { enabled_repositories: 'none' });
+    console.log(ok(a) ? `GitHub, organización ${name}: Actions desactivadas` : fail(`GitHub, organización ${name}: desactivar Actions`, a));
   }
 }
 
@@ -186,6 +229,49 @@ for (const repo of repos) {
     const target = `${GITLAB}/${p.body.path_with_namespace}.git`;
     if (await mirror(name, target, glUser, glToken, 'GitLab')) toSync.add(name);
     glFixups.push({ repo, id: p.body.id, full: p.body.path_with_namespace });
+  }
+
+  if (ghToken && ghOwner[repo.owner.login]) {
+    const owner = ghOwner[repo.owner.login];
+    if (repo.name === '.profile' && owner !== ghUser) {
+      console.log(`${name} → GitHub: el perfil de una organización va en .github/profile/README.md; lo salto`);
+      continue;
+    }
+    const project = repo.name === '.profile' ? ghUser : repo.name;
+    const full = `${owner}/${project}`;
+    let p = await gh('GET', `/repos/${full}`);
+    const isNew = p.status !== 200;
+    if (isNew) {
+      p = await gh('POST', owner === ghUser ? '/user/repos' : `/orgs/${owner}/repos`, {
+        name: project, description: repo.description || undefined, private: repo.private,
+      });
+      if (!ok(p)) { console.log(fail(`${name}: no se pudo crear en GitHub`, p)); continue; }
+      console.log(`${name} → GitHub: creado ${p.body.full_name} (${visibility(repo.private)})`);
+    }
+    if (owner === ghUser) {
+      const a = await gh('PUT', `/repos/${p.body.full_name}/actions/permissions`, { enabled: false });
+      if (!ok(a)) console.log(fail(`${name} → GitHub: desactivar Actions`, a));
+    }
+    const added = await mirror(name, `${GITHUB}/${p.body.full_name}.git`, ghUser, ghToken, 'GitHub');
+    if (added || isNew) {
+      // Spread the new repos out, and meanwhile let the first push arrive to fix the default branch. A new mirror
+      // doesn't always start on its own (it stays at "1970"): if GitHub is still empty after 20 s, ask for a sync.
+      console.log(`${name} → GitHub: esperando ${ghDelay / 1000} s…`);
+      const first = Math.min(20000, ghDelay);
+      await sleep(first);
+      const br = await gh('GET', `/repos/${p.body.full_name}/branches?per_page=1`);
+      if (Array.isArray(br.body) && !br.body.length) {
+        const r = await home('POST', `/repos/${name}/push_mirrors-sync`);
+        console.log(ok(r) ? `${name} → GitHub: no había empezado; sincronización pedida` : fail(`${name}: sincronizar`, r));
+      }
+      await sleep(ghDelay - first);
+    }
+    const now = (await gh('GET', `/repos/${p.body.full_name}`)).body;
+    if (now.default_branch === repo.default_branch) continue;
+    const b = await gh('GET', `/repos/${p.body.full_name}/branches/${enc(repo.default_branch)}`);
+    if (b.status !== 200) { console.log(`GitHub ${p.body.full_name}: aún no tiene la rama ${repo.default_branch}; vuelve a ejecutar el script luego`); continue; }
+    const r = await gh('PATCH', `/repos/${p.body.full_name}`, { default_branch: repo.default_branch });
+    console.log(ok(r) ? `GitHub ${p.body.full_name}: rama por defecto ${repo.default_branch}` : fail(`GitHub ${p.body.full_name}: rama por defecto`, r));
   }
 }
 
