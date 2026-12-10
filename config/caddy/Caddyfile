@@ -260,6 +260,12 @@ radar.{$DOMAIN} {
 		header Content-Type application/json
 		file_server
 	}
+	# -- The administrator's page (K-Radar's server/k_radar/admin.py): behind Authelia, which adds Remote-User; K-Radar
+	# -- only answers /admin with it (and the handle below removes it from everything else).
+	handle /admin* {
+		import authelia
+		reverse_proxy 127.0.0.1:4020
+	}
 	# -- ntfy: the pushes to the phones (its own users and tokens: config/ntfy/server.yml). Long-lived connections:
 	# -- nothing buffered.
 	handle_path /push/* {

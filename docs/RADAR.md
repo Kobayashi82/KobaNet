@@ -52,6 +52,12 @@ doas sed -n 's/^KRADAR_REGISTER_SECRET=//p' /etc/k-radar/k-radar.conf
 
 Para cambiarlo, edita ese archivo y `doas rc-service k-radar restart`. Vacío: solo se entra con invitación.
 
+## Administración
+
+`https://radar.tudominio.net/admin`, con tu usuario de Authelia: todos los usuarios de K-Radar (revocar una cuenta,
+cambiarle el nombre), todos los grupos (sacar a alguien, borrarlo) y los códigos de invitación pendientes (anularlos).
+Lo demás de `radar.` sigue sin Authelia (la app usa su propio token).
+
 ## El GPS del coche
 
 K-Radar puede enseñarle a su dueño un GPS TK-Star (el del coche) como una persona más, y avisarle por la app y por
