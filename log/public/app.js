@@ -200,7 +200,7 @@ function detail(m) {
 	d.innerHTML = `<button class="x" data-close aria-label="Close">×</button><div class="hero"${m.backdrop ? ` style="background-image:url('${E(img(m.backdrop, 'w780'))}')"` : ''}><div></div></div><div class="dt"><div class="im">${poster(m)}</div><div><h2>${E(m.title)}</h2><div class="n">${[m.year, m.directors.join(', '), m.runtime && dur(m.runtime), m.imdbRating && 'IMDb ' + num(m.imdbRating)].filter(Boolean).map(E).join(' · ')}</div>
 	<p>${E(m.overview)}</p>${m.cast.length ? `<p class="n">${E(m.cast.slice(0, 6).join(', '))}</p>` : ''}
 	${m.viewings.length ? '<h3>My watches</h3>' + m.viewings.map((v) => `<div class="lg"><span class="w">${fday(v.day)}${v.rewatch ? ' · rewatch' : ''} <small>${E(SOURCES[v.source] ?? v.source)}</small></span>${starText(v.rating)}<button class="link" data-edit="${v.uid}">Edit</button>${m.viewings.length > 1 ? `<button class="link danger" data-del="${v.uid}">Delete</button>` : ''}</div>`).join('') : ''}
-	<div class="acts"><button class="primary" data-watch>${m.viewings.length ? 'Watched again' : 'Watched it'}</button><button class="ghost" data-pend>${m.watchlist ? 'Remove from watchlist' : 'Add to watchlist'}</button>${m.imdb ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.imdb.com/title/${E(m.imdb)}/">IMDb</a>` : ''}<button class="ghost danger" data-remove>Remove movie</button></div></div></div>`
+	<div class="acts"><button class="primary" data-watch>${m.viewings.length ? 'Watched again' : 'Watched it'}</button><button class="ghost" data-pend>${m.watchlist ? 'Remove from watchlist' : 'Add to watchlist'}</button>${m.imdb ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.imdb.com/title/${E(m.imdb)}/">IMDb</a>` : ''}<button class="ghost" data-change>Change movie</button><button class="ghost danger" data-remove>Remove movie</button></div></div></div>`
 	if (!d.open) d.showModal()
 }
 function box(html) {
@@ -237,6 +237,7 @@ $('detail').addEventListener('click', (e) => {
 	})
 	else if ('watch' in b.dataset) askViewing(m.title, { day: today(), rating: null }, (c) => api('POST', 'movies', { tmdb: m.tmdb, ...c }))
 	else if ('pend' in b.dataset) run(async () => { await api('PATCH', 'movies/' + m.tmdb, { watchlist: !m.watchlist }); await load() })
+	else if ('change' in b.dataset) changeMovie(m)
 	else if ('remove' in b.dataset) confirmBox('Remove this movie?', m.viewings.length > 1 ? `“${m.title}” and its ${m.viewings.length} watches will be removed.` : `“${m.title}” will be removed.`, 'Remove', async () => {
 		const r = await api('DELETE', 'movies/' + m.tmdb)
 		await load()
@@ -302,6 +303,39 @@ function addMovie(query) {
 				tags([n && (n > 1 ? `Watched ${n} times` : 'Watched'), own?.watchlist && 'On watchlist'].filter(Boolean)) + '</span>'
 		},
 		pick,
+	})
+}
+// -- Se apuntó la que no era: sus visionados (con fecha y nota) y Pendientes pasan a la elegida.
+function changeMovie(old) {
+	finder({
+		title: `Change “${old.title}” for…`, path: 'search', query: old.title,
+		hint: 'Pick the right movie. Its watches, dates and ratings move to it. An IMDb id or a TMDB or IMDb link also works.',
+		credit: 'Data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
+		row: (m) => {
+			const own = movies.find((x) => x.tmdb === m.tmdb), n = own?.viewings.length
+			return `${m.poster ? `<img alt="" loading="lazy" src="${E(img(m.poster, 'w154'))}">` : '<span class="noimg"></span>'}<span class="ri"><span class="rt"><b>${E(m.title)}</b>${m.year ? ` <span class="n">${m.year}</span>` : ''}</span>` +
+				`${m.originalTitle && m.originalTitle !== m.title ? `<small>${E(m.originalTitle)}</small>` : ''}${m.overview ? `<span class="ov">${E(m.overview)}</span>` : ''}` +
+				tags([m.tmdb === old.tmdb && 'This one', m.tmdb !== old.tmdb && n && (n > 1 ? `Watched ${n} times` : 'Watched'), own?.watchlist && 'On watchlist'].filter(Boolean)) + '</span>'
+		},
+		pick: (m) => {
+			if (m.tmdb === old.tmdb) return toast('That is the same movie')
+			run(async () => {
+				const r = await api('POST', 'movies/' + old.tmdb, { to: m.tmdb })
+				$('box').close()
+				current = m.tmdb
+				await load()
+				const now = movies.find((x) => x.tmdb === m.tmdb)
+				if (now) detail(now)
+				toast(`Changed to “${m.title}”`, { undo: async () => {
+					await api('POST', 'movies/' + m.tmdb, { to: old.tmdb, uids: r.uids })
+					if (r.watchlist) { await api('PATCH', 'movies/' + old.tmdb, { watchlist: true }); await api('PATCH', 'movies/' + m.tmdb, { watchlist: false }) }
+					current = old.tmdb
+					await load()
+					const back = movies.find((x) => x.tmdb === old.tmdb)
+					if (back) detail(back)
+				} })
+			})
+		},
 	})
 }
 function pick(m) {

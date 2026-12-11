@@ -191,6 +191,12 @@ async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
     if (p[0] === 'movies' && p.length === 2) {
         const id = Number(p[1])
         if (m === 'DELETE') return store.removeMovie(id)
+        if (m === 'POST') {
+            // -- Cambiarla por otra (se apuntó la que no era); con uids, solo esos (deshacer).
+            const b = await body(req)
+            await ensure(b.to)
+            return store.moveMovie(id, b.to, Array.isArray(b.uids) ? b.uids.filter((u: unknown) => typeof u === 'string') : undefined)
+        }
         if (m === 'PATCH') { store.setWatchlist(id, (await body(req)).watchlist === true); return { ok: true } }
     }
     if (p[0] === 'viewings' && p.length === 2) {

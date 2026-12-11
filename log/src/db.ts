@@ -106,6 +106,22 @@ export class Store {
             return { uids, watchlist: w }
         })
     }
+    /** Pasa los visionados (todos, o solo esos uids) y Pendientes de una película a otra, para cuando se apuntó la que no
+     *  era. Los uids no cambian, así K-Movies mueve los suyos igual. Devuelve lo necesario para deshacerlo. */
+    moveMovie(from: number, to: number, only?: string[]): { uids: string[]; watchlist: boolean } {
+        this.#mustHave(from)
+        this.#mustHave(to)
+        if (from === to) throw new InputError('It is the same movie')
+        return this.tx(() => {
+            let uids = (this.db.prepare('SELECT uid FROM viewings WHERE tmdb=? AND deleted=0').all(from) as { uid: string }[]).map((v) => v.uid)
+            if (only) uids = uids.filter((u) => only.includes(u))
+            const st = this.db.prepare('UPDATE viewings SET tmdb=?, rev=?, updated_at=? WHERE uid=?')
+            for (const u of uids) st.run(to, this.rev(), now(), u)
+            const w = !only && (this.db.prepare('SELECT watchlist w FROM movies WHERE tmdb=?').get(from) as { w: number }).w === 1
+            if (w) { this.setWatchlist(from, false); this.setWatchlist(to, true) }
+            return { uids, watchlist: w }
+        })
+    }
     list() {
         const by = new Map<number, Viewing[]>()
         for (const v of this.db.prepare('SELECT uid,tmdb,day,rating,source FROM viewings WHERE deleted=0 ORDER BY day, created_at, uid').all() as any[]) {
