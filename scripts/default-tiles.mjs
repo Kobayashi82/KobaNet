@@ -1,13 +1,15 @@
-// KobaNet: the tiles install.sh puts on the page for what it installs itself (K-Log, K-Radar), once each.
-//   node scripts/default-tiles.mjs      (install.sh runs it with DOMAIN, KLOG, RADAR and the hub up on 127.0.0.1:4000)
-// Each tile is made only the first time: /var/lib/projectai/default-tiles remembers which ones, so a tile deleted from
-// the page stays deleted. One that already exists (the same address) is only written down there.
-// Their icons and pictures are in config/tiles/ (the ones the tiles have on the live page).
+// KobaNet: the tiles install.sh puts on the page for what it installs on the VPS (mail, Vaultwarden, Gitea, drive,
+// K-Log, K-Radar), in their sections, as config/tiles/pagina.json says. Once each.
+//   node scripts/default-tiles.mjs   (install.sh runs it with projectai.conf's values and the hub up on 127.0.0.1:4000)
+// /var/lib/projectai/default-tiles remembers which tiles were made, so one deleted from the page stays deleted; one
+// that already exists (the same address) is only written down there. A section is added only when it's missing (with
+// its colour, line and picture); one that exists is left as it is.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const dir = join(root, 'config', 'tiles')
 const env = process.env
 const done = env.TILES_DONE ?? '/var/lib/projectai/default-tiles'
 const api = env.HUB_API ?? 'http://127.0.0.1:4000/api'
@@ -25,38 +27,44 @@ const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg
 /** A file of config/tiles/ saved in the hub: its name there (icons/<hash>.<ext>), or '' without file. */
 async function upload(file, picture) {
   if (!file) return ''
-  const path = join(root, 'config', 'tiles', file)
-  const data = `data:${MIME[extname(file)]};base64,${readFileSync(path).toString('base64')}`
+  const data = `data:${MIME[extname(file)]};base64,${readFileSync(join(dir, file)).toString('base64')}`
   return (await call('POST', '/icons', { data, picture })).icon
 }
 
-const tiles = [
-  env.KLOG === 'yes' && {
-    key: 'klog', name: 'K-Log', icon: 'k-log-icono.png', image: 'k-log-imagen.jpg', category: '', group: '',
-    desc: 'Películas y juegos', descEn: 'Films and games', url: `https://log.${env.DOMAIN}/`, embed: false,
-  },
-  env.RADAR === 'yes' && {
-    key: 'radar', name: 'K-Radar', icon: 'k-radar-icono.svg', image: 'k-radar-imagen.jpg', category: '', group: '',
-    desc: 'Radar de amigos', descEn: 'Friends radar', url: `https://radar.${env.DOMAIN}/admin`, embed: true,
-  },
-].filter(Boolean)
+const fill = (url) => url.replace('{DOMAIN}', env.DOMAIN).replace('{GITEA_USER}', env.GITEA_USER ?? '')
+const norm = (v) => v.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+const page = JSON.parse(readFileSync(join(dir, 'pagina.json'), 'utf8'))
+const tiles = page.tiles.filter((t) => env[t.when] === 'yes')
 
 let made = []
 try { made = readFileSync(done, 'utf8').split('\n').filter(Boolean) } catch { /* -- the first time */ }
 
-const { services } = await call('GET', '/state')
+const { services, layout } = await call('GET', '/state')
+const added = []
 for (const t of tiles) {
   if (made.includes(t.key)) continue
-  const host = new URL(t.url).host
+  const url = fill(t.url)
+  const host = new URL(url).host
   if (services.some((s) => s.kind === 'link' && s.url.includes(host))) {
     console.log(`  ✓ ${t.name}: ya tenía su tarjeta`)
   } else {
     await call('POST', '/services', {
-      name: t.name, nameEn: '', kind: 'link', icon: await upload(t.icon, false), image: await upload(t.image, true),
-      category: t.category, group: t.group, desc: t.desc, descEn: t.descEn, url: t.url, embed: t.embed, localUrl: '',
+      name: t.name, nameEn: t.nameEn, kind: 'link', icon: await upload(t.icon, false), image: await upload(t.image, true),
+      category: t.category, group: t.group, desc: t.desc, descEn: t.descEn, url, embed: t.embed, localUrl: '',
     })
-    console.log(`  ✓ ${t.name}: tarjeta puesta (sin sección: muévela desde la página)`)
+    added.push(t)
+    console.log(`  ✓ ${t.name}: tarjeta en «${t.category}»`)
   }
   made.push(t.key)
 }
 writeFileSync(done, made.join('\n') + '\n')
+
+// -- The sections of the tiles just made that the page doesn't have yet: after the ones it has, in pagina.json's order.
+const have = new Set(layout.sections.map((s) => norm(s.name)))
+const needed = page.sections.filter((s) => !have.has(norm(s.name)) && added.some((t) => norm(t.category) === norm(s.name)))
+if (needed.length) {
+  const sections = [...layout.sections]
+  for (const s of needed) sections.push({ ...s, image: await upload(s.image, true) })
+  await call('PUT', '/layout', { ...layout, sections })
+  console.log(`  ✓ Secciones: ${needed.map((s) => s.name).join(', ')}`)
+}

@@ -1,0 +1,52 @@
+{
+  "_": "KobaNet: the tiles install.sh puts on the page for what it installs on the VPS, and the sections they go in (scripts/default-tiles.mjs). Each one only if its «when» is yes in projectai.conf. {DOMAIN} and {GITEA_USER} are filled in. Files: this folder.",
+  "sections": [
+    {
+      "name": "Personal", "sub": "Cuentas, código, archivos", "nameEn": "", "subEn": "Accounts, code, files",
+      "image": "seccion-personal.jpg", "accent": "cyan",
+      "groupsEn": { "Cuentas": "Accounts", "Código": "Code", "Archivos": "Files" }
+    },
+    {
+      "name": "Multimedia", "sub": "Películas y música", "nameEn": "", "subEn": "Films and music",
+      "image": "seccion-multimedia.webp", "accent": "violet",
+      "groupsEn": { "Biblioteca": "Library" }
+    },
+    {
+      "name": "Utilidades", "sub": "Herramientas y utilidades", "nameEn": "Utilities", "subEn": "Tools and utilities",
+      "image": "seccion-utilidades.jpg", "accent": "green",
+      "groupsEn": {}
+    }
+  ],
+  "tiles": [
+    {
+      "key": "mail", "when": "WEBMAIL", "name": "Correo", "nameEn": "Mail", "icon": "correo-icono.png", "image": "correo-imagen.jpg",
+      "category": "Personal", "group": "Cuentas", "desc": "Mi correo personal", "descEn": "My personal mail",
+      "url": "https://mail.{DOMAIN}/", "embed": true
+    },
+    {
+      "key": "vault", "when": "VAULTWARDEN", "name": "Vaultwarden", "nameEn": "", "icon": "vaultwarden-icono.png", "image": "vaultwarden-imagen.jpg",
+      "category": "Personal", "group": "Cuentas", "desc": "Contraseñas", "descEn": "Passwords",
+      "url": "https://vault.{DOMAIN}/", "embed": true
+    },
+    {
+      "key": "gitea", "when": "GITEA", "name": "Gitea VPS", "nameEn": "", "icon": "", "image": "gitea-imagen.jpg",
+      "category": "Personal", "group": "Código", "desc": "Repositorios del VPS", "descEn": "The VPS's repositories",
+      "url": "https://gitea.{DOMAIN}/{GITEA_USER}", "embed": true
+    },
+    {
+      "key": "drive", "when": "FILEBROWSER", "name": "Drive VPS", "nameEn": "", "icon": "drive-icono.png", "image": "drive-imagen.jpg",
+      "category": "Personal", "group": "Archivos", "desc": "Archivos en el VPS", "descEn": "Files on the VPS",
+      "url": "https://drive.{DOMAIN}/", "embed": true
+    },
+    {
+      "key": "klog", "when": "KLOG", "name": "K-Log", "nameEn": "", "icon": "k-log-icono.png", "image": "k-log-imagen.jpg",
+      "category": "Multimedia", "group": "Biblioteca", "desc": "Películas y juegos", "descEn": "Films and games",
+      "url": "https://log.{DOMAIN}/", "embed": true
+    },
+    {
+      "key": "radar", "when": "RADAR", "name": "K-Radar", "nameEn": "", "icon": "k-radar-icono.svg", "image": "k-radar-imagen.jpg",
+      "category": "Utilidades", "group": "", "desc": "Usuarios y grupos del radar", "descEn": "Radar users and groups",
+      "url": "https://radar.{DOMAIN}/admin", "embed": true
+    }
+  ]
+}

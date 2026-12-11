@@ -2818,7 +2818,7 @@ function setupChrome() {
 function applyTexts() {
   document.documentElement.lang = lang
   $('#findBtn').innerHTML = icon('search')
-  $('#findBtn').title = `${t('Buscar')} ( / )`
+  $('#findBtn').title = t('Buscar')
   $('#findBtn').setAttribute('aria-label', t('Buscar'))
   $('#editToggle').innerHTML = icon('edit')
   $('#editToggle').title = t('Editar')
