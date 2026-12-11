@@ -117,10 +117,10 @@ function drawMovieFilters() {
 const countF = () => Object.values(F).filter((v) => (Array.isArray(v) ? v.length : v !== undefined && v !== '')).length
 function poster(m, size = 'w342') { return m.poster ? `<img decoding="async" alt="" src="${E(img(m.poster, size))}">` : `<span class="ph">${E(m.title)}</span>` }
 function card(m) {
-	// -- En el póster la nota de IMDb (izquierda) y el año (derecha); debajo el título y, en la última fila, la fecha
+	// -- En el póster la nota de IMDb (la de TMDB si se ordena por ella) a la izquierda y el año (derecha); debajo el título y, en la última fila, la fecha
 	// -- (ordenando por fecha: la última vez que la viste, o cuándo la apuntaste en Pendientes) y mi nota a la derecha.
 	const w = S.show, when = S.sort === 'date' && m.last ? fday(m.last) : '', mine = w.mine && m.mine ? `<span class="st" title="My rating">★${String(m.mine)}</span>` : ''
-	return `<button class="c" data-id="${m.tmdb}" aria-label="${E(m.title)}"><div class="im">${poster(m)}${w.imdb && m.imdbRating ? `<span class="imdb" title="IMDb rating"><i>IMDb</i>${num(m.imdbRating)}</span>` : ''}${w.year && m.year ? `<span class="pyr" title="Year">${m.year}</span>` : ''}</div>${w.title ? `<div class="t">${E(m.title)}</div>` : ''}${when || mine ? `<div class="s"><span${when ? ` title="${S.tab === 'pending' ? 'Added' : 'Last watched'}"` : ''}>${when}</span>${mine}</div>` : ''}</button>`
+	return `<button class="c" data-id="${m.tmdb}" aria-label="${E(m.title)}"><div class="im">${poster(m)}${S.sort === 'tmdbRating' ? (m.tmdbRating ? `<span class="imdb tmdb" title="TMDB rating"><i>TMDB</i>${num(m.tmdbRating)}</span>` : '') : w.imdb && m.imdbRating ? `<span class="imdb" title="IMDb rating"><i>IMDb</i>${num(m.imdbRating)}</span>` : ''}${w.year && m.year ? `<span class="pyr" title="Year">${m.year}</span>` : ''}</div>${w.title ? `<div class="t">${E(m.title)}</div>` : ''}${when || mine ? `<div class="s"><span${when ? ` title="${S.tab === 'pending' ? 'Added' : 'Last watched'}"` : ''}>${when}</span>${mine}</div>` : ''}</button>`
 }
 function diary(L) {
 	const ev = L.flatMap((m) => (m.viewings.length ? m.viewings.filter((v) => !F.seenYear || v.day.startsWith(F.seenYear)).map((v) => ({ m, ...v })) : [{ m, day: m.last }])).filter((e) => e.day)
@@ -169,7 +169,7 @@ function drawMovies() {
 	$('count').textContent = `${L.length} ${L.length === 1 ? 'movie' : 'movies'}`
 	$('sort').hidden = $('dir').hidden = S.view !== 'grid'
 	$('out').innerHTML = !L.length ? `<p class="empty">${n || $('q').value ? (n ? 'No movies match those filters.' : `No movies match “${E($('q').value.trim())}”.`) + lookOut('TMDB') : S.tab === 'pending' ? 'Your watchlist is empty. Use + to add movies you want to see.' : 'No movies yet.'}</p>`
-		: S.view === 'grid' ? `<div class="grid${['imdbRating', 'releaseDate'].includes(S.sort) ? ' tags-on' : ''}">${L.map(card).join('')}</div>` : S.view === 'diary' ? diary(L) : stats(L)
+		: S.view === 'grid' ? `<div class="grid${['imdbRating', 'tmdbRating', 'releaseDate'].includes(S.sort) ? ' tags-on' : ''}">${L.map(card).join('')}</div>` : S.view === 'diary' ? diary(L) : stats(L)
 	size()
 }
 
@@ -199,7 +199,7 @@ function detail(m) {
 	current = m.tmdb
 	curGame = null
 	const d = $('detail')
-	d.innerHTML = `<button class="x" data-close aria-label="Close">×</button><div class="hero"${m.backdrop ? ` style="background-image:url('${E(img(m.backdrop, 'w780'))}')"` : ''}><div></div></div><div class="dt"><div class="im">${poster(m)}</div><div><h2>${E(m.title)}</h2><div class="n">${[m.year, m.directors.join(', '), m.runtime && dur(m.runtime), m.imdbRating && 'IMDb ' + num(m.imdbRating)].filter(Boolean).map(E).join(' · ')}</div>
+	d.innerHTML = `<button class="x" data-close aria-label="Close">×</button><div class="hero"${m.backdrop ? ` style="background-image:url('${E(img(m.backdrop, 'w780'))}')"` : ''}><div></div></div><div class="dt"><div class="im">${poster(m)}</div><div><h2>${E(m.title)}</h2><div class="n">${[m.year, m.directors.join(', '), m.runtime && dur(m.runtime), m.imdbRating && 'IMDb ' + num(m.imdbRating), m.tmdbRating && 'TMDB ' + num(m.tmdbRating)].filter(Boolean).map(E).join(' · ')}</div>
 	<p>${E(m.overview)}</p>${m.cast.length ? `<p class="n">${E(m.cast.slice(0, 6).join(', '))}</p>` : ''}
 	${m.viewings.length ? '<h3>My watches</h3>' + m.viewings.map((v) => `<div class="lg"><span class="w">${fday(v.day)}${v.rewatch ? ' · rewatch' : ''} <small>${E(SOURCES[v.source] ?? v.source)}</small></span>${starText(v.rating)}<button class="link" data-edit="${v.uid}">Edit</button>${m.viewings.length > 1 ? `<button class="link danger" data-del="${v.uid}">Delete</button>` : ''}</div>`).join('') : ''}
 	<div class="acts"><button class="primary" data-watch>${m.viewings.length ? 'Watched again' : 'Watched it'}</button><button class="ghost" data-pend>${m.watchlist ? 'Remove from watchlist' : 'Add to watchlist'}</button>${m.imdb ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.imdb.com/title/${E(m.imdb)}/">IMDb</a>` : ''}<button class="ghost" data-change>Change movie</button><button class="ghost danger" data-remove>Remove movie</button></div></div></div>`
