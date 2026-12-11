@@ -117,9 +117,10 @@ function drawMovieFilters() {
 const countF = () => Object.values(F).filter((v) => (Array.isArray(v) ? v.length : v !== undefined && v !== '')).length
 function poster(m, size = 'w342') { return m.poster ? `<img decoding="async" alt="" src="${E(img(m.poster, size))}">` : `<span class="ph">${E(m.title)}</span>` }
 function card(m) {
-	// -- Ordenadas por fecha, la fecha en su línea (la última vez que la viste, o cuándo la apuntaste en Pendientes).
-	const w = S.show, when = S.sort === 'date' && m.last ? fday(m.last) : '', sub = [w.year && m.year, w.runtime && m.runtime && dur(m.runtime)].filter(Boolean).join(' · '), mine = w.mine && m.mine ? `<span class="st" title="My rating">★${String(m.mine)}</span>` : ''
-	return `<button class="c" data-id="${m.tmdb}" aria-label="${E(m.title)}"><div class="im">${poster(m)}${w.imdb && m.imdbRating ? `<span class="imdb" title="IMDb rating"><i>IMDb</i>${num(m.imdbRating)}</span>` : ''}</div>${w.title ? `<div class="t">${E(m.title)}</div>` : ''}${when ? `<div class="d" title="${S.tab === 'pending' ? 'Added' : 'Last watched'}">${when}</div>` : ''}${sub || mine ? `<div class="s"><span>${sub}</span>${mine}</div>` : ''}</button>`
+	// -- En el póster la nota de IMDb (izquierda) y el año (derecha); debajo el título y, en la última fila, la fecha
+	// -- (ordenando por fecha: la última vez que la viste, o cuándo la apuntaste en Pendientes) y mi nota a la derecha.
+	const w = S.show, when = S.sort === 'date' && m.last ? fday(m.last) : '', mine = w.mine && m.mine ? `<span class="st" title="My rating">★${String(m.mine)}</span>` : ''
+	return `<button class="c" data-id="${m.tmdb}" aria-label="${E(m.title)}"><div class="im">${poster(m)}${w.imdb && m.imdbRating ? `<span class="imdb" title="IMDb rating"><i>IMDb</i>${num(m.imdbRating)}</span>` : ''}${w.year && m.year ? `<span class="pyr" title="Year">${m.year}</span>` : ''}</div>${w.title ? `<div class="t">${E(m.title)}</div>` : ''}${when || mine ? `<div class="s"><span${when ? ` title="${S.tab === 'pending' ? 'Added' : 'Last watched'}"` : ''}>${when}</span>${mine}</div>` : ''}</button>`
 }
 function diary(L) {
 	const ev = L.flatMap((m) => (m.viewings.length ? m.viewings.filter((v) => !F.seenYear || v.day.startsWith(F.seenYear)).map((v) => ({ m, ...v })) : [{ m, day: m.last }])).filter((e) => e.day)
@@ -368,7 +369,7 @@ async function waitFill() {
 }
 function openSettings() {
 	const st = (on) => `<span class="${on ? 'okk' : 'miss'}">${on ? 'Set' : 'Missing'}</span>`
-	const SHOW = { movies: ['Movie posters show', { imdb: 'IMDb rating', title: 'Title', year: 'Year', runtime: 'Runtime', mine: 'My rating' }], games: ['Game covers show', { imdb: 'IGDB rating', title: 'Title', year: 'Year', mine: 'My rating' }] }
+	const SHOW = { movies: ['Movie posters show', { imdb: 'IMDb rating', title: 'Title', year: 'Year', mine: 'My rating' }], games: ['Game covers show', { imdb: 'IGDB rating', title: 'Title', year: 'Year', mine: 'My rating' }] }
 	const p = box(`<h2>Settings</h2>
 	<section><h3>Keys</h3><p>They are kept on the server and never shown here again.</p>
 	<form class="form" data-form="tmdb"><label class="full"><span>TMDb, for movies ${st(setup?.tmdb)}</span><input type="password" name="tmdbKey" autocomplete="off" required placeholder="${setup?.tmdb ? 'Only to change it' : 'API key or token'}"></label><div class="full"><button class="primary">Save</button></div></form>

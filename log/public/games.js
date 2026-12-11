@@ -47,9 +47,9 @@ function drawGameFilters() {
 		sel('full', '100%', [['yes']], () => 'Only 100%') + pair('year', 'Release year', 1) + pair('mine', 'My rating (stars)', 0.5) + pair('igdb', 'IGDB rating (0–100)', 1) + pair('h', 'Hours', 1)
 }
 function gameCard(g) {
-	// -- Ordenados por última partida, su fecha en su línea.
+	// -- Como las películas: nota de IGDB y año en la portada; debajo el estado (o, ordenando por última partida, su fecha) y mi nota.
 	const w = S.show, st = STATUS[g.status], when = S.gsort === 'last' && g.last ? fday(g.last) : ''
-	return `<button class="c" data-g="${g.igdb}" aria-label="${E(g.name)}"><div class="im">${gcover(g)}${w.imdb && g.igdbRating ? `<span class="imdb igdb" title="IGDB rating"><i>IGDB</i>${num(g.igdbRating / 10)}</span>` : ''}<i class="sdot" title="${st[0]}" style="background:${st[1]}"></i></div>${w.title ? `<div class="t">${E(g.name)}</div>` : ''}${when ? '<div class="d" title="Last played">' + when + '</div>' : ''}<div class="s"><span>${st[0]}${w.year && g.year ? ' · ' + g.year : ''}</span>${w.mine && g.rating ? `<span class="st">★${String(g.rating)}</span>` : ''}</div></button>`
+	return `<button class="c" data-g="${g.igdb}" aria-label="${E(g.name)}"><div class="im">${gcover(g)}${w.imdb && g.igdbRating ? `<span class="imdb igdb" title="IGDB rating"><i>IGDB</i>${num(g.igdbRating / 10)}</span>` : ''}${w.year && g.year ? `<span class="pyr" title="Year">${g.year}</span>` : ''}<i class="sdot" title="${st[0]}" style="background:${st[1]}"></i></div>${w.title ? `<div class="t">${E(g.name)}</div>` : ''}<div class="s"><span${when ? ' title="Last played"' : ''}>${when || st[0]}</span>${w.mine && g.rating ? `<span class="st">★${String(g.rating)}</span>` : ''}</div></button>`
 }
 function gameDiary(L) {
 	const ev = L.flatMap((g) => g.plays.filter((p) => p.finished || p.started).map((p) => ({ g, p, day: p.finished ?? p.started })))

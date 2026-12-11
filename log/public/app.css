@@ -72,8 +72,6 @@ input[type=range] { accent-color: var(--ac); }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w, 140px), 1fr)); gap: 20px 14px; }
 .c { text-align: left; min-width: 0; align-self: start; container-type: inline-size; }
-/* -- La fecha (ordenando por fecha), en su línea y con la letra al ancho del póster para que siempre quepa entera. */
-.d { font-size: clamp(9px, 14cqi, 13px); color: var(--mu); white-space: nowrap; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .im { aspect-ratio: 2/3; border-radius: 8px; overflow: hidden; background: var(--card2); position: relative; }
 .im::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); }
 .c:hover .im::after { box-shadow: inset 0 0 0 2px var(--ac); }
@@ -81,9 +79,12 @@ input[type=range] { accent-color: var(--ac); }
 .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; text-align: center; color: var(--mu); font-size: 13px; }
 .imdb { position: absolute; left: 6px; top: 6px; padding: 1px 7px; border-radius: 99px; background: #000000b3; backdrop-filter: blur(6px); color: #f5c518; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .imdb.igdb { color: #c9a6ff; }
+.pyr { position: absolute; right: 6px; top: 6px; padding: 1px 7px; border-radius: 99px; background: #000000b3; backdrop-filter: blur(6px); color: #e9e5dd; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* -- Con pósters pequeños, las etiquetas y la última fila encogen con el póster para que quepan. */
+.imdb, .pyr { font-size: clamp(9px, 8.5cqi, 12px); padding: 1px clamp(4px, 4.5cqi, 7px); }
 .imdb i { display: none; }
 .t { font-size: 14px; font-weight: 550; margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.s { font-size: 13px; color: var(--fa); display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; min-height: 20px; }
+.s { font-size: clamp(9px, 10.5cqi, 13px); color: var(--fa); display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; min-height: 20px; }
 .s span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .st { color: var(--ac); white-space: nowrap; }
 
