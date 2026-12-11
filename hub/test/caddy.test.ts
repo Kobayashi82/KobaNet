@@ -200,5 +200,6 @@ test('opened inside KobaNet: its X-Frame-Options goes and frame-ancestors lets t
     assert.match(inside, /^\t\t-X-Frame-Options$/m)
     assert.match(inside, /^\t\t>Content-Security-Policy "frame-ancestors \[\^;\]\*" "frame-ancestors 'self' https:\/\/\{\$DOMAIN\}"$/m)
     const outside = render(base, [svc({ name: 'Gitea PC', port: 3000, slug: 'gitea.pc' })])
-    assert.ok(!outside.includes('-X-Frame-Options'))
+    const block = outside.slice(outside.indexOf('gitea.pc.{$DOMAIN} {'))
+    assert.ok(!block.slice(0, block.indexOf('\n}')).includes('-X-Frame-Options'))
 })

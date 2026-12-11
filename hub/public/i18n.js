@@ -471,6 +471,7 @@ export const EN = {
   [`Te has quedado sin datos de Orange hasta el {0}.`]: `You have no Orange data left until {0}.`,
   [`Llevas el {0} % de los datos de Orange: quedan {1} hasta el {2}.`]: `You have used {0} % of your Orange data: {1} left until {2}.`,
   [`Ver`]: `Show`,
+  [`Secciones por fila`]: `Sections per row`,
   [`A este ritmo ({0} al día) acabarás el ciclo con unos {1} sin gastar.`]: `At this rate ({0} a day) you will end the cycle with about {1} unused.`,
   [`Vía {0}`]: `Via {0}`,
   [`sin historial`]: `no history`,

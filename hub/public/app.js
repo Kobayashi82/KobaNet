@@ -724,6 +724,15 @@ function sectionCardHTML(sec, n) {
   </div>`
 }
 
+/** How many sections go in a row on the home page (2, 3 or 4: Editar → «Secciones por fila»). */
+const homeColumns = () => ([2, 3, 4].includes(state.layout?.home?.columns) ? state.layout.home.columns : 2)
+function setColumns(n) {
+  if (n === homeColumns()) return
+  const L = fullLayout()
+  L.home.columns = n
+  return saveLayoutData(L)
+}
+
 const label = (text, count, extra = '') => `<div class="kn-lbl"><span class="kn-lbl-name">${esc(text)}</span>${count === '' ? '' : `<em>${count}</em>`}<i></i>${extra}</div>`
 
 function homeHTML() {
@@ -745,8 +754,11 @@ function homeHTML() {
     body += `<section class="kn-block kn-grp" data-cat="" data-group=""><div class="kn-cards" data-zone="cards">${loose.map((s) => cardHTML(s, n++)).join('')}${editing ? addCardHTML('', '') : ''}</div></section>`
   }
   const secs = sections()
-  body += `<section class="kn-block"><div class="kn-sections" data-zone="sections">${secs.map((s) => sectionCardHTML(s, n++)).join('')}</div>
-    ${editing ? `<button class="kn-new" type="button" data-new-section>${icon('plus')}${t('Nueva sección')}</button>` : ''}</section>`
+  const cols = homeColumns()
+  body += `<section class="kn-block"><div class="kn-sections cols-${cols}" data-zone="sections">${secs.map((s) => sectionCardHTML(s, n++)).join('')}</div>
+    ${editing ? `<div class="kn-sec-tools"><button class="kn-new" type="button" data-new-section>${icon('plus')}${t('Nueva sección')}</button>
+      <div class="kn-cols" role="group" aria-label="${t('Secciones por fila')}"><span>${t('Secciones por fila')}</span>${[2, 3, 4].map((c) =>
+        `<button type="button" data-cols="${c}" class="${c === cols ? 'on' : ''}" aria-pressed="${c === cols}">${c}</button>`).join('')}</div></div>` : ''}</section>`
   if (!secs.length && !loose.length && !editing) body += `<p class="kn-empty">${t('Todavía no hay servicios. Pulsa el lápiz para añadir uno.')}</p>`
   return heroHomeHTML() + `<main class="kn-main">${body}</main>`
 }
@@ -925,7 +937,7 @@ const liveGroupsEn = (name, groupsEn = {}) => {
 const fullLayout = () => ({
   sections: sections().map(({ name, sub, image, accent, nameEn, subEn, groupsEn }) => ({ name, sub, image, accent, nameEn: nameEn ?? '', subEn: subEn ?? '', groupsEn: liveGroupsEn(name, groupsEn) })),
   pinned: [...(state.layout?.pinned ?? [])],
-  home: { image: state.layout?.home?.image ?? '' },
+  home: { image: state.layout?.home?.image ?? '', columns: homeColumns() },
 })
 
 function togglePin(id, on) {
@@ -1484,7 +1496,7 @@ document.addEventListener('click', (e) => {
   // -- The click that ends a long press or a drag doesn't open the link.
   if ((justPressed() || Date.now() - dragEndedAt < 400) && cardAt(e.target)) return void e.preventDefault()
   if ((Date.now() - dragEndedAt < 400) && e.target.closest('#view a.kn-sec')) return void e.preventDefault()
-  const b = e.target.closest('[data-wake], [data-add], [data-add-kd], [data-edit], [data-unpin], [data-sec-edit], [data-new-section], [data-new-group], [data-grp-move], [data-grp-del], [data-home-image], #pcBtn')
+  const b = e.target.closest('[data-wake], [data-add], [data-add-kd], [data-edit], [data-unpin], [data-sec-edit], [data-new-section], [data-new-group], [data-grp-move], [data-grp-del], [data-home-image], [data-cols], #pcBtn')
   if (b) {
     e.preventDefault()
     if (b.matches('[data-wake]')) return void wake()
@@ -1498,6 +1510,7 @@ document.addEventListener('click', (e) => {
     if (b.matches('[data-new-section]')) return void editSection(null)
     if (b.matches('[data-new-group]')) return void newGroup(route().sec?.name ?? '')
     if (b.matches('[data-home-image]')) return void homeImage()
+    if (b.matches('[data-cols]')) return void setColumns(Number(b.dataset.cols))
     const grp = b.closest('.kn-grp')
     if (b.matches('[data-grp-move]')) return void moveGroup(grp.dataset.cat, grp.dataset.group, Number(b.dataset.grpMove))
     if (b.matches('[data-grp-del]')) return void removeGroup(grp.dataset.cat, grp.dataset.group)

@@ -26,8 +26,8 @@ export interface Layout {
     sections: Section[]
     /** Ids of the services pinned on the home page, in their order. */
     pinned: string[]
-    /** The home page's own picture (its top). */
-    home: { image: string }
+    /** The home page's own picture (its top) and how many sections go in a row there (2, 3 or 4; smaller with more). */
+    home: { image: string; columns: number }
 }
 
 export const ACCENTS = ['cyan', 'violet', 'orange', 'gold', 'green', 'pink', 'blue', 'red']
@@ -63,10 +63,11 @@ export function cleanLayout(input: unknown): Layout {
     const home = (raw.home && typeof raw.home === 'object' ? raw.home : {}) as Record<string, unknown>
     const homeImage = text(home.image, 60)
     if (homeImage && !ICON_RE.test(homeImage)) throw new LayoutError('Imagen de portada no válida')
-    return { sections, pinned, home: { image: homeImage } }
+    const columns = [2, 3, 4].includes(Number(home.columns)) ? Number(home.columns) : 2
+    return { sections, pinned, home: { image: homeImage, columns } }
 }
 
-export const emptyLayout = (): Layout => ({ sections: [], pinned: [], home: { image: '' } })
+export const emptyLayout = (): Layout => ({ sections: [], pinned: [], home: { image: '', columns: 2 } })
 
 const file = () => join(config.dataDir, 'layout.json')
 

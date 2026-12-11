@@ -616,3 +616,28 @@ button.kn-mach:hover, .kn-where:hover, .kn-ibtn:hover { background: rgba(255, 25
 .kn-notice-x:hover { color: var(--kn-text); background: rgba(255, 255, 255, .06); }
 .kn-notice-x svg { width: 16px; height: 16px; }
 @keyframes kn-notice-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+
+/* ── home: 2, 3 or 4 sections in a row (Editar → «Secciones por fila»); with more, smaller ── */
+.kn-sections.cols-3 { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.kn-sections.cols-4 { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.kn-sections.cols-3 .kn-sec-art { height: 150px; }
+.kn-sections.cols-4 .kn-sec-art { height: 118px; }
+.kn-sections.cols-3 .kn-sec-tx { padding: 12px 15px 14px; }
+.kn-sections.cols-4 .kn-sec-tx { padding: 10px 13px 12px; }
+.kn-sections.cols-3 .kn-sec-tx b { font-size: 18px; }
+.kn-sections.cols-4 .kn-sec-tx b { font-size: 16px; gap: 8px; }
+.kn-sections.cols-3 .kn-sec-tx > span { font-size: 12.5px; }
+.kn-sections.cols-4 .kn-sec-tx > span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1200px) { .kn-sections.cols-4 { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 900px) { .kn-sections.cols-3, .kn-sections.cols-4 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 760px) { .kn-sections.cols-3, .kn-sections.cols-4 { grid-template-columns: 1fr; } }
+
+/* the editor's row under the sections: «Nueva sección» and how many go in a row */
+.kn-sec-tools { display: flex; align-items: stretch; gap: 12px; margin-top: 16px; }
+.kn-sec-tools .kn-new { flex: 1; margin-top: 0; }
+.kn-cols { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 14px; border: 1px solid var(--kn-line); border-radius: 11px; color: var(--kn-dim); font-size: 13px; white-space: nowrap; }
+.kn-cols span { margin-right: 6px; }
+.kn-cols button { width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--kn-dim); font: 600 14px var(--kn-mono); cursor: pointer; }
+.kn-cols button:hover { color: var(--kn-text); background: rgba(255, 255, 255, .06); }
+.kn-cols button.on { color: #1c1400; background: var(--kn-amber); }
+@media (max-width: 760px) { .kn-sec-tools { flex-direction: column; } .kn-cols { justify-content: center; height: 46px; } }
