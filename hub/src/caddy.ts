@@ -47,12 +47,25 @@ function guarded(s: Service, proxyLines: string[], openPaths: string[]): string[
     return [...free, 'handle {', ...indent(['import authelia', ...proxyLines]), '}']
 }
 
+/**
+ * Opened inside KobaNet (embed): the service mustn't forbid being in KobaNet's frame. Its X-Frame-Options goes (Gitea
+ * sends SAMEORIGIN, and gitea.pc.<domain> isn't KobaNet's origin) and a CSP frame-ancestors lets the domain in too.
+ * «>» defers it until the service has answered.
+ */
+const FRAMABLE = [
+    'header {',
+    '\t-X-Frame-Options',
+    '\t>Content-Security-Policy "frame-ancestors [^;]*" "frame-ancestors \'self\' https://{$DOMAIN}"',
+    '}',
+]
+
 /** What goes inside a service's block: what the hub makes from its options, or what was written by hand. */
 export function inner(s: Service): string[] {
     if (s.manual) return s.caddy.split('\n').map((l) => l.replace(/\s+$/, ''))
     if (s.mode === 'subdomain') {
         return lines(
             'import security_headers',
+            s.embed && FRAMABLE,
             s.compress && 'encode zstd gzip',
             s.startPath !== '' && `redir / ${s.startPath} 302`,
             guarded(s, proxy(s), s.open),
@@ -64,6 +77,7 @@ export function inner(s: Service): string[] {
     return lines(
         // -- An app that starts somewhere else (llama-swap: /ui/): its root sends there.
         s.startPath !== '' && `redir ${prefix}/ ${prefix}${s.startPath} 302`,
+        s.embed && FRAMABLE,
         s.compress && 'encode zstd gzip',
         s.strip && `uri strip_prefix ${prefix}`,
         guarded(s, proxy(s, prefix), open),

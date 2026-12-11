@@ -37,8 +37,18 @@
 	}
 }
 
+# Sites KobaNet can open inside its own page («Abrir dentro de KobaNet»): no X-Frame-Options, and a CSP frame-ancestors
+# lets the domain in too. Deferred («>») until the app has answered. Only the domain itself can frame them.
+(framable) {
+	header {
+		-X-Frame-Options
+		>Content-Security-Policy "frame-ancestors [^;]*" "frame-ancestors 'self' https://{$DOMAIN}"
+	}
+}
+
 auth.{$DOMAIN} {
 	import security_headers
+	import framable
 	reverse_proxy 127.0.0.1:9091
 }
 
@@ -108,6 +118,7 @@ www.{$DOMAIN} {
 # With WEBMAIL=yes it also serves SnappyMail there (no Authelia: its own login, with fail2ban).
 mail.{$DOMAIN} {
 	import security_headers
+	import framable
 	# -- /api/: the mailbox for the «KobaNet» extension (Correo) and the K-Mail app (projectai-mailapi, their own tokens).
 	handle /api/* {
 		encode zstd gzip
@@ -159,6 +170,7 @@ mail.{$DOMAIN} {
 # Gitea (mirror of the one at home). No Authelia: git clients can't pass its login; Gitea has its own.
 gitea.{$DOMAIN} {
 	import security_headers
+	import framable
 	request_body {
 		max_size 2GB
 	}
@@ -171,6 +183,7 @@ gitea.{$DOMAIN} {
 # nobody can sign up). Its admin page, only after Authelia.
 vault.{$DOMAIN} {
 	import security_headers
+	import framable
 	request_body {
 		max_size 525MB
 	}
@@ -203,6 +216,7 @@ vault.{$DOMAIN} {
 # FileBrowser, behind Authelia: it takes the user from Remote-User (auth.method=proxy), no login of its own.
 drive.{$DOMAIN} {
 	import security_headers
+	import framable
 	request_body {
 		max_size 2GB
 	}
@@ -217,6 +231,7 @@ drive.{$DOMAIN} {
 # and /public/ (the read-only view, only if it's turned on in K-Log's Settings; K-Log only answers reads there).
 log.{$DOMAIN} {
 	import security_headers
+	import framable
 	encode zstd gzip
 	request_body {
 		max_size 64MB
@@ -239,6 +254,7 @@ log.{$DOMAIN} {
 # app to download and its updates (a page, K-Radar.apk and version.json in /var/www/k-radar; K-Radar's app/compilar.ps1 -Publicar).
 radar.{$DOMAIN} {
 	import security_headers
+	import framable
 	redir /app /app/
 	handle_path /app/* {
 		root * /var/www/k-radar

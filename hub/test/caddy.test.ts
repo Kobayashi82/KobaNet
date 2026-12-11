@@ -31,7 +31,8 @@ test('path service keeps the prefix and tells the app (X-Forwarded-Prefix)', () 
     assert.match(out, /header_up X-Forwarded-Prefix \/kd$/m)
     assert.ok(!/import authelia\n\t\treverse_proxy 10\.0\.0\.2:2502/.test(out), 'no Authelia')
     // -- the paths go inside the main domain block, before the hub's catch-all
-    assert.ok(out.indexOf('/kd/*') < out.indexOf("# The hub's page and API."))
+    assert.ok(out.indexOf("# The hub's page and API") > 0, 'the marker comment exists')
+    assert.ok(out.indexOf('/kd/*') < out.indexOf("# The hub's page and API"))
 })
 
 test('path service with strip and HTTPS upstream', () => {
@@ -132,7 +133,8 @@ test('«Caddy a mano»: what was written goes inside its block, as it is', () =>
     const raw = 'import security_headers\n@ws header Upgrade websocket\nhandle @ws {\n\treverse_proxy 10.0.0.2:8188\n}\nhandle {\n\timport authelia\n\treverse_proxy 10.0.0.2:8188 # comentario }\n}'
     const s = svc({ name: 'Raro', slug: 'raro', manual: true, caddy: raw })
     const out = render(base, [s])
-    assert.match(out, /^raro\.\{\$DOMAIN\} \{\n\timport security_headers\n\t@ws header Upgrade websocket\n\thandle @ws \{\n\t\treverse_proxy/m)
+    // -- «no responde» first (the hub puts it in every site block), then what was written
+    assert.match(out, /^raro\.\{\$DOMAIN\} \{\n\timport service_down\n\timport security_headers\n\t@ws header Upgrade websocket\n\thandle @ws \{\n\t\treverse_proxy/m)
     const p = svc({ name: 'Ruta', mode: 'path', slug: 'ruta', manual: true, caddy: 'reverse_proxy 10.0.0.2:9000' })
     assert.match(render(base, [p]), new RegExp(`\thandle @hub_${p.id} \{\n\t\treverse_proxy 10\.0\.0\.2:9000\n\t\}`))
 })
@@ -191,4 +193,12 @@ test('icon and category: only a saved icon name, categories cleaned, never in th
     assert.equal(sniff(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])), 'png')
     assert.equal(sniff(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')), 'svg')
     assert.equal(sniff(Buffer.from('<html><script>alert(1)</script></html>')), null)
+})
+
+test('opened inside KobaNet: its X-Frame-Options goes and frame-ancestors lets the domain in', () => {
+    const inside = render(base, [svc({ name: 'Gitea PC', port: 3000, slug: 'gitea.pc', embed: true })])
+    assert.match(inside, /^\t\t-X-Frame-Options$/m)
+    assert.match(inside, /^\t\t>Content-Security-Policy "frame-ancestors \[\^;\]\*" "frame-ancestors 'self' https:\/\/\{\$DOMAIN\}"$/m)
+    const outside = render(base, [svc({ name: 'Gitea PC', port: 3000, slug: 'gitea.pc' })])
+    assert.ok(!outside.includes('-X-Frame-Options'))
 })
