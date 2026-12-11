@@ -53,6 +53,13 @@ function toast(text, { undo, err } = {}) {
 	$('toasts').append(el)
 	setTimeout(() => el.remove(), undo ? 9000 : 5000)
 }
+// -- Rehacer un diálogo por dentro (innerHTML) borraría los avisos si estaban dentro: se sacan antes y se vuelven a meter.
+function refill(d, html) {
+	const t = $('toasts'), inside = d.contains(t)
+	if (inside) document.body.append(t)
+	d.innerHTML = html
+	if (inside) d.append(t)
+}
 async function run(fn) { try { await fn() } catch (e) { toast(e.message, { err: true }) } }
 async function load() {
 	movies = await api('GET', 'movies')
@@ -208,10 +215,10 @@ function detail(m) {
 	current = m.tmdb
 	curGame = null
 	const d = $('detail')
-	d.innerHTML = `<button class="x" data-close aria-label="Close">×</button><div class="hero"${m.backdrop ? ` style="background-image:url('${E(img(m.backdrop, 'w780'))}')"` : ''}><div></div></div><div class="dt"><div class="im">${poster(m)}</div><div><h2>${E(m.title)}</h2><div class="n">${[m.year, m.directors.join(', '), m.runtime && dur(m.runtime), m.imdbRating && 'IMDb ' + num(m.imdbRating), m.tmdbRating && 'TMDB ' + num(m.tmdbRating)].filter(Boolean).map(E).join(' · ')}</div>
+	refill(d, `<button class="x" data-close aria-label="Close">×</button><div class="hero"${m.backdrop ? ` style="background-image:url('${E(img(m.backdrop, 'w780'))}')"` : ''}><div></div></div><div class="dt"><div class="im">${poster(m)}</div><div><h2>${E(m.title)}</h2><div class="n">${[m.year, m.directors.join(', '), m.runtime && dur(m.runtime), m.imdbRating && 'IMDb ' + num(m.imdbRating), m.tmdbRating && 'TMDB ' + num(m.tmdbRating)].filter(Boolean).map(E).join(' · ')}</div>
 	<p>${E(m.overview)}</p>${m.cast.length ? `<p class="n">${E(m.cast.slice(0, 6).join(', '))}</p>` : ''}
 	${m.viewings.length ? '<h3>My watches</h3>' + m.viewings.map((v) => `<div class="lg"><span class="w">${fday(v.day)}${v.rewatch ? ' · rewatch' : ''} <small>${E(SOURCES[v.source] ?? v.source)}</small></span>${starText(v.rating)}<button class="link" data-edit="${v.uid}">Edit</button>${m.viewings.length > 1 ? `<button class="link danger" data-del="${v.uid}">Delete</button>` : ''}</div>`).join('') : ''}
-	<div class="acts"><button class="primary" data-watch>${m.viewings.length ? 'Watched again' : 'Watched it'}</button><button class="ghost" data-pend>${m.watchlist ? 'Remove from watchlist' : 'Add to watchlist'}</button>${m.imdb ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.imdb.com/title/${E(m.imdb)}/">IMDb</a>` : ''}<button class="ghost" data-change>Change movie</button><button class="ghost danger" data-remove>Remove movie</button></div></div></div>`
+	<div class="acts"><button class="primary" data-watch>${m.viewings.length ? 'Watched again' : 'Watched it'}</button><button class="ghost" data-pend>${m.watchlist ? 'Remove from watchlist' : 'Add to watchlist'}</button>${m.imdb ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.imdb.com/title/${E(m.imdb)}/">IMDb</a>` : ''}<button class="ghost" data-change>Change movie</button><button class="ghost danger" data-remove>Remove movie</button></div></div></div>`)
 	if (!d.open) d.showModal()
 }
 function box(html) {

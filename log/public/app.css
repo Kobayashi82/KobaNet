@@ -190,3 +190,4 @@ body.pub [data-note] { display: none !important; }
 body.pub [data-status], body.pub #detail .stars { pointer-events: none; }
 body.pub.norate .mine { display: none !important; }
 body.pub #detail [data-status]:not(.on) { display: none; }
+.dates { display: flex; flex-wrap: wrap; gap: 4px 22px; }

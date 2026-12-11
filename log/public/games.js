@@ -103,18 +103,27 @@ function gameDetail(g) {
 	curGame = g.igdb
 	current = null
 	const d = $('detail')
-	d.innerHTML = `<button class="x" data-close aria-label="Close">×</button><div class="hero"${g.art ? ` style="background-image:url('img/t_720p/${E(g.art)}.jpg')"` : ''}><div></div></div><div class="dt"><div class="im">${gcover(g)}</div><div><h2>${E(g.name)}</h2><div class="n">${[g.year, g.companies.slice(0, 2).join(', '), g.igdbRating && 'IGDB ' + num(g.igdbRating / 10), g.hours && hrsTxt(g.hours)].filter(Boolean).map(E).join(' · ')}</div>
+	refill(d, `<button class="x" data-close aria-label="Close">×</button><div class="hero"${g.art ? ` style="background-image:url('img/t_720p/${E(g.art)}.jpg')"` : ''}><div></div></div><div class="dt"><div class="im">${gcover(g)}</div><div><h2>${E(g.name)}</h2><div class="n">${[g.year, g.companies.slice(0, 2).join(', '), g.igdbRating && 'IGDB ' + num(g.igdbRating / 10), g.hours && hrsTxt(g.hours)].filter(Boolean).map(E).join(' · ')}</div>
 	${g.summary ? `<p>${E(g.summary)}</p>` : ''}${g.genres.length ? `<p class="n">${E(g.genres.join(', '))}</p>` : ''}
 	<h3>Status</h3><div class="chips">${Object.entries(STATUS).map(([k, v]) => `<button class="chip${g.status === k ? ' on' : ''}" aria-pressed="${g.status === k}" data-status="${k}">${dot(k)}${v[0]}</button>`).join('')}</div>
 	<h3 class="mine">My rating</h3><span data-stars></span>
 	<h3>Playthroughs</h3>${g.plays.length ? g.plays.map((p) => `<div class="lg"><span class="w">${dot(p.result)} ${STATUS[p.result][0]}${p.full ? ' · 100%' : ''} <small>${E(playText(p))}</small></span><button class="link" data-pedit="${p.uid}">Edit</button>${g.plays.length > 1 ? `<button class="link danger" data-pdel="${p.uid}">Delete</button>` : ''}</div>`).join('') : '<p class="n">None yet.</p>'}
-	<h3>Added</h3><input type="date" data-added required max="${today()}" value="${E((g.addedAt ?? '').slice(0, 10))}" aria-label="Date added">
+	<div class="dates">${g.plays.length || RESULTS.includes(g.status) ? `<div><h3>Last played</h3><input type="date" data-played max="${today()}" value="${E(g.plays[0]?.finished ?? '')}" aria-label="Last played"></div>` : ''}<div><h3>Added</h3><input type="date" data-added required max="${today()}" value="${E((g.addedAt ?? '').slice(0, 10))}" aria-label="Date added"></div></div>
 	<h3 class="priv">Notes</h3><textarea data-note rows="3" maxlength="20000" placeholder="Anything you want to note" aria-label="Notes">${E(g.note)}</textarea>
-	<div class="acts"><button class="primary" data-play>Add playthrough</button>${g.slug ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.igdb.com/games/${E(g.slug)}">IGDB</a>` : ''}<button class="ghost" data-gchange>Change game</button><button class="ghost danger" data-gremove>Remove game</button></div></div></div>`
+	<div class="acts"><button class="primary" data-play>Add playthrough</button>${g.slug ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.igdb.com/games/${E(g.slug)}">IGDB</a>` : ''}<button class="ghost" data-gchange>Change game</button><button class="ghost danger" data-gremove>Remove game</button></div></div></div>`)
 	const stars = starInput(g.rating)
 	stars.classList.add('mine')
 	d.querySelector('[data-stars]').replaceWith(stars)
 	stars.addEventListener('click', (e) => { if (e.target.closest('button')) run(async () => { await api('PATCH', 'games/' + g.igdb, { rating: stars.value }); await loadGames() }) })
+	// -- Atajo: la fecha de fin de la partida más reciente; sin partidas, crea una con el estado del juego.
+	const played = d.querySelector('[data-played]')
+	if (played) played.onchange = (e) => run(async () => {
+		const day = e.target.value || null, p = g.plays[0]
+		if (p) await api('PATCH', 'plays/' + p.uid, { finished: day })
+		else if (day) await api('POST', `games/${g.igdb}/plays`, { result: g.status, finished: day, platform: g.platforms.includes(6) ? 6 : g.platforms[0] ?? null })
+		toast('Date saved')
+		await loadGames()
+	})
 	d.querySelector('[data-added]').onchange = (e) => { if (e.target.value) run(async () => { await api('PATCH', 'games/' + g.igdb, { addedAt: e.target.value }); toast('Date saved'); await loadGames() }) }
 	d.querySelector('[data-note]').onchange = (e) => run(async () => { await api('PATCH', 'games/' + g.igdb, { note: e.target.value }); toast('Notes saved'); await loadGames() })
 	if (!d.open) d.showModal()
