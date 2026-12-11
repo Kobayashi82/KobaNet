@@ -436,8 +436,8 @@ function groupsOf(list, sec) {
 const newGroups = new Map()
 
 /** #/ the home page · #/s/<section> a section · #/s/<section>/<id> a page opened inside KobaNet. */
-function route() {
-  const [k, a, b] = location.hash.replace(/^#\/?/, '').split('/')
+function route(hash = location.hash) {
+  const [k, a, b] = hash.replace(/^#\/?/, '').split('/')
   if (k === 's' && a) {
     const sec = sectionNamed(decodeURIComponent(a))
     if (sec) return { sec, id: b && /^[a-f0-9]{8}$/.test(b) ? b : '' }
@@ -445,10 +445,21 @@ function route() {
   return { home: true }
 }
 const secHref = (name) => `#/s/${encodeURIComponent(name)}`
+// -- Where each page was scrolled when a page opened inside KobaNet was opened from it: coming back from that page
+// -- («‹», the browser's back) leaves you where you were; going anywhere else starts at the top.
+const scrolls = new Map()
+let lastHash = location.hash
 function onRoute() {
+  const was = route(lastHash)
+  const now = route()
+  if (!was.id && now.id) scrolls.set(lastHash, scrollY)
+  const back = was.id && !now.id ? scrolls.get(location.hash) : undefined
+  lastHash = location.hash
   viewKey = ''
   render()
-  scrollTo(0, 0)
+  scrollTo(0, back ?? 0)
+  // -- Pictures and fonts can still grow the page: once more when it has settled.
+  if (back) requestAnimationFrame(() => scrollTo(0, back))
 }
 addEventListener('hashchange', onRoute)
 
