@@ -80,6 +80,8 @@ input[type=range] { accent-color: var(--ac); }
 .imdb { position: absolute; left: 6px; top: 6px; padding: 1px 7px; border-radius: 99px; background: #000000b3; backdrop-filter: blur(6px); color: #f5c518; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .imdb.igdb { color: #c9a6ff; }
 .imdb.tmdb { color: #5fd3c8; }
+.rates { position: absolute; left: 6px; top: 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.rates .imdb { position: static; }
 .pyr { position: absolute; right: 6px; top: 6px; padding: 1px 7px; border-radius: 99px; background: #000000b3; backdrop-filter: blur(6px); color: #e9e5dd; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* -- Con pósters pequeños, las etiquetas y la última fila encogen con el póster para que quepan. */
 .imdb, .pyr { font-size: clamp(9px, 8.5cqi, 12px); padding: 1px clamp(4px, 4.5cqi, 7px); }
