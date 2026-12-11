@@ -298,7 +298,6 @@ export const EN = {
   [`Solo llegará el aviso de K-Mail`]: `Only the K-Mail notice will come`,
 
   // ── the page: sections, cards, pictures ──
-  [`Se abre en KobaNet`]: `Opens in KobaNet`,
   [`Imagen de portada`]: `Cover picture`,
   [`Editar sección`]: `Edit section`,
   [`Fijados`]: `Pinned`,

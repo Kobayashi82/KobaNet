@@ -657,7 +657,6 @@ function busyText(s) {
 
 /** The small line of a card without picture: where it opens (from home, the local address). */
 function whereLine(s) {
-  if (s.embed) return t('Se abre en KobaNet')
   try {
     const u = new URL(openUrl(s))
     return u.host + (u.pathname === '/' ? '' : u.pathname)
