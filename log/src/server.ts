@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { chmod, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { InputError, Store } from './db.ts'
-import { Igdb, IgdbError } from './igdb.ts'
+import { Igdb, IgdbError, type GameData } from './igdb.ts'
 import { refreshImdb } from './imdb.ts'
 import { changes, push } from './sync.ts'
 import { Tmdb } from './tmdb.ts'
@@ -230,6 +230,19 @@ async function api(req: http.IncomingMessage, url: URL): Promise<unknown> {
         if (m === 'PATCH') { store.games.edit(id, await body(req)); return { ok: true } }
         if (m === 'DELETE') { store.games.setDeleted(id, true); return { ok: true } }
         if (m === 'POST') { store.games.setDeleted(id, false); return { ok: true } }
+    }
+    if (m === 'POST' && p[0] === 'games' && p[2] === 'change' && p.length === 3) {
+        // -- Cambiarlo por otro (se apuntó el que no era); con undo, volver atrás.
+        const id = Number(p[1]), b = await body(req)
+        if (!Number.isSafeInteger(b.to) || b.to <= 0) throw new InputError('Invalid game')
+        if (b.undo === true) {
+            const uids = Array.isArray(b.uids) ? b.uids.filter((u: unknown) => typeof u === 'string') : []
+            store.tx(() => store.games.unchange(b.to, id, uids, b.created === true))
+            return { ok: true }
+        }
+        const [g] = store.games.has(b.to) ? [{ igdb: b.to, name: store.games.nameOf(b.to) } as GameData] : await igdb.games([b.to])
+        if (!g) throw new InputError('IGDB has no such game')
+        return store.tx(() => store.games.change(id, g))
     }
     if (m === 'POST' && p[0] === 'games' && p[2] === 'plays') {
         const b = await body(req)

@@ -152,3 +152,23 @@ test('cambiar una película por otra mueve visionados y Pendientes, con los mism
     assert.throws(() => s.moveMovie(1, 1), InputError)
     assert.throws(() => s.moveMovie(1, 99), InputError)
 })
+test('cambiar un juego por otro: partidas al bueno, el malo se quita; deshacer lo deja como estaba', () => {
+    const s = new Store(':memory:'), G = s.games
+    const game = (igdb: number, name: string) => ({ igdb, name }) as any
+    G.add(game(1, 'Malo'), 'done', 4)
+    G.edit(1, { note: 'nota' })
+    const p = G.addPlay(1, { result: 'done', finished: '2024-01-02', hours: 10 })
+    const r = s.tx(() => G.change(1, game(2, 'Bueno')))
+    assert.deepEqual(r, { uids: [p], created: true })
+    let l = G.list().games
+    assert.deepEqual(l.map((g) => [g.igdb, g.status, g.rating, g.note, g.plays.length]), [[2, 'done', 4, 'nota', 1]])
+    s.tx(() => G.unchange(1, 2, r.uids, r.created))
+    l = G.list().games
+    assert.deepEqual(l.map((g) => [g.igdb, g.plays.length]), [[1, 1]])
+    // -- Si el bueno ya estaba, conserva lo suyo y recibe las partidas.
+    G.add(game(3, 'Otro'), 'backlog', null)
+    assert.deepEqual(s.tx(() => G.change(1, game(3, 'Otro'))).created, false)
+    l = G.list().games
+    assert.deepEqual(l.map((g) => [g.igdb, g.status, g.plays.length]), [[3, 'backlog', 1]])
+    assert.throws(() => G.change(3, game(3, 'Otro')), InputError)
+})

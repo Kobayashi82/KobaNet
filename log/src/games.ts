@@ -110,6 +110,32 @@ CREATE INDEX IF NOT EXISTS plays_igdb ON plays(igdb);`)
     setPlayDeleted(uid: string, deleted: boolean): void {
         if (!this.s.db.prepare('UPDATE plays SET deleted=?, rev=?, updated_at=? WHERE uid=?').run(deleted ? 1 : 0, this.s.rev(), now(), uid).changes) throw new InputError('Playthrough not found')
     }
+    /** Se apuntó el juego que no era: las partidas pasan al bueno y el malo se quita. Si el bueno no estaba, se queda con el
+     *  estado, la nota, las notas y la fecha de alta del malo; si ya estaba, conserva lo suyo. Dentro de una transacción. */
+    change(from: number, g: GameData): { uids: string[]; created: boolean } {
+        const old = this.#row(from), to = g.igdb
+        if (old.deleted) throw new InputError('Game not found')
+        if (from === to) throw new InputError('It is the same game')
+        const created = !this.has(to)
+        if (created) {
+            this.add(g, old.status, old.rating, old.added_at)
+            if (old.note) this.edit(to, { note: old.note })
+        }
+        const uids = (this.s.db.prepare('SELECT uid FROM plays WHERE igdb=? AND deleted=0').all(from) as { uid: string }[]).map((p) => p.uid)
+        const st = this.s.db.prepare('UPDATE plays SET igdb=?, rev=?, updated_at=? WHERE uid=?')
+        for (const u of uids) st.run(to, this.s.rev(), now(), u)
+        this.setDeleted(from, true)
+        return { uids, created }
+    }
+    /** Deshace change(): el malo vuelve con sus partidas; el bueno se quita si lo creó el cambio. */
+    unchange(from: number, to: number, uids: string[], created: boolean): void {
+        this.#row(from)
+        this.#row(to)
+        this.setDeleted(from, false)
+        const st = this.s.db.prepare('UPDATE plays SET igdb=?, rev=?, updated_at=? WHERE uid=? AND igdb=?')
+        for (const u of uids) st.run(from, this.s.rev(), now(), u, to)
+        if (created) this.setDeleted(to, true)
+    }
     list() {
         const by = new Map<number, any[]>()
         for (const p of this.s.db.prepare('SELECT * FROM plays WHERE deleted=0 ORDER BY COALESCE(finished, started, substr(created_at,1,10)) DESC, created_at DESC').all() as any[]) {

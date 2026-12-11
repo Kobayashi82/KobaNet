@@ -117,8 +117,9 @@ function drawMovieFilters() {
 const countF = () => Object.values(F).filter((v) => (Array.isArray(v) ? v.length : v !== undefined && v !== '')).length
 function poster(m, size = 'w342') { return m.poster ? `<img decoding="async" alt="" src="${E(img(m.poster, size))}">` : `<span class="ph">${E(m.title)}</span>` }
 function card(m) {
-	const w = S.show, sub = [w.year && m.year, w.runtime && m.runtime && dur(m.runtime)].filter(Boolean).join(' · '), mine = w.mine && m.mine ? `<span class="st" title="My rating">★${String(m.mine)}</span>` : ''
-	return `<button class="c" data-id="${m.tmdb}" aria-label="${E(m.title)}"><div class="im">${poster(m)}${w.imdb && m.imdbRating ? `<span class="imdb" title="IMDb rating"><i>IMDb</i>${num(m.imdbRating)}</span>` : ''}</div>${w.title ? `<div class="t">${E(m.title)}</div>` : ''}${w.year || w.runtime || mine ? `<div class="s"><span>${sub}</span>${mine}</div>` : ''}</button>`
+	// -- Ordenadas por fecha, la fecha va delante (la última vez que la viste, o cuándo la apuntaste en Pendientes).
+	const w = S.show, when = S.sort === 'date' && m.last ? fday(m.last) : '', sub = [when, w.year && m.year, w.runtime && m.runtime && dur(m.runtime)].filter(Boolean).join(' · '), mine = w.mine && m.mine ? `<span class="st" title="My rating">★${String(m.mine)}</span>` : ''
+	return `<button class="c" data-id="${m.tmdb}" aria-label="${E(m.title)}"><div class="im">${poster(m)}${w.imdb && m.imdbRating ? `<span class="imdb" title="IMDb rating"><i>IMDb</i>${num(m.imdbRating)}</span>` : ''}</div>${w.title ? `<div class="t">${E(m.title)}</div>` : ''}${sub || mine ? `<div class="s"><span${when ? ` title="${S.tab === 'pending' ? 'Added' : 'Last watched'} ${when}"` : ''}>${sub}</span>${mine}</div>` : ''}</button>`
 }
 function diary(L) {
 	const ev = L.flatMap((m) => (m.viewings.length ? m.viewings.filter((v) => !F.seenYear || v.day.startsWith(F.seenYear)).map((v) => ({ m, ...v })) : [{ m, day: m.last }])).filter((e) => e.day)

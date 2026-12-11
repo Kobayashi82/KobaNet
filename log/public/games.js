@@ -47,8 +47,9 @@ function drawGameFilters() {
 		sel('full', '100%', [['yes']], () => 'Only 100%') + pair('year', 'Release year', 1) + pair('mine', 'My rating (stars)', 0.5) + pair('igdb', 'IGDB rating (0–100)', 1) + pair('h', 'Hours', 1)
 }
 function gameCard(g) {
-	const w = S.show, st = STATUS[g.status]
-	return `<button class="c" data-g="${g.igdb}" aria-label="${E(g.name)}"><div class="im">${gcover(g)}${w.imdb && g.igdbRating ? `<span class="imdb igdb" title="IGDB rating"><i>IGDB</i>${num(g.igdbRating / 10)}</span>` : ''}<i class="sdot" title="${st[0]}" style="background:${st[1]}"></i></div>${w.title ? `<div class="t">${E(g.name)}</div>` : ''}<div class="s"><span>${st[0]}${w.year && g.year ? ' · ' + g.year : ''}</span>${w.mine && g.rating ? `<span class="st">★${String(g.rating)}</span>` : ''}</div></button>`
+	// -- Ordenados por última partida, su fecha en lugar del estado (que ya dice el punto de color).
+	const w = S.show, st = STATUS[g.status], when = S.gsort === 'last' && g.last ? fday(g.last) : ''
+	return `<button class="c" data-g="${g.igdb}" aria-label="${E(g.name)}"><div class="im">${gcover(g)}${w.imdb && g.igdbRating ? `<span class="imdb igdb" title="IGDB rating"><i>IGDB</i>${num(g.igdbRating / 10)}</span>` : ''}<i class="sdot" title="${st[0]}" style="background:${st[1]}"></i></div>${w.title ? `<div class="t">${E(g.name)}</div>` : ''}<div class="s"><span${when ? ` title="Last played ${when}"` : ''}>${when || st[0]}${w.year && g.year ? ' · ' + g.year : ''}</span>${w.mine && g.rating ? `<span class="st">★${String(g.rating)}</span>` : ''}</div></button>`
 }
 function gameDiary(L) {
 	const ev = L.flatMap((g) => g.plays.filter((p) => p.finished || p.started).map((p) => ({ g, p, day: p.finished ?? p.started })))
@@ -105,7 +106,7 @@ function gameDetail(g) {
 	<h3 class="mine">My rating</h3><span data-stars></span>
 	<h3>Playthroughs</h3>${g.plays.length ? g.plays.map((p) => `<div class="lg"><span class="w">${dot(p.result)} ${STATUS[p.result][0]}${p.full ? ' · 100%' : ''} <small>${E(playText(p))}</small></span><button class="link" data-pedit="${p.uid}">Edit</button>${g.plays.length > 1 ? `<button class="link danger" data-pdel="${p.uid}">Delete</button>` : ''}</div>`).join('') : '<p class="n">None yet.</p>'}
 	<h3 class="priv">Notes</h3><textarea data-note rows="3" maxlength="20000" placeholder="Anything you want to note" aria-label="Notes">${E(g.note)}</textarea>
-	<div class="acts"><button class="primary" data-play>Add playthrough</button>${g.slug ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.igdb.com/games/${E(g.slug)}">IGDB</a>` : ''}<button class="ghost danger" data-gremove>Remove game</button></div></div></div>`
+	<div class="acts"><button class="primary" data-play>Add playthrough</button>${g.slug ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.igdb.com/games/${E(g.slug)}">IGDB</a>` : ''}<button class="ghost" data-gchange>Change game</button><button class="ghost danger" data-gremove>Remove game</button></div></div></div>`
 	const stars = starInput(g.rating)
 	stars.classList.add('mine')
 	d.querySelector('[data-stars]').replaceWith(stars)
@@ -150,6 +151,7 @@ $('detail').addEventListener('click', (e) => {
 		toast('Playthrough deleted', { undo: async () => { await api('POST', 'plays/' + p.uid); await loadGames() } })
 	})
 	else if ('play' in b.dataset) playForm(g, null)
+	else if ('gchange' in b.dataset) changeGame(g)
 	else if ('gremove' in b.dataset) confirmBox('Remove this game?', g.plays.length > 1 ? `“${g.name}” and its ${g.plays.length} playthroughs will be removed.` : `“${g.name}” will be removed.`, 'Remove', async () => {
 		await api('DELETE', 'games/' + g.igdb)
 		$('detail').close()
@@ -171,6 +173,38 @@ function addGame(query) {
 				tags(own ? [dot(own.status) + STATUS[own.status][0]] : []) + '</span>'
 		},
 		pick: pickGame,
+	})
+}
+// -- Se apuntó el que no era: sus partidas pasan al elegido; si no lo tenías, también el estado, la nota y las notas.
+function changeGame(old) {
+	finder({
+		title: `Change “${old.name}” for…`, path: 'gamesearch', query: old.name,
+		hint: 'Pick the right game. Its playthroughs move to it; if you didn’t have it yet, also the status, rating and notes. An IGDB link also works.',
+		credit: 'Data from IGDB.com',
+		row: (g) => {
+			const own = g.igdb !== old.igdb && games.find((x) => x.igdb === g.igdb), ps = g.platforms.slice(0, 4).map(plat)
+			return `${g.cover ? `<img alt="" loading="lazy" src="img/t_cover_small/${E(g.cover)}.jpg">` : '<span class="noimg"></span>'}<span class="ri"><span class="rt"><b>${E(g.name)}</b>${g.year ? ` <span class="n">${g.year}</span>` : ''}</span>` +
+				`<small>${[g.companies[0], ps.join(', ') + (g.platforms.length > 4 ? '…' : '')].filter(Boolean).map(E).join(' · ')}</small>${g.summary ? `<span class="ov">${E(g.summary)}</span>` : ''}` +
+				tags(g.igdb === old.igdb ? ['This one'] : own ? [dot(own.status) + STATUS[own.status][0]] : []) + '</span>'
+		},
+		pick: (g) => {
+			if (g.igdb === old.igdb) return toast('That is the same game')
+			run(async () => {
+				const r = await api('POST', `games/${old.igdb}/change`, { to: g.igdb })
+				$('box').close()
+				curGame = g.igdb
+				await loadGames()
+				const now = games.find((x) => x.igdb === g.igdb)
+				if (now) gameDetail(now)
+				toast(`Changed to “${g.name}”`, { undo: async () => {
+					await api('POST', `games/${g.igdb}/change`, { to: old.igdb, undo: true, uids: r.uids, created: r.created })
+					curGame = old.igdb
+					await loadGames()
+					const back = games.find((x) => x.igdb === old.igdb)
+					if (back) gameDetail(back)
+				} })
+			})
+		},
 	})
 }
 function pickGame(g) {
