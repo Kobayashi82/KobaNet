@@ -86,6 +86,7 @@ claves, usuarios o datos.
 | `install.sh` | El instalador. Se puede ejecutar las veces que quieras: la segunda vez actualiza. |
 | `hub/` | La página y su API (Node, sin dependencias). |
 | `log/` | K-Log: tus películas y juegos, sincronizado con K-Movies ([KLOG](docs/KLOG.md)). |
+| `radar/` | K-Radar: el radar de amigos, servidor y app de Android ([su README](radar/README.md), [RADAR](docs/RADAR.md)). |
 | `app/` | K-Mail, la app de Android del correo ([su README](app/README.md)). |
 | `android/` | KobaNet para Android: la página como app, con el inicio de sesión dentro ([su README](android/README.md)). |
 | `extension/` | Las extensiones de Chrome: *KobaNet* (accesos, correo, datos de Orange y estado del VPS), y *KobaNet (lanzador)*, que solo abre la página. |

@@ -97,6 +97,7 @@ NAME_MAX: int = 40
 # -- Without user, password and owner (a user id) nothing is read.
 TKSTAR_USER: str = _env("TKSTAR_USER", "")
 TKSTAR_PASS: str = _env("TKSTAR_PASS", "")
+TKSTAR_APP_KEY: str = _env("TKSTAR_APP_KEY", "7DU2DJFDR8321")  # the TKSTAR app's own key for Login: the same for everyone, in its APK
 TKSTAR_OWNER: int = _env("TKSTAR_OWNER", 0)
 TKSTAR_URL: str = _env("TKSTAR_URL", "http://www.mytkstar.net/getapp.aspx")  # answers with the API's address
 TKSTAR_POLL_S: int = _env("TKSTAR_POLL_S", 60)

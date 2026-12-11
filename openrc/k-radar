@@ -1,5 +1,5 @@
 #!/sbin/openrc-run
-# KobaNet: K-Radar's server (repo K-Radar, server/) at https://radar.<DOMAIN>, without Authelia: the app has its own
+# KobaNet: K-Radar's server (radar/server/) at https://radar.<DOMAIN>, without Authelia: the app has its own
 # token. Code in /opt/k-radar (put there from the PC by K-Radar's server/desplegar.ps1), data in /var/lib/k-radar,
 # settings in /etc/k-radar/k-radar.conf. Installed as /etc/init.d/k-radar by install.sh (docs/RADAR.md).
 
@@ -26,7 +26,7 @@ depend() {
 
 start_pre() {
 	if [ ! -x /opt/k-radar/.venv/bin/python ]; then
-		eerror "K-Radar no está en /opt/k-radar: súbelo desde el PC con server/desplegar.ps1 (repo K-Radar)"
+		eerror "K-Radar no está en /opt/k-radar: súbelo desde el PC con radar/server/desplegar.ps1"
 		return 1
 	fi
 	checkpath -d -o kradar:kradar -m 0700 /var/lib/k-radar

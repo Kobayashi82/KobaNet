@@ -1,7 +1,7 @@
 # K-Radar
 
 El servidor de K-Radar (la app para ver a tus amigos en un radar y recibir un aviso cuando están cerca) y la descarga
-de su app de Android. El programa está en su propio repo, **K-Radar** (`server/` y `app/`); aquí solo lo que lo rodea
+de su app de Android. El programa está en `radar/` de este repo (`server/`, `app/` y su especificación `K-Radar.md`); aquí lo que lo rodea
 en el VPS.
 
 | Qué | Dónde |
@@ -61,14 +61,18 @@ Lo demás de `radar.` sigue sin Authelia (la app usa su propio token).
 ## El GPS del coche
 
 K-Radar puede enseñarle a su dueño un GPS TK-Star (el del coche) como una persona más, y avisarle por la app y por
-Telegram si el coche se mueve sin él (K-Radar.md, fase 8). Se activa añadiendo a mano a `/etc/k-radar/k-radar.conf`
-(no lo pregunta `install.sh`: son los datos del GPS) y reiniciando con `doas rc-service k-radar restart`:
+Telegram si el coche se mueve sin él (K-Radar.md, fase 8). Lo pregunta `install.sh` (`RADAR_GPS=yes` en
+`projectai.conf`) y lo guarda solo en `/etc/k-radar/k-radar.conf`:
 
 ```sh
-KRADAR_TKSTAR_USER=…      # el usuario (número del dispositivo) de la app TKSTAR
+KRADAR_TKSTAR_USER=…      # el usuario (número o IMEI del dispositivo) de la app TKSTAR
 KRADAR_TKSTAR_PASS=…
 KRADAR_TKSTAR_OWNER=1     # id del dueño en K-Radar: doas sqlite3 /var/lib/k-radar/k-radar.db 'select id, name from users'
 ```
+
+Para cambiar alguno, bórralo de ese fichero y vuelve a ejecutar `install.sh` (o edítalo y
+`doas rc-service k-radar restart`). Sin ellos, K-Radar funciona igual, sin coche. La clave que la app TKSTAR manda al
+iniciar sesión es la misma para todos y va en el código (`KRADAR_TKSTAR_APP_KEY` solo si algún día cambia).
 
 El aviso por Telegram usa `KRADAR_TELEGRAM_CMD` (lo pone `install.sh`) y la regla `/etc/doas.d/k-radar.conf`, que deja
 a `kradar` ejecutar `projectai-telegram` y nada más. Lo que lee del GPS sale en `/var/log/k-radar.log` («car fix …»).
@@ -83,6 +87,6 @@ servicio esté en marcha) y los usuarios de ntfy (`/var/lib/ntfy/user.db`). La b
 | Qué pasa | Qué mirar |
 |---|---|
 | `radar.<dominio>` da 502 | `doas rc-service k-radar status` y `doas tail /var/log/k-radar.log` |
-| No arranca: «K-Radar no está en /opt/k-radar» | Falta subirlo: `server\desplegar.ps1` en el repo K-Radar |
+| No arranca: «K-Radar no está en /opt/k-radar» | Falta subirlo: `radar\server\desplegar.ps1` |
 | La app no ve la versión nueva | `https://radar.<dominio>/app/version.json`: su `code` tiene que ser mayor que el instalado |
-| Android no instala la actualización | El APK tiene que estar firmado con la misma clave (K-Radar `app\keystore\`, en Vaultwarden) |
+| Android no instala la actualización | El APK tiene que estar firmado con la misma clave (`radar\app\keystore\`, en Vaultwarden) |

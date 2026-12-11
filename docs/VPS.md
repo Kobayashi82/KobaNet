@@ -68,7 +68,7 @@ Cada servicio corre con **su propio usuario**: si uno tuviera un fallo de seguri
 | `/etc/maddy/` | El correo: `maddy.conf`, `aliases`, `carpetas` (qué dirección va a qué carpeta), `relay.conf` (la clave de Brevo) y `mailapi.conf` (qué buzón enseña la API del correo). |
 | `/opt/projectai/hub/` | El programa del hub (la página KobaNet): `src/` (el servidor) y `public/` (la página). |
 | `/opt/klog/` | El programa de K-Log. |
-| `/opt/k-radar/` | El programa de K-Radar (lo sube su repo, `server\desplegar.ps1`); sus ajustes en `/etc/k-radar/`. |
+| `/opt/k-radar/` | El programa de K-Radar (lo sube `radar\server\desplegar.ps1`); sus ajustes en `/etc/k-radar/`. |
 | `/usr/local/sbin/projectai-*` | **Nuestros programas**: la API del correo, los avisos de correo, enviar avisos (`projectai-notify`, `projectai-telegram`), el reparto en carpetas… |
 | `/usr/local/lib/projectai/` | Código compartido en Python: encontrar códigos y enlaces en un correo, enviar avisos por Firebase. |
 | `/usr/local/bin/kobanet-token` | Los accesos del correo desde la consola (lo mismo que *Accesos* en la página). |

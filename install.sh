@@ -99,7 +99,7 @@ trap '[ -z "$wg_tmp" ] || rm -f "$wg_tmp"' EXIT
 # -- 1. Your user and its password (the password is for doas: SSH won't take it).
 if ! echo "${ADMIN_USER:-}" | grep -Eq "$USER_RE" || [ "$ADMIN_USER" = root ]; then
     interactive "Falta ADMIN_USER en $CONF"
-    say "1/11 · Tu usuario en el VPS"
+    say "1/12 · Tu usuario en el VPS"
     caller=${DOAS_USER:-${SUDO_USER:-}}
     [ "$caller" != root ] || caller=
     ask "Nombre (el único que podrá entrar por SSH)" "$caller" "$USER_RE" "Solo minúsculas, números, - y _ (y no root)"
@@ -111,7 +111,7 @@ user_pw=$(awk -F: -v u="$ADMIN_USER" '$1 == u { print $2 }' /etc/shadow)
 case "$user_pw" in
     '' | '!'* | '*'*)
         interactive "$ADMIN_USER no tiene contraseña"
-        [ -n "$asked" ] || say "1/11 · Tu usuario en el VPS"
+        [ -n "$asked" ] || say "1/12 · Tu usuario en el VPS"
         echo "  La contraseña de $ADMIN_USER sirve para doas (por SSH se entra solo con la llave)."
         ask_secret "Contraseña de $ADMIN_USER"
         user_pass=$answer
@@ -125,7 +125,7 @@ home=${home:-/home/$ADMIN_USER}
 keys="$home/.ssh/authorized_keys"
 if [ ! -s "$keys" ]; then
     interactive "$ADMIN_USER no tiene llave SSH"
-    say "2/11 · Tu llave SSH (solo se podrá entrar con ella)"
+    say "2/12 · Tu llave SSH (solo se podrá entrar con ella)"
     if [ -s /root/.ssh/authorized_keys ]; then
         choose "¿Qué llave usará $ADMIN_USER?" "Pegar una llave pública (la .pub de tu ordenador)" \
             "La de root (la que pusiste al crear el VPS)" "Generar una nueva aquí (te digo dónde queda la privada)"
@@ -149,7 +149,7 @@ fi
 # -- 3. The domain.
 if ! echo "${DOMAIN:-}" | grep -Eq "$DOMAIN_RE" || [ "$DOMAIN" = mydomain.net ]; then
     interactive "Falta DOMAIN en $CONF"
-    say "3/11 · Tu dominio"
+    say "3/12 · Tu dominio"
     ask "Dominio (sin www ni https)" "" "$DOMAIN_RE" "No parece un dominio (ej. kobayashi82.net)"
     DOMAIN=$answer
     set_conf DOMAIN "$DOMAIN"
@@ -163,7 +163,7 @@ if [ ! -f /etc/wireguard/wg0.conf ]; then
         wg_src=$WG_IMPORT
     else
         interactive "Falta la configuración de WireGuard"
-        say "4/11 · WireGuard"
+        say "4/12 · WireGuard"
         choose "¿Traes el wg0.conf de antes? (conserva claves y peers: el PC y la Raspberry no cambian nada)" \
             "Pegar su contenido" "Está en un fichero de este VPS" "No: claves nuevas (los peers se añaden luego con wg-peer.sh)"
         case $choice in
@@ -195,7 +195,7 @@ fi
 # -- 5. Your user on the web (Authelia): its name (yours on the VPS is only the suggestion) and its password.
 if [ ! -s /var/lib/authelia/users.yml ]; then
     interactive "Falta el usuario de Authelia"
-    say "5/11 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
+    say "5/12 · Tu usuario de la web (Authelia, para entrar en https://$DOMAIN)"
     KEEP_CASE=1
     ask "Usuario de la web (mayúsculas o minúsculas da igual al entrar)" "$ADMIN_USER" '^[A-Za-z0-9._-]{1,64}$' "Solo letras, números, punto, guion y guion bajo"
     KEEP_CASE=
@@ -212,7 +212,7 @@ fi
 # -- 6. Your own mail (maddy): whether you want it, your mailbox, and the relay it sends through.
 # -- The relay's key is never kept in projectai.conf (the services read that file): only in /etc/maddy/relay.conf.
 relay_conf_key() { [ -r /etc/maddy/relay.conf ] && awk '$1 == "auth" && $2 == "plain" { print $4 }' /etc/maddy/relay.conf; }
-mail_say() { [ -n "$mail_asked" ] || say "6/11 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
+mail_say() { [ -n "$mail_asked" ] || say "6/12 · Tu correo (tú@$DOMAIN en este VPS)"; mail_asked=1; asked=1; }
 mail_asked=
 mail_addr=
 mail_aliases=
@@ -293,7 +293,7 @@ fi
 gitea_admin=
 if [ "${GITEA:-}" != yes ] && [ "${GITEA:-}" != no ]; then
     interactive "Falta GITEA en $CONF (yes o no)"
-    say "7/11 · Gitea (copia de tus repos en https://gitea.$DOMAIN)"
+    say "7/12 · Gitea (copia de tus repos en https://gitea.$DOMAIN)"
     choose "¿Montar Gitea aquí? (unos 120 MB más tus repos; lo normal es que sea espejo del Gitea de casa)" "Sí" "No"
     if [ "$choice" = 1 ]; then GITEA=yes; else GITEA=no; fi
     set_conf GITEA "$GITEA"
@@ -313,7 +313,7 @@ fi
 # -- 8. Vaultwarden: your passwords, with the Bitwarden apps and browser extension, at https://vault.<domain>.
 if [ "${VAULTWARDEN:-}" != yes ] && [ "${VAULTWARDEN:-}" != no ]; then
     interactive "Falta VAULTWARDEN en $CONF (yes o no)"
-    say "8/11 · Vaultwarden (tus contraseñas con las apps de Bitwarden, en https://vault.$DOMAIN)"
+    say "8/12 · Vaultwarden (tus contraseñas con las apps de Bitwarden, en https://vault.$DOMAIN)"
     choose "¿Montar Vaultwarden aquí? (unos 40 MB de RAM; tu cuenta la creas luego desde su página)" "Sí" "No"
     if [ "$choice" = 1 ]; then VAULTWARDEN=yes; else VAULTWARDEN=no; fi
     set_conf VAULTWARDEN "$VAULTWARDEN"
@@ -323,7 +323,7 @@ fi
 # -- 9. FileBrowser: your files from the browser, at https://drive.<domain>, behind Authelia, on a disk of their own.
 if [ "${FILEBROWSER:-}" != yes ] && [ "${FILEBROWSER:-}" != no ]; then
     interactive "Falta FILEBROWSER en $CONF (yes o no)"
-    say "9/11 · FileBrowser (tus archivos desde el navegador, en https://drive.$DOMAIN, con Authelia)"
+    say "9/12 · FileBrowser (tus archivos desde el navegador, en https://drive.$DOMAIN, con Authelia)"
     choose "¿Montar FileBrowser aquí? (sus archivos van en un disco propio de ${FILEBROWSER_MB:-1024} MB: nunca llena el VPS)" "Sí" "No"
     if [ "$choice" = 1 ]; then FILEBROWSER=yes; else FILEBROWSER=no; fi
     set_conf FILEBROWSER "$FILEBROWSER"
@@ -333,7 +333,7 @@ fi
 # -- 10. K-Log: your films and games (the films synced with K-Movies), at https://log.<domain>, behind Authelia.
 if [ "${KLOG:-}" != yes ] && [ "${KLOG:-}" != no ]; then
     interactive "Falta KLOG en $CONF (yes o no)"
-    say "10/11 · K-Log (tus películas y juegos, sincronizado con K-Movies, en https://log.$DOMAIN)"
+    say "10/12 · K-Log (tus películas y juegos, sincronizado con K-Movies, en https://log.$DOMAIN)"
     choose "¿Montar K-Log aquí? (unos 60 MB de RAM: docs/KLOG.md)" "Sí" "No"
     if [ "$choice" = 1 ]; then KLOG=yes; else KLOG=no; fi
     set_conf KLOG "$KLOG"
@@ -344,11 +344,51 @@ fi
 # -- asked near the end, once the packages are installed (the login code arrives at that moment).
 if [ "${TELEGRAM:-}" != yes ] && [ "${TELEGRAM:-}" != no ]; then
     interactive "Falta TELEGRAM en $CONF (yes o no)"
-    say "11/11 · Avisos por Telegram (además del correo)"
+    say "11/12 · Avisos por Telegram (además del correo)"
     choose "¿Avisos también por Telegram? (necesitas una cuenta de Telegram para el VPS y sus claves de my.telegram.org)" "Sí" "No"
     if [ "$choice" = 1 ]; then TELEGRAM=yes; else TELEGRAM=no; fi
     set_conf TELEGRAM "$TELEGRAM"
     asked=1
+fi
+
+# -- 12. K-Radar: the friends radar (radar/), and optionally the car's TK-Star GPS in it. The GPS login is never kept
+# -- in projectai.conf (the services read that file): only in /etc/k-radar/k-radar.conf.
+kradar_conf_has() { [ -r /etc/k-radar/k-radar.conf ] && grep -q "^KRADAR_$1=." /etc/k-radar/k-radar.conf; }
+radar_say() { [ -n "$radar_asked" ] || say "12/12 · K-Radar (el radar de amigos, en https://radar.$DOMAIN)"; radar_asked=1; asked=1; }
+radar_asked=
+tk_user=
+tk_pass=
+if [ "${RADAR:-}" != yes ] && [ "${RADAR:-}" != no ]; then
+    interactive "Falta RADAR en $CONF (yes o no)"
+    radar_say
+    choose "¿Montar K-Radar aquí? (servidor del radar de amigos y su app de Android: docs/RADAR.md)" "Sí" "No"
+    if [ "$choice" = 1 ]; then RADAR=yes; else RADAR=no; fi
+    set_conf RADAR "$RADAR"
+fi
+if [ "$RADAR" = yes ]; then
+    if [ "${RADAR_GPS:-}" != yes ] && [ "${RADAR_GPS:-}" != no ]; then
+        interactive "Falta RADAR_GPS en $CONF (yes o no)"
+        radar_say
+        choose "¿Un GPS TK-Star (el del coche) en K-Radar? (lo ves como una persona más y avisa si se mueve sin ti)" "Sí" "No"
+        if [ "$choice" = 1 ]; then RADAR_GPS=yes; else RADAR_GPS=no; fi
+        set_conf RADAR_GPS "$RADAR_GPS"
+    fi
+    if [ "$RADAR_GPS" = yes ]; then
+        KEEP_CASE=1
+        if ! kradar_conf_has TKSTAR_USER; then
+            interactive "Falta el usuario del GPS TK-Star"
+            radar_say
+            ask "Usuario del GPS en la app TKSTAR (el número o IMEI del dispositivo)" "" '^[^ ]+$' "Sin espacios"
+            tk_user=$answer
+        fi
+        if ! kradar_conf_has TKSTAR_PASS; then
+            interactive "Falta la contraseña del GPS TK-Star"
+            radar_say
+            ask_secret "Contraseña del GPS en la app TKSTAR"
+            tk_pass=$answer
+        fi
+        KEEP_CASE=
+    fi
 fi
 
 [ -z "$asked" ] || say "Ya está todo: instalo sin preguntar nada más"
@@ -1207,7 +1247,7 @@ fi
 
 if [ "${RADAR:-no}" = yes ]; then
     say "K-Radar"
-    # -- The program is in its own repo (K-Radar): its server/desplegar.ps1 puts it in /opt/k-radar from the PC and
+    # -- The program is in radar/: radar/server/desplegar.ps1 puts it in /opt/k-radar from the PC and
     # -- installs its Python packages there with uv. Here only what it needs around it.
     apk add -q uv
     system_user kradar /var/lib/k-radar
@@ -1218,7 +1258,7 @@ if [ "${RADAR:-no}" = yes ]; then
     if [ ! -f /etc/k-radar/k-radar.conf ]; then
         tmp=$(mktemp)
         cat > "$tmp" <<EOF
-# Written by install.sh: K-Radar's settings (KRADAR_* in server/k_radar/config.py of K-Radar). Not in git.
+# Written by install.sh: K-Radar's settings (KRADAR_* in radar/server/k_radar/config.py). Not in git.
 # The secret to register the first phone (later ones come in with an invite from the app).
 KRADAR_REGISTER_SECRET=$(openssl rand -hex 12)
 EOF
@@ -1259,6 +1299,16 @@ EOF
 KRADAR_TELEGRAM_CMD="doas -n /usr/local/sbin/projectai-telegram"
 EOF
     fi
+    # -- The car's TK-Star GPS (RADAR_GPS=yes): what was asked at the start goes to k-radar.conf; the owner is the first
+    # -- registered user (id 1) unless KRADAR_TKSTAR_OWNER is changed there by hand.
+    if [ "${RADAR_GPS:-no}" = yes ]; then
+        for kv in "TKSTAR_USER=$tk_user" "TKSTAR_PASS=$tk_pass"; do
+            [ -n "${kv#*=}" ] || continue
+            sed -i "/^KRADAR_${kv%%=*}=/d" /etc/k-radar/k-radar.conf
+            printf 'KRADAR_%s\n' "$kv" >> /etc/k-radar/k-radar.conf
+        done
+        kradar_conf_has TKSTAR_OWNER || echo 'KRADAR_TKSTAR_OWNER=1' >> /etc/k-radar/k-radar.conf
+    fi
     # -- https://radar.<domain>/app: the app's download page (the APK and version.json: K-Radar's app/compilar.ps1 -Publicar)
     install -m 644 config/k-radar/index.html config/k-radar/icon.svg /var/www/k-radar/
     install -m 755 openrc/k-radar /etc/init.d/k-radar
@@ -1267,7 +1317,7 @@ EOF
         rc-service k-radar restart >/dev/null || die "No arranca K-Radar (mira /var/log/k-radar.log)"
         ok "K-Radar en marcha: https://radar.$DOMAIN (datos en /var/lib/k-radar)"
     else
-        warn "Falta el programa de K-Radar: súbelo desde el PC con server/desplegar.ps1 (repo K-Radar)"
+        warn "Falta el programa de K-Radar: súbelo desde el PC con radar/server/desplegar.ps1"
     fi
 elif rc-update show default 2>/dev/null | grep -qw k-radar; then
     # -- Off: the services stop; their data stays in /var/lib/k-radar and /var/lib/ntfy.

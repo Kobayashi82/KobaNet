@@ -51,7 +51,6 @@ class Fix:
 class TkStar:
     """A logged-in session with the TK-Star servers (it logs in again when the key stops working)."""
 
-    APP_KEY = "7DU2DJFDR8321"  # the app's own key, for Login
 
     def __init__(self, user: str, password: str):
         self.user, self.password = user, password
@@ -85,7 +84,7 @@ class TkStar:
         self.endpoint = self._http(config.TKSTAR_URL).strip().splitlines()[0].strip()
         # -- LoginType 1: by device (IMEI or its number) and its password; GMT 0:00 so times come in UTC
         res = self._soap("Login", {"Name": self.user, "Pass": self.password, "LoginType": "1", "GMT": "0:00",
-                                   "LoginAPP": "TKSTAR2", "Key": self.APP_KEY})
+                                   "LoginAPP": "TKSTAR2", "Key": config.TKSTAR_APP_KEY})
         if str(res.get("state")) != "0" or "deviceInfo" not in res:
             raise RuntimeError(f"login refused (state {res.get('state')})")
         info = res["deviceInfo"]
@@ -360,7 +359,7 @@ def run_forever(stop: threading.Event) -> None:
 
 def start() -> threading.Event | None:
     """Starts the poller if the server has a tracker configured. Returns what stops it."""
-    if not (config.TKSTAR_USER and config.TKSTAR_PASS and config.TKSTAR_OWNER):
+    if not (config.TKSTAR_USER and config.TKSTAR_PASS and config.TKSTAR_APP_KEY and config.TKSTAR_OWNER):
         return None
     logging.basicConfig(format="%(asctime)s %(name)s %(message)s", level=logging.WARNING)
     stop = threading.Event()

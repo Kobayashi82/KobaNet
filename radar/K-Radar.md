@@ -31,7 +31,8 @@ App Android + servidor propio para ver a tus amigos emparejados en un **radar**
   Dominio `kobayashi82.net`, con HSTS e `includeSubDomains`, así que todo debe ir por HTTPS.
 - **El VPS debe estar encendido 24/7** para que esto funcione.
 - Móvil de pruebas principal: Poco F2 Pro (MIUI / HyperOS, Android). Tiene GMS. **No tiene UWB.**
-- Repo en mi Gitea: `gitea.kobayashi82.net/Kobayashi82/K-Radar`.
+- Vive en el repo de KobaNet, carpeta `radar/` (`gitea.kobayashi82.net/Kobayashi82/KobaNet`); hasta el 2026-12-11 tuvo
+  repo propio, K-Radar, cuyo historial está dentro.
 
 ---
 
@@ -494,9 +495,9 @@ dominio Caddy la quita). No hay lista de administradores en K-Radar: entra quien
 - Configuración (URLs, radios, intervalos) en un solo sitio, no repartida por el código.
 - Nada de dependencias pesadas en el servidor: tiene que ir holgado en 2 GB de RAM.
 - Se puede instalar, modificar y reiniciar en el VPS sin preguntar, pero todo cambio en el VPS
-  va también al repo de KobaNet (y a su `install.sh` si hace falta), y la copia de seguridad
+  va también a KobaNet (su `install.sh` si hace falta), y la copia de seguridad
   automática del VPS tiene que cubrir lo nuevo (base de datos, config, datos de ntfy).
-- Estructura del repo: `server/` (FastAPI), `app/` (Android) y `sim/` (simulador).
+- Estructura de `radar/`: `server/` (FastAPI), `app/` (Android) y `sim/` (simulador).
 - Esta especificación se ajusta durante el desarrollo: si una fase demuestra que algo no
   funciona como se pensó, se cambia aquí antes de seguir.
 
