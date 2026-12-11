@@ -36,7 +36,7 @@ const tiles = [
     desc: 'Películas y juegos', descEn: 'Films and games', url: `https://log.${env.DOMAIN}/`, embed: false,
   },
   env.RADAR === 'yes' && {
-    key: 'radar', name: 'K-Radar', icon: 'k-radar-icono.svg', image: '', category: '', group: '',
+    key: 'radar', name: 'K-Radar', icon: 'k-radar-icono.svg', image: 'k-radar-imagen.jpg', category: '', group: '',
     desc: 'Radar de amigos', descEn: 'Friends radar', url: `https://radar.${env.DOMAIN}/admin`, embed: true,
   },
 ].filter(Boolean)
