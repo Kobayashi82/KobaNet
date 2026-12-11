@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
-	<!-- K-Radar's icon (the same drawing as the app's launcher icon in K-Radar's app/) -->
+	<!-- K-Radar's icon (the same drawing as the app's launcher icon in radar/app/) -->
 	<defs>
 		<linearGradient id="sweep" x1="0" y1="0" x2="1" y2="1">
 			<stop offset="0" stop-color="#2ee6a6" stop-opacity="0"/>

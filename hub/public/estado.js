@@ -152,16 +152,28 @@ export async function loadStatus(api, force = false) {
   return last
 }
 
-/** 'ok', 'warn' or 'crit': the VPS (its problems, copies, disk) and Orange (how much of the month is gone, and running out before the reset). */
+/** 'ok', 'warn' or 'crit': the VPS (its problems, copies, disk). Orange doesn't count here: it has its own notice. */
 export function statusLevel(st) {
-  const levels = []
-  if (st?.vps?.data) levels.push(levelOfList(vpsIssues(st.vps.data)))
-  if (st?.orange?.data) {
-    const o = statsFrom(st.orange.data)
-    levels.push(orangeLevel(o))
-    if (forecast(o)?.runOut) levels.push('warn')
-  }
-  return levels.includes('crit') ? 'crit' : levels.includes('warn') ? 'warn' : 'ok'
+  return st?.vps?.data ? levelOfList(vpsIssues(st.vps.data)) : 'ok'
+}
+
+/**
+ * Orange's notice on the page, or null. Its «stage» only grows within a cycle: 1 going to run out before the reset or
+ * 70 % used, 2 at 80 %, 3 at 90 %, 4 nothing left. Closed, it comes back only at a higher stage (or the next cycle).
+ */
+export function orangeNotice(st, { t, lang }) {
+  T = t
+  LANG = lang
+  if (!st?.orange?.data) return null
+  const o = statsFrom(st.orange.data)
+  const f = forecast(o)
+  const stage = o.left <= 0 ? 4 : o.pct >= 90 ? 3 : o.pct >= 80 ? 2 : o.pct >= ORANGE_WARN || f?.runOut ? 1 : 0
+  if (!stage) return null
+  const text = stage === 4
+    ? T('Te has quedado sin datos de Orange hasta el {0}.', longDate(o.reset))
+    : T('Llevas el {0} % de los datos de Orange: quedan {1} hasta el {2}.', num(o.pct, 0), fmtGB(o.left, 0), longDate(o.reset)) +
+      (f?.runOut ? ' ' + T('A este ritmo ({0} al día) te quedas sin datos el {1}.', fmtGB(f.rate), longDate(f.runOut)) : '')
+  return { stage, cycle: o.reset, level: stage >= 3 ? 'crit' : 'warn', text }
 }
 
 // ── the panel ───────────────────────────────────────────────────────

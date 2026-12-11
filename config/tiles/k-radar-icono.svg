@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+	<!-- K-Radar's icon (the same drawing as the app's launcher icon in K-Radar's app/) -->
+	<defs>
+		<linearGradient id="sweep" x1="0" y1="0" x2="1" y2="1">
+			<stop offset="0" stop-color="#2ee6a6" stop-opacity="0"/>
+			<stop offset="1" stop-color="#2ee6a6" stop-opacity="0.55"/>
+		</linearGradient>
+	</defs>
+	<rect width="108" height="108" rx="24" fill="#0f1a1c"/>
+	<g fill="none" stroke="#2ee6a6" stroke-opacity="0.45" stroke-width="2.5">
+		<circle cx="54" cy="54" r="38"/>
+		<circle cx="54" cy="54" r="25"/>
+		<circle cx="54" cy="54" r="12"/>
+	</g>
+	<path d="M54 54 L54 16 A38 38 0 0 1 86.9 35 Z" fill="url(#sweep)"/>
+	<line x1="54" y1="54" x2="86.9" y2="35" stroke="#2ee6a6" stroke-width="3" stroke-linecap="round"/>
+	<circle cx="54" cy="54" r="4" fill="#2ee6a6"/>
+	<circle cx="71" cy="30" r="5.5" fill="#ffcf4a"/>
+</svg>

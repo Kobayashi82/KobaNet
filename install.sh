@@ -1444,6 +1444,12 @@ check_port() {
 check_port Authelia 9091 authelia.log
 check_port Caddy 443 caddy.log
 check_port "El hub" 4000 hub.log
+# -- The tiles of what this script installs (K-Log, K-Radar): each one only once, so one deleted from the page stays
+# -- deleted (scripts/default-tiles.mjs).
+if listening 4000 && { [ "$KLOG" = yes ] || [ "${RADAR:-no}" = yes ]; }; then
+    DOMAIN=$DOMAIN KLOG=$KLOG RADAR=${RADAR:-no} node scripts/default-tiles.mjs \
+        || warn "No se pudieron poner las tarjetas de K-Log / K-Radar (ponlas a mano desde la página)"
+fi
 wg show wg0 >/dev/null 2>&1 && ok "wg0 levantado: $(wg show wg0 peers | wc -l) peers" || warn "wg0 no está levantado"
 if [ "$MAIL" = yes ]; then
     for port in 25 587 993; do

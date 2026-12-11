@@ -597,3 +597,22 @@ button.kn-mach:hover, .kn-where:hover, .kn-ibtn:hover { background: rgba(255, 25
   background: #4ade80; box-shadow: 0 0 4px rgba(74, 222, 128, .6);
 }
 .kn-mach.at-away::after { background: #5b9dff; box-shadow: 0 0 4px rgba(91, 157, 255, .6); }
+
+/* ── Orange's notice: at the bottom, until it's closed (it comes back only when it gets worse) ── */
+.kn-notice {
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 12px; width: min(620px, calc(100% - 24px)); padding: 12px 12px 12px 14px;
+  background: var(--kn-panel-2); border: 1px solid var(--kn-line-2); border-left: 3px solid var(--c, var(--kn-amber));
+  border-radius: 14px; box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .6); animation: kn-notice-in .25s ease both;
+}
+.kn-notice.warn { --c: #fbbf24; }
+.kn-notice.crit { --c: #ef6b6b; }
+.kn-notice-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.kn-notice-ic svg { width: 18px; height: 18px; }
+.kn-notice-tx { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; color: var(--kn-text); }
+.kn-notice-tx b { margin-right: 6px; }
+.kn-notice .btn { flex: none; }
+.kn-notice-x { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--kn-dim, #8b96a5); cursor: pointer; }
+.kn-notice-x:hover { color: var(--kn-text); background: rgba(255, 255, 255, .06); }
+.kn-notice-x svg { width: 16px; height: 16px; }
+@keyframes kn-notice-in { from { opacity: 0; transform: translate(-50%, 10px); } }

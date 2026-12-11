@@ -1,7 +1,7 @@
 // KobaNet hub: the machines, waking the PC and the services Caddy routes. State arrives live (server-sent events).
 
 import { EN } from './i18n.js'
-import { loadStatus, statusLevel, statusPanel } from './estado.js'
+import { loadStatus, orangeNotice, statusLevel, statusPanel } from './estado.js'
 
 const $ = (s, root = document) => root.querySelector(s)
 
@@ -2836,8 +2836,36 @@ function gearLevel(level) {
   b.classList.toggle('st-crit', level === 'crit')
   b.title = level === 'ok' ? t('Ajustes') : `${t('Ajustes')} · ${t('Hay algo que mirar en Estado')}`
 }
+// -- Orange's data: a notice on the page that can be closed; closed, it only comes back when it gets worse (or in the
+// -- next cycle). What was closed is remembered on this device.
+const ORANGE_SEEN = 'kn-orange-seen'
+function orangeBanner(st) {
+  const n = orangeNotice(st, { t, lang })
+  let seen = null
+  try { seen = JSON.parse(localStorage.getItem(ORANGE_SEEN) || 'null') } catch { /* -- nothing closed yet */ }
+  const show = n && !(seen && seen.cycle === n.cycle && seen.stage >= n.stage)
+  let el = $('#orangeNotice')
+  if (!show) return void el?.remove()
+  if (!el) {
+    el = document.createElement('div')
+    el.id = 'orangeNotice'
+    el.setAttribute('role', 'status')
+    document.body.append(el)
+  }
+  el.className = `kn-notice ${n.level}`
+  el.innerHTML = `<span class="kn-notice-ic">${icon('alert')}</span><span class="kn-notice-tx"><b>Orange</b>${esc(n.text)}</span>
+    <button class="btn small" type="button" data-notice-see>${t('Ver')}</button>
+    <button class="kn-notice-x" type="button" data-notice-close aria-label="${t('Cerrar')}">${icon('x')}</button>`
+  const close = () => {
+    localStorage.setItem(ORANGE_SEEN, JSON.stringify({ cycle: n.cycle, stage: n.stage }))
+    el.remove()
+  }
+  $('[data-notice-close]', el).onclick = close
+  $('[data-notice-see]', el).onclick = () => { close(); settingsSheet('status') }
+}
+
 function watchStatus() {
-  const check = () => loadStatus(api, true).then((st) => gearLevel(statusLevel(st)), () => undefined)
+  const check = () => loadStatus(api, true).then((st) => { gearLevel(statusLevel(st)); orangeBanner(st) }, () => undefined)
   check()
   setInterval(() => document.visibilityState === 'visible' && check(), 5 * 60000)
 }
