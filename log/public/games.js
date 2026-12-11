@@ -3,7 +3,7 @@
 let games = [], platformNames = {}
 const STATUS = { playing: ['Playing', '#5aa9ff'], done: ['Completed', '#5fd38d'], endless: ['Retired', '#b99cff'], shelved: ['Shelved', '#f5b324'], dropped: ['Abandoned', '#ff7b7b'], played: ['Played', '#b8b3aa'], backlog: ['Backlog', '#4fd0d0'], wish: ['Wishlist', '#ff9ecb'] }
 const RESULTS = ['playing', 'done', 'endless', 'shelved', 'dropped', 'played']
-const GSORTS = [['added', 'Recently added'], ['last', 'Recently played'], ['name', 'Title'], ['releaseDate', 'Release date'], ['rating', 'My rating'], ['igdbRating', 'IGDB rating'], ['hours', 'Hours']]
+const GSORTS = [['last', 'Recently played'], ['name', 'Title'], ['releaseDate', 'Release date'], ['rating', 'My rating'], ['igdbRating', 'IGDB rating'], ['hours', 'Hours']]
 const cover = (g, size = 't_cover_big') => (g.cover ? `img/${size}/${g.cover}.jpg` : '')
 const plat = (id) => platformNames[id] ?? `Platform ${id}`
 const dot = (s) => `<i class="dot" style="background:${STATUS[s][1]}"></i>`
@@ -16,7 +16,10 @@ async function loadGames() {
 	games = r.games
 	for (const g of games) {
 		g.hours = g.plays.reduce((n, p) => n + (p.hours ?? 0), 0) || null
-		g.last = g.plays.map((p) => p.finished ?? p.started).filter(Boolean).sort().at(-1) ?? ''
+		// -- La última partida con fecha; si no hay ninguna (las de Backloggd vienen sin fechas), el día que se apuntó.
+		g.played = g.plays.map((p) => p.finished ?? p.started).filter(Boolean).sort().at(-1) ?? ''
+		g.last = g.played || (g.addedAt ?? '').slice(0, 10)
+		g.lastKey = g.last + '|' + (g.addedAt ?? '')
 		g.plats = [...new Set(g.plays.flatMap((p) => [p.platform, p.playedOn]).filter(Boolean))]
 		g.text = searchText([g.name, g.year, ...g.companies, ...g.plats.map(plat)])
 	}
@@ -25,7 +28,7 @@ async function loadGames() {
 }
 
 // ── lista ──
-const gameValue = (g) => (S.gsort === 'added' ? g.addedAt : S.gsort === 'last' ? g.last : g[S.gsort])
+const gameValue = (g) => (S.gsort === 'last' ? g.lastKey : g[S.gsort])
 function gameList() {
 	const q = finds($('q').value)
 	return games.filter((g) => (!S.gtab || g.status === S.gtab) && q(g.text) && (F.genres ?? []).every((x) => g.genres.includes(x)) &&
@@ -47,9 +50,9 @@ function drawGameFilters() {
 		sel('full', '100%', [['yes']], () => 'Only 100%') + pair('year', 'Release year', 1) + pair('mine', 'My rating (stars)', 0.5) + pair('igdb', 'IGDB rating (0–100)', 1) + pair('h', 'Hours', 1)
 }
 function gameCard(g) {
-	// -- Como las películas: nota de IGDB y año en la portada; debajo el estado (o, ordenando por última partida, su fecha) y mi nota.
+	// -- Como las películas: nota de IGDB y año en la portada; debajo el estado (o, ordenando por fecha, la de la última partida o la de alta) y mi nota.
 	const w = S.show, st = STATUS[g.status], when = S.gsort === 'last' && g.last ? fday(g.last) : ''
-	return `<button class="c" data-g="${g.igdb}" aria-label="${E(g.name)}"><div class="im">${gcover(g)}${w.imdb && g.igdbRating ? `<span class="imdb igdb" title="IGDB rating"><i>IGDB</i>${num(g.igdbRating / 10)}</span>` : ''}${w.year && g.year ? `<span class="pyr" title="Year">${g.year}</span>` : ''}<i class="sdot" title="${st[0]}" style="background:${st[1]}"></i></div>${w.title ? `<div class="t">${E(g.name)}</div>` : ''}<div class="s"><span${when ? ' title="Last played"' : ''}>${when || st[0]}</span>${w.mine && g.rating ? `<span class="st">★${String(g.rating)}</span>` : ''}</div></button>`
+	return `<button class="c" data-g="${g.igdb}" aria-label="${E(g.name)}"><div class="im">${gcover(g)}${w.imdb && g.igdbRating ? `<span class="imdb igdb" title="IGDB rating"><i>IGDB</i>${num(g.igdbRating / 10)}</span>` : ''}${w.year && g.year ? `<span class="pyr" title="Year">${g.year}</span>` : ''}<i class="sdot" title="${st[0]}" style="background:${st[1]}"></i></div>${w.title ? `<div class="t">${E(g.name)}</div>` : ''}<div class="s"><span${when ? ` title="${g.played ? 'Last played' : 'Added'}"` : ''}>${when || st[0]}</span>${w.mine && g.rating ? `<span class="st">★${String(g.rating)}</span>` : ''}</div></button>`
 }
 function gameDiary(L) {
 	const ev = L.flatMap((g) => g.plays.filter((p) => p.finished || p.started).map((p) => ({ g, p, day: p.finished ?? p.started })))
@@ -105,12 +108,14 @@ function gameDetail(g) {
 	<h3>Status</h3><div class="chips">${Object.entries(STATUS).map(([k, v]) => `<button class="chip${g.status === k ? ' on' : ''}" aria-pressed="${g.status === k}" data-status="${k}">${dot(k)}${v[0]}</button>`).join('')}</div>
 	<h3 class="mine">My rating</h3><span data-stars></span>
 	<h3>Playthroughs</h3>${g.plays.length ? g.plays.map((p) => `<div class="lg"><span class="w">${dot(p.result)} ${STATUS[p.result][0]}${p.full ? ' · 100%' : ''} <small>${E(playText(p))}</small></span><button class="link" data-pedit="${p.uid}">Edit</button>${g.plays.length > 1 ? `<button class="link danger" data-pdel="${p.uid}">Delete</button>` : ''}</div>`).join('') : '<p class="n">None yet.</p>'}
+	<h3>Added</h3><input type="date" data-added required max="${today()}" value="${E((g.addedAt ?? '').slice(0, 10))}" aria-label="Date added">
 	<h3 class="priv">Notes</h3><textarea data-note rows="3" maxlength="20000" placeholder="Anything you want to note" aria-label="Notes">${E(g.note)}</textarea>
 	<div class="acts"><button class="primary" data-play>Add playthrough</button>${g.slug ? `<a class="ghost" style="color:inherit;text-decoration:none" target="_blank" rel="noreferrer" href="https://www.igdb.com/games/${E(g.slug)}">IGDB</a>` : ''}<button class="ghost" data-gchange>Change game</button><button class="ghost danger" data-gremove>Remove game</button></div></div></div>`
 	const stars = starInput(g.rating)
 	stars.classList.add('mine')
 	d.querySelector('[data-stars]').replaceWith(stars)
 	stars.addEventListener('click', (e) => { if (e.target.closest('button')) run(async () => { await api('PATCH', 'games/' + g.igdb, { rating: stars.value }); await loadGames() }) })
+	d.querySelector('[data-added]').onchange = (e) => { if (e.target.value) run(async () => { await api('PATCH', 'games/' + g.igdb, { addedAt: e.target.value }); toast('Date saved'); await loadGames() }) }
 	d.querySelector('[data-note]').onchange = (e) => run(async () => { await api('PATCH', 'games/' + g.igdb, { note: e.target.value }); toast('Notes saved'); await loadGames() })
 	if (!d.open) d.showModal()
 }

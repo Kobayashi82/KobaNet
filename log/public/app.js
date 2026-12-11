@@ -14,7 +14,9 @@ const SOURCES = { letterboxd: 'Letterboxd', player: 'K-Movies', manual: 'K-Movie
 // ── estado (lo de la vista se recuerda en este navegador) ──
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem('klog') ?? '{}') } catch { /* sin recuerdos */ }
-const S = { kind: 'movies', tab: 'seen', gtab: '', sort: 'date', desc: true, gsort: 'added', gdesc: true, ...saved }
+const S = { kind: 'movies', tab: 'seen', gtab: '', sort: 'date', desc: true, gsort: 'last', gdesc: true, ...saved }
+// -- «Recently added» se juntó con «Recently played» (usa la fecha de alta si no hay partidas con fecha).
+if (S.gsort === 'added') S.gsort = 'last'
 // -- Películas y juegos van cada uno por su lado: vista (cuadrícula/diario/stats), tamaños y lo que enseñan los pósters.
 // -- Lo guardado cuando eran comunes sirve de punto de partida para los dos.
 const per = () => ({ view: saved.view ?? 'grid', sizes: { grid: 4, diary: 4, ...saved.sizes }, show: { imdb: true, tmdb: false, title: true, year: true, runtime: false, mine: true, ...saved.show } })

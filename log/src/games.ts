@@ -74,9 +74,12 @@ CREATE INDEX IF NOT EXISTS plays_igdb ON plays(igdb);`)
     }
     edit(igdb: number, c: any): void {
         const g = this.#row(igdb)
-        this.s.db.prepare('UPDATE games SET status=?, rating=?, note=?, rev=?, updated_at=? WHERE igdb=?').run(
+        // -- La fecha de alta llega como día; si es el mismo, se queda la hora que tenía (ordena los del mismo día).
+        const added = c.addedAt === undefined ? g.added_at : checkDay(c.addedAt) === g.added_at.slice(0, 10) ? g.added_at : c.addedAt + 'T12:00:00.000Z'
+        if (added.slice(0, 10) > now().slice(0, 10)) throw new InputError('The date is in the future')
+        this.s.db.prepare('UPDATE games SET status=?, rating=?, note=?, added_at=?, rev=?, updated_at=? WHERE igdb=?').run(
             c.status === undefined ? g.status : checkStatus(c.status), c.rating === undefined ? g.rating : checkRating(c.rating),
-            c.note === undefined ? g.note : text(c.note, 20000), this.s.rev(), now(), igdb)
+            c.note === undefined ? g.note : text(c.note, 20000), added, this.s.rev(), now(), igdb)
     }
     setDeleted(igdb: number, deleted: boolean): void {
         this.#row(igdb)

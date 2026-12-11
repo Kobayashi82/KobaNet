@@ -172,3 +172,13 @@ test('cambiar un juego por otro: partidas al bueno, el malo se quita; deshacer l
     assert.deepEqual(l.map((g) => [g.igdb, g.status, g.plays.length]), [[3, 'backlog', 1]])
     assert.throws(() => G.change(3, game(3, 'Otro')), InputError)
 })
+test('la fecha de alta de un juego se cambia; el mismo día conserva la hora; no en el futuro', () => {
+    const s = new Store(':memory:'), G = s.games
+    G.add({ igdb: 1, name: 'Uno' } as any, 'done', null, '2024-03-05T08:30:00.000Z')
+    G.edit(1, { addedAt: '2024-03-05' })
+    assert.equal(G.list().games[0].addedAt, '2024-03-05T08:30:00.000Z')
+    G.edit(1, { addedAt: '2023-01-02' })
+    assert.equal(G.list().games[0].addedAt, '2023-01-02T12:00:00.000Z')
+    assert.throws(() => G.edit(1, { addedAt: '2999-01-01' }), InputError)
+    assert.throws(() => G.edit(1, { addedAt: 'ayer' }), InputError)
+})
