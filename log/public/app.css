@@ -82,6 +82,12 @@ input[type=range] { accent-color: var(--ac); }
 .pyr { position: absolute; right: 6px; top: 6px; padding: 1px 7px; border-radius: 99px; background: #000000b3; backdrop-filter: blur(6px); color: #e9e5dd; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* -- Con pósters pequeños, las etiquetas y la última fila encogen con el póster para que quepan. */
 .imdb, .pyr { font-size: clamp(9px, 8.5cqi, 12px); padding: 1px clamp(4px, 4.5cqi, 7px); }
+/* -- Con ratón, la nota y el año solo al pasar por encima (o con el foco del teclado); en pantallas táctiles siempre.
+   -- Ordenando por esa nota o por fecha de estreno, siempre: es el dato por el que se ordena. */
+@media (hover: hover) {
+    .grid:not(.tags-on) .imdb, .grid:not(.tags-on) .pyr { opacity: 0; transition: opacity .15s; }
+    .grid:not(.tags-on) .c:hover :is(.imdb, .pyr), .grid:not(.tags-on) .c:focus-visible :is(.imdb, .pyr) { opacity: 1; }
+}
 .imdb i { display: none; }
 .t { font-size: 14px; font-weight: 550; margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s { font-size: clamp(9px, 10.5cqi, 13px); color: var(--fa); display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; min-height: 20px; }

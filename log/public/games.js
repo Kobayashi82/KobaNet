@@ -87,7 +87,7 @@ function drawGames() {
 	$('count').textContent = `${L.length} ${L.length === 1 ? 'game' : 'games'}`
 	$('sort').hidden = $('dir').hidden = S.view !== 'grid'
 	$('out').innerHTML = !L.length ? `<p class="empty">${n || $('q').value || S.gtab ? (n || S.gtab ? 'No games match those filters.' : `No games match “${E($('q').value.trim())}”.`) + lookOut('IGDB') : 'No games yet. Add them with + or import them from Backloggd in Settings.'}</p>`
-		: S.view === 'grid' ? `<div class="grid">${L.map(gameCard).join('')}</div>` : S.view === 'diary' ? gameDiary(L) : gameStats(L)
+		: S.view === 'grid' ? `<div class="grid${['igdbRating', 'releaseDate'].includes(S.gsort) ? ' tags-on' : ''}">${L.map(gameCard).join('')}</div>` : S.view === 'diary' ? gameDiary(L) : gameStats(L)
 }
 $('notice').onclick = (e) => { if (e.target.closest('[data-settings]')) openSettings() }
 

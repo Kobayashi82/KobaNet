@@ -169,7 +169,7 @@ function drawMovies() {
 	$('count').textContent = `${L.length} ${L.length === 1 ? 'movie' : 'movies'}`
 	$('sort').hidden = $('dir').hidden = S.view !== 'grid'
 	$('out').innerHTML = !L.length ? `<p class="empty">${n || $('q').value ? (n ? 'No movies match those filters.' : `No movies match “${E($('q').value.trim())}”.`) + lookOut('TMDB') : S.tab === 'pending' ? 'Your watchlist is empty. Use + to add movies you want to see.' : 'No movies yet.'}</p>`
-		: S.view === 'grid' ? `<div class="grid">${L.map(card).join('')}</div>` : S.view === 'diary' ? diary(L) : stats(L)
+		: S.view === 'grid' ? `<div class="grid${['imdbRating', 'releaseDate'].includes(S.sort) ? ' tags-on' : ''}">${L.map(card).join('')}</div>` : S.view === 'diary' ? diary(L) : stats(L)
 	size()
 }
 
