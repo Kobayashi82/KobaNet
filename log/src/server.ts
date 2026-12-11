@@ -280,7 +280,9 @@ function sendImage(res: http.ServerResponse, b: Buffer, file: string, scope: str
 }
 async function sendFile(req: http.IncomingMessage, res: http.ServerResponse, f: [string, string], extra: Record<string, string> = {}) {
     const b = await readFile(join(root, 'public', f[0])), tag = `"${createHash('sha1').update(b).digest('hex')}"`
-    if (req.headers['if-none-match'] === tag) return void res.writeHead(304).end()
+    // -- The 304 carries the same headers: a cache keeps the ones it stored otherwise (an old CSP, say, from before
+    // -- KobaNet could frame K-Log, and the app's WebView kept blocking it).
+    if (req.headers['if-none-match'] === tag) return void res.writeHead(304, { ...HEADERS, ...extra, 'cache-control': 'no-cache', etag: tag }).end()
     res.writeHead(200, { ...HEADERS, ...extra, 'content-type': f[1], 'cache-control': 'no-cache', etag: tag }).end(b)
 }
 const IMG = /^\/img\/(w92|w154|w342|w780|t_cover_small|t_cover_big|t_720p)\/([A-Za-z0-9_-]+\.(?:jpg|png))$/
