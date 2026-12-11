@@ -57,6 +57,7 @@ Los que se llaman `projectai-…` son nuestros; el nombre viene de cuando el pro
 | Defensa: **fail2ban** (banea IPs que fallan contraseñas) | `fail2ban` | — | root | — |
 | Tareas programadas | `crond` | — | root | — |
 | Memoria: **earlyoom** (cierra lo más gordo antes de que se cuelgue todo) | `earlyoom` | — | root | — |
+| Reloj: **ntpd** (mantiene el reloj en hora: Authelia no arranca si va desfasado) | `ntpd` | — | root | — |
 
 Cada servicio corre con **su propio usuario**: si uno tuviera un fallo de seguridad, solo podría tocar lo suyo.
 

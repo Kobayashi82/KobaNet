@@ -578,6 +578,12 @@ EOF
 rc-update add earlyoom default >/dev/null 2>&1 || true
 rc-service -q earlyoom restart >/dev/null 2>&1 || rc-service -q earlyoom start
 
+# -- The clock: busybox ntpd (in the base system) keeps it in time. Authelia refuses to start with the clock a few
+# -- seconds off, and without Authelia every service behind it gives 502: it happened after the nightly upgrade's
+# -- reboot on 2026-12-12, with ntpd not enabled.
+rc-update add ntpd default >/dev/null 2>&1 || true
+rc-service -q ntpd start >/dev/null 2>&1 || true
+
 install -D -m 755 config/wireguard/nat.sh /usr/local/sbin/projectai-nat
 install -d -m 700 /etc/wireguard /etc/wireguard/peers
 wgconf=/etc/wireguard/wg0.conf
