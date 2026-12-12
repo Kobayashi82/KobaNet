@@ -46,6 +46,15 @@ for svc in $services; do
     fi
 done
 
+# -- «Started» isn't enough: supervise-daemon says so while it restarts a service that dies every few seconds. On
+# -- 2026-12-12 Authelia died at every start (clock off) for 15 minutes and KobaNet gave 502 with all «started».
+# -- Without Authelia or the hub, KobaNet is down: they must answer, with a second try after 20 s (a restart).
+answers() { curl -fsS -m 5 -o /dev/null "$1" 2>/dev/null || { sleep 20; curl -fsS -m 5 -o /dev/null "$1" 2>/dev/null; }; }
+answers http://127.0.0.1:9091/api/health ||
+    add "Authelia (el login) no responde aunque figura arrancado: KobaNet da 502 (doas tail /var/log/projectai/authelia.log)"
+answers http://127.0.0.1:4000/ ||
+    add "El hub de KobaNet no responde aunque figura arrancado (doas tail /var/log/projectai/hub.log)"
+
 # -- Free space: the VPS's disk (everything stops when it's full) and FileBrowser's.
 use=$(df -P / | awk 'NR == 2 { sub("%", "", $5); print $5 }')
 [ "${use:-0}" -lt 90 ] || add "El disco del VPS está al $use% ($(df -Ph / | awk 'NR == 2 { print $4 }') libres): si se llena, se para todo"

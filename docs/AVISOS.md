@@ -9,6 +9,8 @@ El VPS te avisa por correo (y, si quieres, por Telegram) cuando algo falla, y se
   sigue igual, no repite el aviso.
 - **Un servicio parado lo intenta arrancar** antes de avisarte. Si arranca, te llega «Servicio rearrancado»; si no,
   «Problema en el VPS».
+- **Authelia (el login) y el hub tienen que responder**, no basta con que figuren arrancados: si no contestan, te
+  llega «Problema en el VPS», porque sin ellos KobaNet da 502.
 - **Cada vez que el VPS arranca** te llega «VPS reiniciado» con el estado de los servicios. Si el reinicio no lo
   pediste tú ni la actualización, dice «sin pedirlo» (por ejemplo, mantenimiento de Clouding).
 - **Si la copia de la noche falla**, también te avisa.
