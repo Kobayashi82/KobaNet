@@ -1,0 +1,59 @@
+#!/bin/bash
+# claude-remoto: un chat de Claude en la Raspberry para manejarlo desde el móvil (Remote Control).
+# Plan de emergencia para cuando el VPS o el PC no están. Se abre a mano y se cierra al acabar (1 GB de RAM).
+# La guía que lee Claude está en ~/emergencia/CLAUDE.md
+CLAUDE="$HOME/.local/bin/claude"
+CARPETA="$HOME/emergencia"
+SESION=claude-remoto
+
+hay() { tmux has-session -t "=$SESION" 2>/dev/null; }
+memoria() { free -m | awk '/^Mem:/ { m = $7 } /^Swap:/ { s = $3 } END { printf "Memoria: %d MB disponibles, %d MB de swap en uso\n", m, s }'; }
+
+case "${1:-abrir}" in
+abrir)
+    if ! "$CLAUDE" auth status >/dev/null 2>&1; then
+        echo "No hay sesión iniciada en Claude. Ejecuta: claude-remoto cuenta"
+        exit 1
+    fi
+    if hay; then
+        echo "Ya estaba abierto."
+    else
+        # Una conexión cerrada de golpe tarda unos minutos en caducar: se reintenta hasta que entra.
+        tmux new-session -d -s "$SESION" -c "$CARPETA" \
+            "while :; do '$CLAUDE' remote-control --name Raspberry --spawn same-dir --capacity 1; echo; echo 'Cerrado. Se vuelve a abrir en 30 s (claude-remoto cerrar para pararlo)'; sleep 30; done"
+        echo "Abriendo. En un minuto sale en la app de Claude como «Raspberry»."
+    fi
+    echo "Ya puedes cerrar esta consola. Al acabar: claude-remoto cerrar"
+    ;;
+ver)
+    hay && exec tmux attach -t "=$SESION"
+    echo "Está cerrado."
+    ;;
+estado)
+    if hay; then echo "Abierto."; tmux capture-pane -p -t "=$SESION:" | grep -v '^\s*$' | tail -8; else echo "Cerrado."; fi
+    memoria
+    ;;
+cerrar)
+    if hay; then
+        # Ctrl+C primero, para que Claude se despida y no haya que esperar al volver a abrir.
+        tmux send-keys -t "=$SESION:" C-c
+        sleep 4
+        tmux kill-session -t "=$SESION" 2>/dev/null
+        echo "Cerrado."
+    else
+        echo "Ya estaba cerrado."
+    fi
+    ;;
+cuenta)
+    hay && "$0" cerrar
+    "$CLAUDE" auth login
+    ;;
+*)
+    echo "Uso: claude-remoto [abrir | estado | ver | cerrar | cuenta]"
+    echo "  abrir    abre el chat (es lo que hace sin nada detrás)"
+    echo "  estado   si está abierto, y la memoria libre"
+    echo "  ver      enseña la pantalla de Claude (salir sin cerrar: Ctrl+B y luego D)"
+    echo "  cerrar   lo cierra"
+    echo "  cuenta   iniciar sesión o cambiar de cuenta de Claude"
+    ;;
+esac

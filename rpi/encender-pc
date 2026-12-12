@@ -1,0 +1,18 @@
+#!/bin/bash
+# encender-pc: enciende el PC desde la propia Raspberry, sin pasar por el VPS ni el túnel. Usa el código y los datos de
+# k-wake (/opt/k-wake/k-wake.py, /etc/k-wake.env). Con --prueba solo dice si el PC está encendido.
+sudo bash -c 'set -a; . /etc/k-wake.env; exec python3 - "$1"' _ "${1:-}" <<'EOF'
+import importlib.util
+import sys
+
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("kwake", "/opt/k-wake/k-wake.py")
+k = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(k)
+if any(k.tcp_open(k.PC_LAN_IP, p) for p in k.PC_PORTS):
+    print("El PC ya está encendido.")
+elif sys.argv[1] == "--prueba":
+    print("El PC está apagado.")
+else:
+    print(f"Enviado ({k.send_wake()} paquetes). Tarda uno o dos minutos.")
+EOF

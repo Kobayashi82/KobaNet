@@ -106,3 +106,34 @@ sudo systemctl status router-vps                             # el router para el
 ```
 
 Desde fuera de casa, al SSH de la Raspberry se entra por el puerto `2023` del VPS.
+
+## Claude de emergencia
+
+Para cuando el VPS se cae o el PC está apagado: un chat de Claude en la Raspberry, que se maneja desde la app del móvil
+(Remote Control). Se entra con **Raspberry Pi Connect**, que no depende del VPS. Si lo que falla es el internet de casa, no sirve.
+
+| En la consola de la Raspberry | |
+|---|---|
+| `claude-remoto` | Lo abre. En la app sale como «Raspberry», y ya se puede cerrar la consola |
+| `claude-remoto cerrar` | Lo cierra, al acabar |
+| `claude-remoto estado` | Si está abierto, y la memoria libre |
+| `claude-remoto cuenta` | Iniciar sesión o cambiar de cuenta de Claude |
+| `encender-pc` | Enciende el PC sin pasar por el VPS |
+
+La cuenta de Claude tiene que ser la misma que en la app del móvil.
+
+**Instalarlo** (Raspberry Pi OS de 64 bits, con k-wake ya puesto; en una Pi 3 B+ de 1 GB quedan unos 600 MB disponibles con el
+chat abierto):
+
+```sh
+sudo apt update && sudo apt install tmux
+curl -fsSL https://claude.ai/install.sh | bash
+sudo install -m 755 rpi/claude-remoto rpi/encender-pc /usr/local/bin/
+mkdir -p ~/emergencia
+claude-remoto cuenta
+claude-remoto && claude-remoto ver
+```
+
+La primera vez pregunta si confía en la carpeta y si activa el Remote Control: `y` a las dos, y se sale con Ctrl+B y luego D.
+En `~/emergencia/CLAUDE.md` va lo que Claude tiene que saber: cómo entrar al VPS y al PC por SSH y qué mirar si algo falla.
+La Raspberry necesita en `~/.ssh/config` la entrada `VPS`, con su clave.
