@@ -18,8 +18,8 @@
 //   in each mirror. Without it, git's stored credential for github.com is used; with neither, GitHub is skipped.
 // GITHUB_ORGS: "org=org2", the GitHub organization for each one at home. GitHub can't create organizations through
 //   the API: make them on the web (github.com/organizations/plan) first, or their repos are skipped.
-// GITHUB_DELAY: seconds to wait after each new GitHub repo (default 120), so the account doesn't create dozens of
-//   repos in a burst. Repos that already have their GitHub mirror don't wait.
+// GITHUB_DELAY: minimum seconds between new GitHub repos (default 0). Set it (120, say) to mirror dozens of new repos
+//   in one go, so the account doesn't create them in a burst. Repos that already have their GitHub mirror don't wait.
 // HOME_TOKEN (Gitea at home): write:repository and read:user. Optional: without it, git's stored credential for
 //   HOME_URL is used.
 // HOME_URL (default http://localhost:3000), VPS_URL (default https://gitea.<DOMAIN>, from DOMAIN), VPS_USER (default
@@ -50,7 +50,7 @@ const groupMap = pairs(process.env.GITLAB_GROUPS);
 const ghOrgMap = pairs(process.env.GITHUB_ORGS);
 const GITHUB = 'https://github.com';
 const GH_API = 'https://api.github.com';
-const ghDelay = Number(process.env.GITHUB_DELAY ?? 120) * 1000;
+const ghDelay = Number(process.env.GITHUB_DELAY ?? 0) * 1000;
 
 function stored(url) {
   const u = new URL(url);
@@ -257,19 +257,27 @@ for (const repo of repos) {
     }
     const added = await mirror(name, `${GITHUB}/${p.body.full_name}.git`, ghUser, ghToken, 'GitHub');
     if (added || isNew) {
-      // Spread the new repos out, and meanwhile let the first push arrive to fix the default branch. A new mirror
-      // doesn't always start on its own (it stays at "1970"): if GitHub is still empty after 20 s, ask for a sync.
-      console.log(`${name} → GitHub: esperando ${ghDelay / 1000} s…`);
-      const first = Math.min(20000, ghDelay);
-      await sleep(first);
+      // Wait for the first push to arrive (up to 20 s, and 60 s more after asking for a sync), to fix the default
+      // branch. A new mirror doesn't always start on its own (it stays at "1970"): then ask for a sync.
+      console.log(`${name} → GitHub: esperando a que llegue la primera copia…`);
+      const start = Date.now();
+      const arrived = async (ms) => {
+        for (const end = Date.now() + ms; Date.now() < end;) {
+          await sleep(4000);
+          if ((await gh('GET', `/repos/${p.body.full_name}/branches/${enc(repo.default_branch)}`)).status === 200) return true;
+        }
+        return false;
+      };
+      const there = await arrived(20000);
       // (only if the mirror really hasn't started: a sync on top of a running push collides, "reference already exists")
-      const mine = ((await home('GET', `/repos/${name}/push_mirrors`)).body || [])
+      const mine = !there && ((await home('GET', `/repos/${name}/push_mirrors`)).body || [])
         .find((m) => norm(m.remote_address) === norm(`${GITHUB}/${p.body.full_name}`));
       if (mine && mine.last_update?.startsWith('1970')) {
         const r = await home('POST', `/repos/${name}/push_mirrors-sync`);
         console.log(ok(r) ? `${name} → GitHub: no había empezado; sincronización pedida` : fail(`${name}: sincronizar`, r));
       }
-      await sleep(ghDelay - first);
+      if (!there) await arrived(60000);
+      await sleep(Math.max(0, ghDelay - (Date.now() - start)));
     }
     const now = (await gh('GET', `/repos/${p.body.full_name}`)).body;
     if (now.default_branch === repo.default_branch) continue;
