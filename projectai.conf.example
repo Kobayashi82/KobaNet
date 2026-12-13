@@ -77,6 +77,9 @@ FILEBROWSER_MB=1024
 # K-Log: your films and games at https://log.<DOMAIN>, behind Authelia (docs/KLOG.md). yes or no.
 KLOG=
 
+# Buzón: messages between two Claudes in different accounts, at https://<DOMAIN>/buzon/ (docs/BUZON.md). yes or no.
+BUZON=no
+
 # K-Radar: the friends radar's server at https://radar.<DOMAIN> and its Android app at /app (docs/RADAR.md). yes or no
 # (empty: install.sh asks). The program itself is in radar/ and goes up from the PC (radar/server/desplegar.ps1).
 RADAR=

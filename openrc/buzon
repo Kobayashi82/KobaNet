@@ -1,0 +1,28 @@
+#!/sbin/openrc-run
+# KobaNet: Buzón (messages between two Claudes in different accounts) at https://<DOMAIN>/buzon/. The page, behind
+# Authelia; /buzon/api/, with each side's token. Code in /opt/buzon (from buzon/ in this repo), data in /var/lib/buzon.
+# Installed as /etc/init.d/buzon by install.sh (docs/BUZON.md).
+
+name="buzon"
+description="Buzón (<domain>/buzon/)"
+supervisor=supervise-daemon
+command=/usr/bin/node
+command_args="--disable-warning=ExperimentalWarning /opt/buzon/server.mjs"
+command_user="buzon:buzon"
+directory=/opt/buzon
+output_log=/var/log/buzon.log
+error_log=/var/log/buzon.log
+respawn_delay=5
+respawn_max=0
+
+export NODE_ENV=production PORT=4050 BUZON_DATA=/var/lib/buzon
+
+depend() {
+	need net
+	after projectai-caddy
+}
+
+start_pre() {
+	checkpath -d -o buzon:buzon -m 0700 /var/lib/buzon
+	checkpath -f -o buzon:buzon -m 0640 /var/log/buzon.log
+}

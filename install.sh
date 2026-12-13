@@ -1249,6 +1249,30 @@ elif rc-update show default 2>/dev/null | grep -qw klog; then
     rc-update del klog default >/dev/null 2>&1 || true
 fi
 
+# ── Buzón ────────────────────────────────────────────────────────────
+
+if [ "${BUZON:-no}" = yes ]; then
+    say "Buzón"
+    system_user buzon /var/lib/buzon
+    rm -rf /opt/buzon.new
+    install -d -m 755 /opt/buzon.new
+    cp buzon/server.mjs buzon/buzon.mjs buzon/guia.md buzon/index.html /opt/buzon.new/
+    chown -R root:root /opt/buzon.new
+    chmod -R a+rX,go-w /opt/buzon.new
+    rm -rf /opt/buzon
+    mv /opt/buzon.new /opt/buzon
+    install -d -o buzon -g buzon -m 700 /var/lib/buzon
+    sed "s#^command=.*#command=$(command -v node)#" openrc/buzon > /etc/init.d/buzon
+    chmod 755 /etc/init.d/buzon
+    rc-update add buzon default >/dev/null 2>&1 || true
+    rc-service buzon restart >/dev/null || die "No arranca el Buzón (mira /var/log/buzon.log)"
+    ok "Buzón en el puerto 4050; su tarjeta se añade en KobaNet (docs/BUZON.md)"
+elif rc-update show default 2>/dev/null | grep -qw buzon; then
+    # -- Off: the service stops; its data stays in /var/lib/buzon.
+    rc-service -q buzon stop 2>/dev/null || true
+    rc-update del buzon default >/dev/null 2>&1 || true
+fi
+
 # ── K-Radar ──────────────────────────────────────────────────────────
 
 if [ "${RADAR:-no}" = yes ]; then
@@ -1479,6 +1503,9 @@ if [ "$FILEBROWSER" = yes ]; then
 fi
 if [ "$KLOG" = yes ]; then
     if listening 4030; then ok "K-Log escucha en el puerto 4030"; else warn "K-Log no escucha en el puerto 4030 (mira /var/log/klog.log)"; fi
+fi
+if [ "${BUZON:-no}" = yes ]; then
+    if listening 4050; then ok "El Buzón escucha en el puerto 4050"; else warn "El Buzón no escucha en el puerto 4050 (mira /var/log/buzon.log)"; fi
 fi
 if [ "${RADAR:-no}" = yes ]; then
     if listening 4020; then ok "K-Radar escucha en el puerto 4020"; else warn "K-Radar no escucha en el puerto 4020 (mira /var/log/k-radar.log)"; fi
