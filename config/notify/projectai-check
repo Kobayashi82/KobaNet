@@ -29,6 +29,7 @@ services="projectai-wg projectai-authelia projectai-caddy projectai-hub sshd fai
 [ "${FILEBROWSER:-}" = yes ] && services="$services filebrowser"
 [ "${KLOG:-}" = yes ] && services="$services klog"
 [ "${BUZON:-}" = yes ] && services="$services buzon"
+[ "${FITNESS_SHARE:-}" = yes ] && services="$services fitness-share"
 for svc in $services; do
     if rc-service -q "$svc" status 2>/dev/null; then
         svc_json="$svc_json{\"name\":\"$svc\",\"ok\":true},"

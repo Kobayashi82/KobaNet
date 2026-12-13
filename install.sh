@@ -688,6 +688,7 @@ if [ "$WEBMAIL" = yes ]; then drop="$drop -e /#.@nowebmail:begin/,/#.@nowebmail:
 [ "$VAULTWARDEN" = yes ] || drop="$drop -e /^#.@vault:begin/,/^#.@vault:end/d"
 [ "$FILEBROWSER" = yes ] || drop="$drop -e /^#.@drive:begin/,/^#.@drive:end/d"
 [ "$KLOG" = yes ] || drop="$drop -e /^#.@klog:begin/,/^#.@klog:end/d"
+[ "${FITNESS_SHARE:-no}" = yes ] || drop="$drop -e /^#.@share:begin/,/^#.@share:end/d"
 [ "${RADAR:-no}" = yes ] || drop="$drop -e /^#.@radar:begin/,/^#.@radar:end/d"
 # shellcheck disable=SC2086
 sed -e '' $drop config/caddy/Caddyfile > /etc/projectai/Caddyfile
@@ -1273,6 +1274,26 @@ elif rc-update show default 2>/dev/null | grep -qw buzon; then
     rc-update del buzon default >/dev/null 2>&1 || true
 fi
 
+# ── Fitness share ────────────────────────────────────────────────────
+
+if [ "${FITNESS_SHARE:-no}" = yes ]; then
+    say "Fitness share"
+    system_user fitshare /var/lib/fitness-share
+    rm -rf /opt/fitness-share
+    install -d -m 755 /opt/fitness-share
+    install -m 644 share/server.mjs /opt/fitness-share/
+    install -d -o fitshare -g fitshare -m 700 /var/lib/fitness-share
+    sed "s#^command=.*#command=$(command -v node)#" openrc/fitness-share > /etc/init.d/fitness-share
+    chmod 755 /etc/init.d/fitness-share
+    rc-update add fitness-share default >/dev/null 2>&1 || true
+    rc-service fitness-share restart >/dev/null || die "No arranca Fitness share (mira /var/log/fitness-share.log)"
+    ok "Fitness share en https://fitness.share.$DOMAIN (DNS: CNAME fitness.share → $DOMAIN). Familias: docs/SHARE.md"
+elif rc-update show default 2>/dev/null | grep -qw fitness-share; then
+    # -- Off: the service stops; its data stays in /var/lib/fitness-share.
+    rc-service -q fitness-share stop 2>/dev/null || true
+    rc-update del fitness-share default >/dev/null 2>&1 || true
+fi
+
 # ── K-Radar ──────────────────────────────────────────────────────────
 
 if [ "${RADAR:-no}" = yes ]; then
@@ -1503,6 +1524,9 @@ if [ "$FILEBROWSER" = yes ]; then
 fi
 if [ "$KLOG" = yes ]; then
     if listening 4030; then ok "K-Log escucha en el puerto 4030"; else warn "K-Log no escucha en el puerto 4030 (mira /var/log/klog.log)"; fi
+fi
+if [ "${FITNESS_SHARE:-no}" = yes ]; then
+    if listening 4060; then ok "Fitness share escucha en el puerto 4060"; else warn "Fitness share no escucha en el puerto 4060 (mira /var/log/fitness-share.log)"; fi
 fi
 if [ "${BUZON:-no}" = yes ]; then
     if listening 4050; then ok "El Buzón escucha en el puerto 4050"; else warn "El Buzón no escucha en el puerto 4050 (mira /var/log/buzon.log)"; fi

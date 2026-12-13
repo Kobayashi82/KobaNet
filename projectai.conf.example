@@ -80,6 +80,9 @@ KLOG=
 # Buzón: messages between two Claudes in different accounts, at https://<DOMAIN>/buzon/ (docs/BUZON.md). yes or no.
 BUZON=no
 
+# Fitness share: where K-Fitness and Weight Tracker meet, at https://fitness.share.<DOMAIN> (docs/SHARE.md). yes or no.
+FITNESS_SHARE=no
+
 # K-Radar: the friends radar's server at https://radar.<DOMAIN> and its Android app at /app (docs/RADAR.md). yes or no
 # (empty: install.sh asks). The program itself is in radar/ and goes up from the PC (radar/server/desplegar.ps1).
 RADAR=

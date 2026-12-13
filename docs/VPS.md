@@ -52,6 +52,7 @@ Los que se llaman `projectai-…` son nuestros; el nombre viene de cuando el pro
 | **FileBrowser**: los archivos (disco de 1 GB aparte) | `filebrowser` | 127.0.0.1:8086 | filebrowser | drive.kobayashi82.net |
 | **K-Log**: películas y juegos | `klog` | 127.0.0.1:4030 | klog | log.kobayashi82.net |
 | **Buzón**: mensajes entre dos Claudes ([BUZON](BUZON.md)) | `buzon` | 127.0.0.1:4050 | buzon | kobayashi82.net/buzon/ |
+| **Fitness share**: K-Fitness y Weight Tracker ([SHARE](SHARE.md)) | `fitness-share` | 127.0.0.1:4060 | fitshare | fitness.share.kobayashi82.net |
 | **K-Radar**: el radar de amigos ([RADAR](RADAR.md)) | `k-radar` | 127.0.0.1:4020 | kradar | radar.kobayashi82.net |
 | **ntfy**: los avisos a los móviles de K-Radar | `ntfy` | 127.0.0.1:4025 | ntfy | radar.kobayashi82.net/push |
 | **Aviso al arrancar** (correo + Telegram tras cada reinicio) | `projectai-boot` | — | root | — |

@@ -249,6 +249,19 @@ log.{$DOMAIN} {
 }
 # @klog:end
 
+# @share:begin  (install.sh leaves this block out when FITNESS_SHARE isn't yes)
+# Fitness share (docs/SHARE.md): K-Fitness and Weight Tracker, without Authelia (they can't pass its login): the family
+# code in the path is the key, so this site is never logged.
+fitness.share.{$DOMAIN} {
+	import security_headers
+	log_skip
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy 127.0.0.1:4060
+}
+# @share:end
+
 # @radar:begin  (install.sh leaves this block out when RADAR isn't yes)
 # K-Radar (docs/RADAR.md): its API, without Authelia (the app has its own token), /push: ntfy, and /app: the Android
 # app to download and its updates (a page, K-Radar.apk and version.json in /var/www/k-radar; K-Radar's app/compilar.ps1 -Publicar).
