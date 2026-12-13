@@ -213,7 +213,7 @@ Después borra el buzón viejo; el alias se queda para que no se pierda lo que l
 
 ## Anexo: la zona DNS de kobayashi82.net
 
-Copia de *Advanced DNS* en Namecheap (27-11-2026), por si hay que rehacerla. Namecheap no exporta la zona: si
+Copia de *Advanced DNS* en Namecheap (13-12-2026), por si hay que rehacerla. Namecheap no exporta la zona: si
 cambia algo, actualiza esta tabla. TTL `Automatic` en todos.
 
 | Tipo | Host | Valor |
@@ -227,6 +227,6 @@ cambia algo, actualiza esta tabla. TTL `Automatic` en todos.
 | TXT | `_dmarc` | `v=DMARC1; p=reject;` |
 | CNAME | `brevo1._domainkey` | `b1.kobayashi82-net.dkim.brevo.com.` |
 | CNAME | `brevo2._domainkey` | `b2.kobayashi82-net.dkim.brevo.com.` |
-| CNAME | `acestep`, `auth`, `comfyui`, `drive`, `files`, `gitea`, `gitea.pc`, `jellyfin`, `kdesktop`, `kobaweb`, `mission-control`, `moonlight`, `msfs`, `openwebui`, `sunshine`, `torrent`, `vault`, `www` | `kobayashi82.net.` (uno por cada host) |
+| CNAME | `acemusic`, `acestep`, `anyone`, `auth`, `comfyui`, `drive`, `echo`, `files`, `fitness`, `gitea`, `gitea.pc`, `gpu-swap`, `jellyfin`, `kdesktop`, `kobaweb`, `log`, `mission-control`, `moonlight`, `msfs`, `openwebui`, `radar`, `radio`, `sunshine`, `torrent`, `vault`, `www` | `kobayashi82.net.` (uno por cada host) |
 
 No hay comodín `*`: cada servicio nuevo necesita su CNAME.
