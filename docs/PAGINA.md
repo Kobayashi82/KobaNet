@@ -107,9 +107,26 @@ En **Opciones avanzadas** del editor:
 | Servicio | Qué necesita | Qué marcar |
 |---|---|---|
 | ComfyUI | Progreso en directo | **WebSockets sin Authelia**, **Sin búfer**, y la ruta `/assets/*` sin Authelia |
+| qBittorrent | Abrirse dentro de KobaNet (si no, sale sin paneles) | El bloque de Caddy a mano: ver debajo |
 | Navidrome | Que entren sus apps del móvil | La ruta `/rest/*` sin Authelia |
 | Sunshine | Usa HTTPS con su propio certificado | **El servicio usa HTTPS** |
 | llama-swap, mcpo, kokoro | Su página empieza en otra ruta | **Ruta de inicio**: `/ui/`, `/docs/`, `/web/` |
+
+**qBittorrent dentro de KobaNet.** Su página busca sus ajustes en `window.parent`; dentro del marco, ese padre es
+KobaNet (otro dominio), el navegador no la deja y el arranque se corta: se ven los menús, pero no los paneles. En su
+editor, con el bloque de Caddy a mano, añade al final de lo que ya propone:
+
+```caddy
+@marco {
+	path /scripts/color-scheme.js
+	not query original=1
+}
+header @marco Content-Type "text/javascript; charset=utf-8"
+header @marco Cache-Control "no-cache"
+respond @marco `(() => { let ok; try { ok = !!window.parent.qBittorrent } catch { ok = false } if (!ok) window.parent = window; const x = new XMLHttpRequest(); x.open('GET', document.currentScript.src + '&original=1', false); x.send(); const s = document.createElement('script'); s.textContent = x.responseText; document.head.append(s) })()` 200
+```
+
+Se pone a sí mismo de padre antes de cargar su `color-scheme.js`, que es el primero que lo usa.
 
 Para cualquier otra cosa está **Caddy a mano**: escribes tú lo que va en el bloque de Caddy de ese servicio. Si Caddy
 no lo acepta, no se guarda y ves el error.
