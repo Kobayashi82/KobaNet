@@ -126,7 +126,18 @@ header @marco Cache-Control "no-cache"
 respond @marco `(() => { let ok; try { ok = !!window.parent.qBittorrent } catch { ok = false } if (!ok) window.parent = window; const x = new XMLHttpRequest(); x.open('GET', document.currentScript.src + '&original=1', false); x.send(); const s = document.createElement('script'); s.textContent = x.responseText; document.head.append(s) })()` 200
 ```
 
-Se pone a sí mismo de padre antes de cargar su `color-scheme.js`, que es el primero que lo usa.
+Se pone a sí mismo de padre antes de cargar su `color-scheme.js`, que es el primero que lo usa. Si ya lo habías abierto dentro
+antes de poner esto, el navegador guarda el script viejo hasta 12 horas y Ctrl+F5 en KobaNet no llega al marco. Para
+vaciar esa caché una sola vez por navegador, añade también:
+
+```caddy
+@cache_vieja {
+	path /
+	not header Cookie *kn_marco=1*
+}
+header @cache_vieja Clear-Site-Data "\"cache\""
+header @cache_vieja +Set-Cookie "kn_marco=1; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax"
+```
 
 Para cualquier otra cosa está **Caddy a mano**: escribes tú lo que va en el bloque de Caddy de ese servicio. Si Caddy
 no lo acepta, no se guarda y ves el error.
