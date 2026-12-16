@@ -9,7 +9,7 @@ programa deja aquí la tarjeta de su persona y recoge las de los demás de su fa
   contraseña. Aquí solo se guarda su huella. Tras 10 códigos que no valen, esa dirección espera 10 minutos.
 - Solo valen las familias creadas en el servidor: nadie de fuera puede usarlo de almacén.
 - De cada persona se guarda solo la última tarjeta. Lo que deja de compartir desaparece en el siguiente envío, y si se
-  va de la familia, se borra entera. El peso y la tensión llegan ya cifrados, y el servidor no los puede leer.
+  va de la familia, se borra entera. El peso y la tensión, si alguien los comparte, llegan sin cifrar, como lo demás.
 
 ## Montarlo
 
