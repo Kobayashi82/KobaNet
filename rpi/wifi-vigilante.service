@@ -1,0 +1,12 @@
+[Unit]
+Description=KobaNet: vigilante del WiFi (reinicia la red o la Raspberry si no llega al router)
+# The Raspberry is on WiFi only; on 2026-12-16 it lost the network for hours and needed a manual restart (RASPBERRY.md).
+After=NetworkManager.service
+
+[Service]
+ExecStart=/usr/local/bin/wifi-vigilante
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

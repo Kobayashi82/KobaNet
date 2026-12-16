@@ -1,0 +1,33 @@
+#!/bin/sh
+# KobaNet: vigila que la Raspberry llegue al router por WiFi (RASPBERRY.md).
+# 3 min sin respuesta: reinicia la conexión WiFi (y otra vez a los 6).
+# 10 min sin respuesta: reinicia la Raspberry, solo si lleva más de 15 min encendida (para no entrar en bucle).
+# Lo que hace queda en: journalctl -t wifi-vigilante
+fallos=0
+while true; do
+    router=${ROUTER:-$(ip -4 route show default 2>/dev/null | awk '{ print $3; exit }')}
+    router=${router:-192.168.1.1}
+    if ping -c 2 -W 3 "$router" >/dev/null 2>&1; then
+        [ "$fallos" -gt 0 ] && logger -t wifi-vigilante "router accesible otra vez tras $fallos min"
+        fallos=0
+    else
+        fallos=$((fallos + 1))
+        logger -t wifi-vigilante "sin respuesta del router $router ($fallos min)"
+        if [ "$fallos" -eq 3 ] || [ "$fallos" -eq 6 ]; then
+            conexion=$(nmcli -t -f NAME,TYPE con show 2>/dev/null | awk -F: '$2 == "802-11-wireless" { print $1; exit }')
+            logger -t wifi-vigilante "reiniciando la conexión WiFi ${conexion:-wlan0}"
+            if [ -n "$conexion" ]; then
+                nmcli con down "$conexion" >/dev/null 2>&1
+                sleep 2
+                nmcli con up "$conexion" >/dev/null 2>&1
+            else
+                ip link set wlan0 down; sleep 2; ip link set wlan0 up
+            fi
+        elif [ "$fallos" -ge 10 ] && [ "$(cut -d. -f1 /proc/uptime)" -gt 900 ]; then
+            logger -t wifi-vigilante "10 min sin red: reiniciando la Raspberry"
+            sync
+            systemctl reboot
+        fi
+    fi
+    sleep 60
+done

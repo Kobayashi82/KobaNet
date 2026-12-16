@@ -95,6 +95,23 @@ curl -s -H "Host: 192.168.1.1" http://10.0.0.3:9098/api/monitoring/start_date   
 curl -s -H "Host: 192.168.1.1" http://10.0.0.2:9098/api/monitoring/start_date   # por el PC
 ```
 
+## Si se queda sin red
+
+La Raspberry va solo por WiFi. El 2026-12-16 perdió la red durante horas (encendida, con el ventilador en marcha) y hubo
+que reiniciarla a mano; no se supo la causa porque Raspberry Pi OS guarda los registros solo en memoria. El instalador
+deja dos cosas para eso:
+
+- `wifi-vigilante`: cada minuto hace ping al router. A los 3 minutos sin respuesta reinicia la conexión WiFi (y otra vez
+  a los 6), y a los 10 reinicia la Raspberry, solo si lleva más de 15 minutos encendida, para no entrar en bucle.
+- Los registros se guardan en la tarjeta (máximo 50 MB), así que tras un reinicio se puede ver qué pasó antes.
+
+```sh
+journalctl -t wifi-vigilante                 # lo que ha hecho el vigilante
+journalctl -b -1 -n 100                      # lo último del arranque anterior
+```
+
+Con cable de red sería más fiable que con WiFi.
+
 ## Día a día
 
 ```sh

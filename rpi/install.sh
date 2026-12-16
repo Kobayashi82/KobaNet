@@ -107,6 +107,19 @@ if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: activ
     ok "ufw: abierto el 9098 solo desde wg0"
 fi
 
+say "Vigilante del WiFi y registros en disco"
+install -m 755 wifi-vigilante /usr/local/bin/wifi-vigilante
+install -m 644 wifi-vigilante.service /etc/systemd/system/wifi-vigilante.service
+systemctl daemon-reload
+systemctl enable wifi-vigilante >/dev/null 2>&1
+systemctl restart wifi-vigilante
+ok "wifi-vigilante: reinicia el WiFi a los 3 min sin router, y la Raspberry a los 10"
+mkdir -p /etc/systemd/journald.conf.d
+install -m 644 50-persistente.conf /etc/systemd/journald.conf.d/50-persistente.conf
+systemctl restart systemd-journald
+journalctl --flush >/dev/null 2>&1 || true
+ok "registros guardados en la tarjeta (máximo 50 MB)"
+
 say "Comprobación"
 sleep 2
 LISTEN=$(sed -n 's/^LISTEN=//p' "$ENV")
