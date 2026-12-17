@@ -30,18 +30,24 @@ function proxy(s: Service, prefix?: string): string[] {
     return inner.length ? [`${upstream} {`, ...indent(inner), '}'] : [upstream]
 }
 
+/** The headers only Authelia may set (forward_auth copies them after its login). */
+const ANONYMOUS = ['Remote-User', 'Remote-Groups', 'Remote-Name', 'Remote-Email'].map((h) => `request_header -${h}`)
+
 /**
  * Authelia in front, except for what skips it: the service's open paths (already relative to what the matcher sees)
  * and, with openWs, WebSocket connections (ComfyUI's live progress).
  */
 function guarded(s: Service, proxyLines: string[], openPaths: string[]): string[] {
-    if (!s.auth) return proxyLines
+    // -- What skips Authelia can't carry a Remote-User of its own: anyone could send one, and an app that trusts it
+    // (the Buzón, FileBrowser) would take it for someone who has logged in.
+    const anon = [...ANONYMOUS, ...proxyLines]
+    if (!s.auth) return anon
     const free: string[] = []
     if (openPaths.length) {
-        free.push(`@hub_${s.id}_open path ${openPaths.join(' ')}`, `handle @hub_${s.id}_open {`, ...indent(proxyLines), '}')
+        free.push(`@hub_${s.id}_open path ${openPaths.join(' ')}`, `handle @hub_${s.id}_open {`, ...indent(anon), '}')
     }
     if (s.openWs) {
-        free.push(`@hub_${s.id}_ws header Upgrade websocket`, `handle @hub_${s.id}_ws {`, ...indent(proxyLines), '}')
+        free.push(`@hub_${s.id}_ws header Upgrade websocket`, `handle @hub_${s.id}_ws {`, ...indent(anon), '}')
     }
     if (!free.length) return ['import authelia', ...proxyLines]
     return [...free, 'handle {', ...indent(['import authelia', ...proxyLines]), '}']

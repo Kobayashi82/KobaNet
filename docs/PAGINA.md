@@ -97,7 +97,10 @@ En el editor eliges **qué es**:
   correo, FileBrowser o webs de fuera: ya tienen su propia configuración en el VPS, y como servicio chocarían con ella
   (por eso `gitea`, `vault`, `mail` y `drive` están reservados).
 
-Cada servicio va detrás de Authelia salvo que lo desactives. El **icono** se busca solo (el de la web del servicio),
+Cada servicio va detrás de Authelia salvo que lo desactives. Lo que va sin Authelia (un servicio sin login, sus rutas
+abiertas y los WebSockets sin Authelia) llega siempre **sin las cabeceras `Remote-User`, `Remote-Groups`,
+`Remote-Name` y `Remote-Email`**: solo Authelia puede ponerlas, y así una aplicación que se fía de ellas (el Buzón,
+FileBrowser) no se cree a quien se las invente. El **icono** se busca solo (el de la web del servicio),
 o puedes subir uno o dar su dirección.
 
 ### Servicios con necesidades especiales

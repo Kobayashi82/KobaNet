@@ -15,7 +15,10 @@ error_log=/var/log/buzon.log
 respawn_delay=5
 respawn_max=0
 
-export NODE_ENV=production PORT=4050 BUZON_DATA=/var/lib/buzon
+export NODE_ENV=production PORT=4050 BUZON_DATA=/var/lib/buzon BUZON_PUBLICO="https://__DOMAIN__/buzon"
+# -- Notices to the phone by Telegram (Ajustes → Avisos), through KobaNet's projectai-telegram; install.sh leaves this
+# doas rule only with TELEGRAM=yes.
+[ -f /etc/doas.d/buzon.conf ] && export BUZON_AVISO="doas -n /usr/local/sbin/projectai-telegram"
 
 depend() {
 	need net

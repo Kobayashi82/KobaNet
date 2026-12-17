@@ -57,6 +57,11 @@ personal. Para montarlo (pregunta 10 del instalador, o cuando quieras con `doas 
 > Dispositivos* de esa cuenta como «KobaNet VPS» (o «ProjectAI VPS» si se inició antes del cambio de nombre): si
 > crees que se ha visto comprometida, ciérrala ahí y vuelve a ejecutar `--setup`.
 
+### Otros que avisan por Telegram
+
+K-Radar y el Buzón (docs/BUZON.md) mandan sus avisos con `projectai-telegram`. Cada uno tiene en `/etc/doas.d/` una
+regla que solo le deja ejecutar ese programa, sin argumentos; `install.sh` la pone con `TELEGRAM=yes`.
+
 ### Correos nuevos por Telegram
 
 Con correo propio (`MAIL=yes`) y Telegram, cada correo que llega te avisa al momento, sin tener ningún programa de

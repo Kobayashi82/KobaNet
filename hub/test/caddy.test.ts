@@ -203,3 +203,13 @@ test('opened inside KobaNet: its X-Frame-Options goes and frame-ancestors lets t
     const block = outside.slice(outside.indexOf('gitea.pc.{$DOMAIN} {'))
     assert.ok(!block.slice(0, block.indexOf('\n}')).includes('-X-Frame-Options'))
 })
+
+test('what skips Authelia never carries a Remote-User of its own', () => {
+    const count = (t: string) => t.match(/request_header -Remote-User/g)?.length ?? 0
+    const open = svc({ name: 'Buzón', port: 4050, mode: 'path', slug: 'buzon', strip: true, auth: false })
+    const part = svc({ name: 'Parte', port: 4051, slug: 'parte', open: '/api/*', openWs: true })
+    const closed = svc({ name: 'Cerrado', port: 4052, slug: 'cerrado' })
+    const out = render(base, [open, part, closed])
+    assert.match(out, /request_header -Remote-User\n(\t*request_header -Remote-[A-Za-z]+\n){3}\t*reverse_proxy \S+:4050/, 'no login: stripped')
+    assert.equal(count(out) - count(render(base, [])), 3, 'the open service, the open path and the websockets; not what goes through Authelia')
+})

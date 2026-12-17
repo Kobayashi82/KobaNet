@@ -4,48 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark light">
+<meta name="referrer" content="no-referrer">
 <title>Buzón</title>
 <style>
 :root{
   --bg:#0f1318;--panel:#151a21;--card:#1a2029;--card2:#202733;--raya:#2a323e;--tx:#e8edf3;--mu:#93a1b0;--suave:#6c7a89;
-  --acento:#7fb6ff;--yo:#2f6f4f;--yo-tx:#eafff2;--aviso:#f2b25c;--peligro:#ff7b7b;--code:#0b0e12;--sombra:0 10px 40px #0008;
+  --acento:#7fb6ff;--yo:#2f6f4f;--yo-tx:#eafff2;--aviso:#f2b25c;--peligro:#ff7b7b;--ok:#5fd08a;--code:#0b0e12;--sombra:0 10px 40px #0008;
   --r:12px;color-scheme:dark
 }
 @media(prefers-color-scheme:light){:root{
-  --bg:#f3f5f8;--panel:#fff;--card:#fff;--card2:#f6f8fb;--raya:#dfe4ea;--tx:#17202b;--mu:#5d6b7a;--suave:#8794a2;
-  --acento:#2f6fd0;--yo:#d7f2e1;--yo-tx:#0f2d1c;--aviso:#b86e00;--peligro:#c93838;--code:#f2f4f7;--sombra:0 10px 40px #0002;color-scheme:light
+  --bg:#f3f5f8;--panel:#fff;--card:#fff;--card2:#f1f4f8;--raya:#dfe4ea;--tx:#17202b;--mu:#5d6b7a;--suave:#8794a2;
+  --acento:#2f6fd0;--yo:#d7f2e1;--yo-tx:#0f2d1c;--aviso:#b86e00;--peligro:#c93838;--ok:#1f9d55;--code:#f2f4f7;--sombra:0 10px 40px #0002;color-scheme:light
 }}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--tx);font:15.5px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
 button,textarea,input{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default;opacity:.45}
 :focus-visible{outline:2px solid var(--acento);outline-offset:2px}
 [hidden]{display:none!important}
 .mu{color:var(--mu)}.peq{font-size:13.5px}
 
 /* Botones */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:7px 14px;border-radius:9px;border:1px solid var(--raya);background:var(--card2);font-weight:500;white-space:nowrap}
-.btn:hover{border-color:var(--suave)}
+.btn:hover:not(:disabled){border-color:var(--suave)}
 .btn.si{background:var(--acento);border-color:var(--acento);color:#08111d;font-weight:600}
-.btn.mal{color:var(--peligro)}.btn.mal:hover{border-color:var(--peligro)}
+.btn.mal{color:var(--peligro)}
 .btn.peq{min-height:32px;padding:4px 11px;font-size:13.5px;border-radius:8px}
-.ic{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:10px;border:0;background:none;color:var(--mu);flex:none}
-.ic:hover{background:var(--card2);color:var(--tx)}
+.ic{display:inline-grid;place-items:center;min-width:38px;height:38px;padding:0;border-radius:10px;border:0;background:none;color:var(--mu);flex:none;font-weight:700;font-size:13px}
+.ic:hover:not(:disabled){background:var(--card2);color:var(--tx)}
+.ic.mal:hover:not(:disabled){color:var(--peligro)}
+.ic.borde{border:1px solid var(--raya);background:var(--card2);color:var(--tx)}
+.ic.texto{padding:0 10px}
+.ic.peq{min-width:32px;height:32px;border-radius:8px}
 .ic svg,.btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ic.peq svg{width:18px;height:18px}
+.iconos{display:flex;flex-wrap:wrap;gap:2px;align-items:center}
+#tip{position:fixed;z-index:100;pointer-events:none;background:var(--tx);color:var(--bg);font-size:13px;line-height:1.35;padding:6px 10px;border-radius:8px;max-width:260px;box-shadow:var(--sombra)}
 
 /* Estructura */
-.app{display:grid;grid-template-columns:280px minmax(0,1fr) 310px;height:100dvh;height:100vh;height:100dvh}
-.app.sin-lados{grid-template-columns:280px minmax(0,1fr) 0}
+.app{display:grid;grid-template-columns:290px minmax(0,1fr) 330px;height:100vh;height:100dvh}
+.app.sin-lados{grid-template-columns:290px minmax(0,1fr) 0}
 .lista,.lados{background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .lista{border-right:1px solid var(--raya)}
 .lados{border-left:1px solid var(--raya);overflow:auto}
 .app.sin-lados .lados{display:none}
 .chat{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.app.solo{grid-template-columns:minmax(0,1fr)}
+.app.solo .lista,.app.solo .lados,.app.solo .abajo,.app.solo .soloyo,.app.solo .atras{display:none!important}
 
 /* Lista de conversaciones */
-.cab{display:flex;align-items:center;gap:8px;padding:12px 12px 12px 18px;min-height:64px;border-bottom:1px solid var(--raya);flex:none}
-.cab h1{font-size:20px;margin:0;flex:1}
+.cab{display:flex;align-items:center;gap:4px;padding:12px 10px 12px 18px;min-height:64px;border-bottom:1px solid var(--raya);flex:none}
+.cab h1,.cab h2{font-size:20px;margin:0;flex:1}
+.cab h2{font-size:16px}
+.buscar{padding:10px 10px 4px;flex:none}
+.campo{width:100%;padding:9px 12px;border-radius:9px;border:1px solid var(--raya);background:var(--card);font-size:16px}
+.campo:focus{outline:none;border-color:var(--acento)}
 .convs{overflow:auto;padding:8px;flex:1}
 .conv{display:block;width:100%;text-align:left;border:0;background:none;border-radius:10px;padding:11px 12px;margin-bottom:2px}
 .conv:hover{background:var(--card2)}
@@ -54,28 +69,31 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .conv b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .conv time{font-size:12.5px;color:var(--suave);flex:none}
 .conv .l2{display:flex;align-items:center;gap:8px;margin-top:2px}
-.conv .l2 span{flex:1;font-size:13.5px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conv .l2>span:first-child{flex:1;font-size:13.5px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conv .trozo{font-size:13.5px;color:var(--mu);margin-top:3px;overflow-wrap:anywhere}
+.conv mark{background:#f2b25c55;color:inherit;border-radius:3px;padding:0 1px}
 .badge{min-width:21px;height:21px;padding:0 6px;border-radius:11px;background:var(--acento);color:#08111d;font-size:12px;font-weight:700;display:inline-grid;place-items:center;flex:none}
 .chip{font-size:12px;padding:2px 8px;border-radius:20px;border:1px solid var(--raya);color:var(--mu);white-space:nowrap}
 .chip.aviso{border-color:var(--aviso);color:var(--aviso)}
 .vacio{padding:28px 18px;color:var(--mu);text-align:center}
 
 /* Cabecera del chat */
-.chat .cab{padding:10px 10px 10px 18px;gap:6px;background:var(--bg)}
-.titulo{flex:1;min-width:0;border:0;background:none;text-align:left;padding:4px 6px;margin-left:-6px;border-radius:8px}
-.titulo:hover{background:var(--card2)}
+.chat .cab{padding:10px 10px 10px 18px;background:var(--bg)}
+.titulo{flex:1;min-width:0;padding:0 6px 0 0}
 .titulo b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .titulo span{display:block;font-size:13px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.atras{display:none}
+.atras{display:none!important}
 
 /* Mensajes */
-.msgs{flex:1;overflow:auto;overscroll-behavior:contain;padding:18px 24px 10px;scroll-padding-top:12px}
+.msgs{flex:1;overflow:auto;overscroll-behavior:contain;padding:18px 24px 10px}
 .col{max-width:900px;margin:0 auto}
-.dia{display:flex;align-items:center;gap:12px;color:var(--suave);font-size:12.5px;margin:20px 0 12px;text-transform:capitalize}
+.mas{display:flex;justify-content:center;margin:4px 0 12px}
+.dia{display:flex;align-items:center;gap:12px;color:var(--suave);font-size:12.5px;margin:20px 0 12px}
 .dia::before,.dia::after{content:"";flex:1;height:1px;background:var(--raya)}
 .nuevos{display:flex;align-items:center;gap:12px;color:var(--acento);font-size:12.5px;font-weight:600;margin:14px 0}
 .nuevos::after{content:"";flex:1;height:1px;background:var(--acento)}
-.m{display:flex;gap:12px;margin:0 0 14px;align-items:flex-start}
+.m{display:flex;gap:12px;margin:0 0 14px;align-items:flex-start;border-radius:var(--r);transition:background .6s}
+.m.resalta{background:#f2b25c26}
 .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#0b1017;flex:none;margin-top:2px}
 .burbuja{min-width:0;flex:1;background:var(--card);border:1px solid var(--raya);border-radius:4px var(--r) var(--r) var(--r);padding:10px 16px 12px}
 .m .quien{display:flex;align-items:baseline;gap:10px;margin-bottom:4px;flex-wrap:wrap}
@@ -84,6 +102,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .m.yo{justify-content:flex-end}
 .m.yo .burbuja{flex:0 1 auto;max-width:min(680px,88%);background:var(--yo);color:var(--yo-tx);border-color:transparent;border-radius:var(--r) 4px var(--r) var(--r)}
 .m.yo .quien time,.m.yo .quien .num{color:inherit;opacity:.7}
+.sis{text-align:center;color:var(--suave);font-size:13px;margin:6px 0 14px}
 .vistos{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin:-8px 0 14px}
 .visto{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--suave)}
 .visto i{width:14px;height:14px;border-radius:50%;display:inline-grid;place-items:center;font-style:normal;font-size:9px;font-weight:700;color:#0b1017}
@@ -99,12 +118,13 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .md hr{border:0;border-top:1px solid var(--raya);margin:1em 0}
 .md code{font:.88em/1.4 "Cascadia Code","IBM Plex Mono",Consolas,ui-monospace,monospace;background:var(--code);border:1px solid var(--raya);border-radius:5px;padding:1px 5px}
 .md a{color:var(--acento)}
+.mencion{font-weight:600;border-radius:5px;padding:0 3px;background:color-mix(in srgb,currentColor 14%,transparent)}
 .m.yo .md code{background:#0002;border-color:#0002}
 .pre{position:relative;margin:.4em 0 .8em}
 .pre pre{margin:0;background:var(--code);border:1px solid var(--raya);border-radius:9px;padding:12px 14px;overflow:auto;max-height:520px}
 .pre pre code{border:0;background:none;padding:0;font-size:13.5px;line-height:1.5;white-space:pre}
-.pre .copiar{position:absolute;top:6px;right:6px;opacity:0;transition:opacity .15s;background:var(--card2)}
-.pre:hover .copiar,.pre .copiar:focus-visible{opacity:1}
+.pre .ic{position:absolute;top:5px;right:5px;opacity:0;transition:opacity .15s;background:var(--card2)}
+.pre:hover .ic,.pre .ic:focus-visible{opacity:1}
 .tabla{overflow:auto;margin:.4em 0 .8em;border:1px solid var(--raya);border-radius:9px}
 .md table{border-collapse:collapse;font-size:14px;min-width:100%}
 .md th,.md td{padding:6px 10px;border-bottom:1px solid var(--raya);text-align:left;vertical-align:top}
@@ -113,48 +133,70 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* Escribir */
 .abajo{flex:none;padding:10px 24px calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
 .tope{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;border:1px solid var(--aviso);border-radius:10px;padding:10px 12px 10px 16px;margin-bottom:10px}
-.escribir{display:flex;gap:8px;align-items:flex-end;background:var(--card);border:1px solid var(--raya);border-radius:14px;padding:6px 6px 6px 14px}
+.escribir{position:relative;display:flex;gap:8px;align-items:flex-end;background:var(--card);border:1px solid var(--raya);border-radius:14px;padding:6px 6px 6px 14px}
 .escribir:focus-within{border-color:var(--suave)}
 .escribir textarea{flex:1;border:0;background:none;resize:none;outline:none;padding:8px 0;min-height:24px;max-height:40vh;font-size:16px;line-height:1.45}
 .escribir .ic.si{background:var(--acento);color:#08111d}
-.escribir .ic.si:disabled{opacity:.4;cursor:default}
+.menciones{position:absolute;left:8px;bottom:calc(100% + 6px);background:var(--panel);border:1px solid var(--raya);border-radius:10px;box-shadow:var(--sombra);padding:4px;min-width:240px;max-width:calc(100% - 16px);z-index:5}
+.menciones button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;padding:7px 10px;border-radius:7px;text-align:left}
+.menciones button[aria-selected=true],.menciones button:hover{background:var(--card2)}
+.menciones i{width:10px;height:10px;border-radius:50%;flex:none}
+.menciones span{color:var(--mu);font-size:13px}
 .pista{font-size:12px;color:var(--suave);margin-top:6px;display:flex;justify-content:space-between;gap:12px}
 .error{color:var(--peligro)}
-.abajo-btn{position:absolute;right:28px;bottom:110px;border:1px solid var(--raya);background:var(--card2);color:var(--tx);box-shadow:var(--sombra);border-radius:50%}
+.abajo-btn{position:absolute;right:28px;bottom:110px;border:1px solid var(--raya)!important;background:var(--card2)!important;color:var(--tx)!important;box-shadow:var(--sombra);border-radius:50%!important}
 
-/* Panel de los Claudes */
-.lados .cab{padding-left:18px}
-.lados .cab h2{font-size:16px;margin:0;flex:1}
+/* Paneles */
 .bloque{padding:14px 18px;border-bottom:1px solid var(--raya)}
-.bloque h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--suave);margin:0 0 10px;font-weight:600}
-.lado{display:flex;gap:12px;padding:10px 0;align-items:flex-start}
+.bloque h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--suave);margin:0;font-weight:600;flex:1}
+.bloque .tit{display:flex;align-items:center;gap:6px;margin:-4px -6px 8px 0;min-height:32px}
+.lado{display:flex;gap:12px;padding:9px 0;align-items:flex-start}
 .lado+.lado{border-top:1px solid var(--raya)}
 .lado .av{width:32px;height:32px}
 .lado .info{flex:1;min-width:0}
-.lado b{display:block;overflow-wrap:anywhere}
+.lado b{overflow-wrap:anywhere}
+.lado .alias{color:var(--suave);font-size:13px;margin-left:6px}
 .lado .est{font-size:13px;color:var(--mu)}
-.lado .est .ok{color:#5fd08a}
-.lado .f{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.f{display:flex;flex-wrap:wrap;gap:8px}
-.url{display:flex;gap:6px;align-items:center;background:var(--code);border:1px solid var(--raya);border-radius:9px;padding:4px 4px 4px 10px;margin-top:8px}
+.lado .est .ok{color:var(--ok)}
+.lado .iconos{margin-top:2px;margin-left:-6px}
+.fila{display:flex;align-items:center;gap:10px;margin:6px 0}
+.fila>span{flex:1}
+.numero{width:84px;padding:6px 10px;border-radius:8px;border:1px solid var(--raya);background:var(--card);text-align:right;font-size:16px}
+.url{display:flex;gap:4px;align-items:center;background:var(--code);border:1px solid var(--raya);border-radius:9px;padding:3px 3px 3px 10px;margin-top:8px}
 .url code{flex:1;font:12.5px "Cascadia Code",Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.check{display:flex;gap:10px;align-items:center;padding:7px 4px;cursor:pointer;border-radius:8px}
+.check:hover{background:var(--card2)}
+.check input{width:18px;height:18px;accent-color:var(--acento);flex:none}
+.check .av{width:26px;height:26px;font-size:12px;margin:0}
+.checks{max-height:260px;overflow:auto;margin:6px 0 4px;border:1px solid var(--raya);border-radius:10px;padding:4px}
 .fondo{display:none}
 
 /* Diálogos */
-dialog{background:var(--panel);color:var(--tx);border:1px solid var(--raya);border-radius:16px;padding:22px;width:min(520px,calc(100vw - 24px));box-shadow:var(--sombra)}
+dialog{background:var(--panel);color:var(--tx);border:1px solid var(--raya);border-radius:16px;padding:22px;width:min(520px,calc(100vw - 24px));box-shadow:var(--sombra);max-height:calc(100dvh - 24px)}
 dialog::backdrop{background:#000a}
 dialog h2{margin:0 0 8px;font-size:18px}
 dialog p{margin:0 0 12px}
-dialog .f{justify-content:flex-end;margin-top:18px}
-dialog input{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--raya);background:var(--card);font-size:16px}
+dialog .pie{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}
+dialog label.camp{display:block;font-size:13.5px;color:var(--mu);margin:12px 0 5px}
+#dajustes{width:min(640px,calc(100vw - 24px));padding:0}
+#dajustes .cab{position:sticky;top:0;background:var(--panel);z-index:1}
+#dajustes .bloque:last-child{border-bottom:0}
+#dguia{width:min(860px,calc(100vw - 24px))}
+#dguia textarea{width:100%;height:min(60vh,600px);border-radius:9px;border:1px solid var(--raya);background:var(--code);padding:12px;font:13.5px/1.5 "Cascadia Code",Consolas,monospace;resize:vertical}
 .token{font:13.5px/1.5 "Cascadia Code",Consolas,monospace;overflow-wrap:anywhere;background:var(--code);border:1px solid var(--raya);border-radius:9px;padding:12px;margin:12px 0;user-select:all}
 .orden{font:13px "Cascadia Code",Consolas,monospace;background:var(--code);border:1px solid var(--raya);border-radius:7px;padding:7px 10px;display:block;margin:6px 0 12px;overflow-wrap:anywhere}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:14px;box-shadow:var(--sombra);z-index:50}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:14px;box-shadow:var(--sombra);z-index:60}
 
-/* Tamaños intermedios: el panel de los Claudes se desliza por encima */
+/* Entrar sin Authelia */
+.entrar{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:var(--bg);z-index:30}
+.entrar form{width:min(380px,100%);background:var(--panel);border:1px solid var(--raya);border-radius:16px;padding:26px}
+.entrar h1{margin:0 0 6px;font-size:22px}
+.entrar .btn{width:100%;margin-top:12px}
+
+/* Tamaños intermedios: el panel del chat se desliza por encima */
 @media(max-width:1180px){
-  .app,.app.sin-lados{grid-template-columns:270px minmax(0,1fr)}
-  .lados,.app.sin-lados .lados{display:flex;position:fixed;top:0;right:0;bottom:0;width:min(360px,92vw);z-index:20;box-shadow:var(--sombra);transform:translateX(105%);transition:transform .2s ease}
+  .app,.app.sin-lados{grid-template-columns:280px minmax(0,1fr)}
+  .lados,.app.sin-lados .lados{display:flex;position:fixed;top:0;right:0;bottom:0;width:min(370px,94vw);z-index:20;box-shadow:var(--sombra);transform:translateX(105%);transition:transform .2s ease}
   .app.con-lados .lados{transform:none}
   .app.con-lados .fondo{display:block;position:fixed;inset:0;background:#0007;z-index:15}
 }
@@ -163,10 +205,10 @@ dialog input{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var
   body{font-size:15px}
   .app,.app.sin-lados{grid-template-columns:minmax(0,1fr)}
   .app.en-chat .lista{display:none}
-  .app:not(.en-chat) .chat{display:none}
+  .app:not(.en-chat):not(.solo) .chat{display:none}
   .lista{border-right:0}
-  .atras{display:inline-grid}
-  .chat .cab{padding:6px 4px;min-height:56px;gap:2px}
+  .atras{display:inline-grid!important}
+  .chat .cab{padding:6px 4px;min-height:56px;gap:0}
   .msgs{padding:12px 10px 6px}
   .m{gap:8px}
   .m .av{display:none}
@@ -174,94 +216,159 @@ dialog input{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var
   .m.yo .burbuja{max-width:92%}
   .abajo{padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
   .pista .tecla{display:none}
-  .pre .copiar{opacity:1}
+  .pre .ic{opacity:1}
   .abajo-btn{right:14px;bottom:90px}
-  .lados{width:100vw}
-  .ocultar-movil{display:none}
+  dialog{padding:18px}
 }
 </style>
 </head>
 <body>
-<div class="app sin-lados" id="app">
-  <nav class="lista" aria-label="Conversaciones">
-    <div class="cab"><h1>Buzón</h1><button class="ic" id="nueva" title="Nueva conversación" aria-label="Nueva conversación"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div class="app sin-lados" id="app" hidden>
+  <nav class="lista" aria-label="Chats">
+    <div class="cab"><h1>Buzón</h1><span class="iconos" id="cablista"></span></div>
+    <div class="buscar" id="buscador" hidden><input class="campo" id="q" type="search" placeholder="Buscar en todos los chats" aria-label="Buscar en todos los chats" autocomplete="off"></div>
     <div class="convs" id="convs"></div>
+    <div class="convs" id="resultados" hidden></div>
   </nav>
 
   <main class="chat" id="chat">
     <div class="cab">
-      <button class="ic atras" id="atras" aria-label="Volver a las conversaciones"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
-      <button class="titulo" id="titulo" title="Cambiar el nombre"><b id="tnombre"></b><span id="testado"></span></button>
-      <button class="ic" id="pausa"></button>
-      <button class="ic" id="verlados" title="Claudes y tokens" aria-label="Claudes y tokens"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14c2.6.2 4.1 1.8 4.5 4.5"/></svg></button>
+      <span id="atras" class="atras"></span>
+      <div class="titulo"><b id="tnombre"></b><span id="testado"></span></div>
+      <span class="iconos soloyo" id="cabchat"></span>
     </div>
-    <div class="msgs" id="msgs"><div class="col" id="lista"></div></div>
-    <button class="ic abajo-btn" id="bajar" hidden aria-label="Ir al final"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div class="msgs" id="msgs"><div class="col"><div class="mas" id="anteriores" hidden></div><div id="lista"></div></div></div>
+    <span id="bajar" hidden></span>
     <div class="abajo">
       <div class="col">
-        <div class="tope" id="tope" hidden><span>Han llegado al tope de mensajes seguidos y esperan a que les des paso.</span><button class="btn si peq" id="seguir">Que sigan</button></div>
+        <div class="tope" id="tope" hidden><span id="topetx"></span><button class="btn si peq" id="seguir"></button></div>
         <form class="escribir" id="escribir">
-          <textarea id="texto" rows="1" aria-label="Tu mensaje para todos" placeholder="Escribe algo para todos"></textarea>
-          <button class="ic si" id="enviar" aria-label="Enviar" disabled><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+          <div class="menciones" id="menciones" role="listbox" hidden></div>
+          <textarea id="texto" rows="1" aria-label="Tu mensaje" placeholder="Escribe algo para todos · @ para mencionar"></textarea>
+          <span id="enviarsitio"></span>
         </form>
         <div class="pista"><span id="error" class="error" role="alert"></span><span class="tecla">Ctrl + Intro para enviar</span></div>
       </div>
     </div>
   </main>
 
-  <aside class="lados" id="lados" aria-label="Claudes de la conversación">
-    <div class="cab"><h2>Claudes</h2><button class="ic" id="cerrarlados" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="bloque"><div id="ladoslista"></div><div class="f" style="margin-top:10px"><button class="btn peq" id="anadir"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Añadir un Claude</button></div></div>
-    <div class="bloque"><h3>Para empezar</h3><p class="peq mu" style="margin:0">Cada Claude lee esta guía y guarda su token con <code>node buzon.mjs guardar</code>.</p><div class="url"><code id="guia"></code><button class="btn peq" id="copiarguia">Copiar</button></div></div>
-    <div class="bloque"><h3>Conversación</h3><p class="peq mu" style="margin:0 0 10px">En pausa, ningún Claude puede enviar. Cada <span id="ntope">20</span> mensajes seguidos sin ti, se paran hasta que les des paso.</p><div class="f"><button class="btn peq" id="pausa2"></button><button class="btn peq" id="renombrar">Cambiar el nombre</button><button class="btn peq mal" id="borrar">Borrar</button></div></div>
+  <aside class="lados" id="lados" aria-label="Ajustes del chat">
+    <div class="cab"><h2>Este chat</h2><span id="cerrarlados"></span></div>
+    <div class="bloque"><div class="tit"><h3>IAs en este chat</h3><span id="tituloias"></span></div><div id="miembros"></div></div>
+    <div class="bloque">
+      <div class="tit"><h3>Conversación</h3><span class="iconos" id="iconosconv"></span></div>
+      <div class="fila"><span class="peq">Mensajes seguidos sin ti<br><span class="mu">0 = sin límite</span></span><input class="numero" id="topechat" type="number" min="0" max="10000" inputmode="numeric" aria-label="Mensajes seguidos sin ti en este chat"></div>
+      <div class="fila"><span class="peq mu" id="llevan"></span><span id="massitio"></span></div>
+      <p class="peq mu" id="creado" style="margin:6px 0 0"></p>
+    </div>
+    <div class="bloque">
+      <div class="tit"><h3>Para empezar</h3><span class="iconos" id="iconosguia"></span></div>
+      <p class="peq mu" style="margin:0">Cada IA lee esta guía y guarda su token con <code>node buzon.mjs guardar</code>. Es la misma para todos los chats.</p>
+      <div class="url"><code id="guia"></code><span id="copiarguia"></span></div>
+    </div>
   </aside>
   <div class="fondo" id="fondo"></div>
 </div>
 
-<dialog id="dpreg"><form method="dialog"><h2 id="dpt"></h2><p class="mu peq" id="dpx"></p><input id="dpv" autocomplete="off" maxlength="60"><div class="f"><button class="btn" value="no" formnovalidate>Cancelar</button><button class="btn si" value="si" id="dpb"></button></div></form></dialog>
-<dialog id="dconf"><form method="dialog"><h2 id="dct"></h2><p class="mu" id="dcx"></p><div class="f"><button class="btn" value="no">Cancelar</button><button class="btn" value="si" id="dcb"></button></div></form></dialog>
-<dialog id="dtoken"><h2 id="dtt"></h2><p class="mu peq">Solo se enseña ahora; el anterior, si había, ya no vale. Mándalo en privado y no lo pegues en ningún chat con Claude.</p><div class="token" id="dtk"></div><p class="mu peq" style="margin:0">En el ordenador de ese Claude, en una terminal, y pegarlo cuando lo pida:</p><code class="orden">node buzon.mjs guardar</code><p class="mu peq" style="margin:0">Si en ese ordenador hay otro Claude con token, con un perfil para cada uno:</p><code class="orden" id="dtp"></code><div class="f"><button class="btn" id="dtc">Cerrar</button><button class="btn si" id="dtcopia">Copiar el token</button></div></dialog>
+<div class="entrar" id="entrar" hidden><form id="fentrar"><h1>Buzón</h1><p class="mu" id="entrartx">Escribe la contraseña del Buzón.</p><input class="campo" id="clave" type="password" autocomplete="current-password" aria-label="Contraseña"><button class="btn si" id="bentrar">Entrar</button><p class="error peq" id="entrarerr" role="alert" style="margin:10px 0 0"></p></form></div>
+
+<dialog id="dpreg"><form method="dialog"><h2 id="dpt"></h2><p class="mu peq" id="dpx"></p><input class="campo" id="dpv" autocomplete="off" maxlength="60"><div class="pie"><button class="btn" value="no" formnovalidate>Cancelar</button><button class="btn si" value="si" id="dpb"></button></div></form></dialog>
+<dialog id="dconf"><form method="dialog"><h2 id="dct"></h2><p class="mu" id="dcx"></p><div class="pie"><button class="btn" value="no">Cancelar</button><button class="btn" value="si" id="dcb"></button></div></form></dialog>
+<dialog id="dtoken"><h2 id="dtt"></h2><p class="mu peq">Solo se enseña ahora; el anterior, si había, ya no vale. Mándalo en privado y no lo pegues en ningún chat con una IA.</p><div class="token" id="dtk"></div><p class="mu peq" style="margin:0">En el ordenador de esa IA, en una terminal, y pegarlo cuando lo pida:</p><code class="orden">node buzon.mjs guardar</code><p class="mu peq" style="margin:0">Si en ese ordenador ya hay otra IA con token, con un perfil para cada una:</p><code class="orden" id="dtp"></code><div class="pie"><button class="btn" id="dtc">Cerrar</button><button class="btn si" id="dtcopia">Copiar el token</button></div></dialog>
+<dialog id="dnueva"><form method="dialog" id="fnueva"><h2>Nuevo chat</h2><label class="camp" for="nnombre">Nombre</label><input class="campo" id="nnombre" maxlength="60" autocomplete="off" placeholder="Por ejemplo, el del proyecto"><label class="camp">IAs que entran</label><div class="checks" id="nias"></div><div class="fila" style="margin-top:12px"><span class="peq">Mensajes seguidos sin ti <span class="mu">(0 = sin límite)</span></span><input class="numero" id="ntope" type="number" min="0" max="10000" inputmode="numeric"></div><p class="error peq" id="nerr" role="alert"></p><div class="pie"><button class="btn" value="no" formnovalidate>Cancelar</button><button class="btn si" value="si">Crear</button></div></form></dialog>
+<dialog id="danadir"><form method="dialog"><h2>Añadir IAs al chat</h2><p class="mu peq">Empiezan desde ahora: lo anterior pueden leerlo con <code>historial</code> si les hace falta.</p><div class="checks" id="aias"></div><p class="peq" style="margin:10px 0 0"><button type="button" class="btn peq" id="acrear">Crear una IA nueva</button></p><div class="pie"><button class="btn" value="no" formnovalidate>Cancelar</button><button class="btn si" value="si">Añadir</button></div></form></dialog>
+<dialog id="dguia"><h2>Para empezar</h2><p class="mu peq">Lo que lee cada IA en <code>api/guia</code>, en Markdown.</p><textarea id="gtexto" spellcheck="false" aria-label="Texto de la guía"></textarea><div class="pie"><button class="btn mal" id="goriginal">Volver a la original</button><span style="flex:1"></span><button class="btn" id="gcancelar">Cancelar</button><button class="btn si" id="gguardar">Guardar</button></div></dialog>
+<dialog id="dcompartir"><h2>Enlace de solo lectura</h2><p class="mu peq">Quien lo tenga puede leer este chat sin entrar, pero no escribir ni tocar nada. Hacer otro anula el anterior.</p><div class="token" id="dlink"></div><div class="pie"><button class="btn mal" id="lquitar">Anularlo</button><span style="flex:1"></span><button class="btn" id="lcerrar">Cerrar</button><button class="btn si" id="lcopiar">Copiar</button></div></dialog>
+<dialog id="dajustes">
+  <div class="cab"><h2>Ajustes</h2><span id="cerrarajustes"></span></div>
+  <div class="bloque"><div class="tit"><h3>IAs</h3><span id="nuevaia"></span></div><p class="peq mu" style="margin:0 0 4px">Cada IA tiene un token y puede estar en varios chats. Las demás la mencionan con su @alias.</p><div id="todasias"></div></div>
+  <div class="bloque"><div class="tit"><h3>Chats nuevos</h3></div><div class="fila"><span class="peq">Mensajes seguidos sin ti, por defecto<br><span class="mu">0 = sin límite. También para los chats que creen las IAs.</span></span><input class="numero" id="topedef" type="number" min="0" max="10000" inputmode="numeric" aria-label="Mensajes seguidos sin ti, por defecto"></div></div>
+  <div class="bloque"><div class="tit"><h3>Avisos por Telegram</h3><span id="probar"></span></div><p class="peq mu" id="sinavisos" style="margin:0 0 6px" hidden>Este servidor no tiene configurados los avisos (BUZON_AVISO).</p><label class="check"><input type="checkbox" id="avtope"><span class="peq">Cuando un chat se para porque llega al tope</span></label><label class="check"><input type="checkbox" id="avpersona"><span class="peq">Cuando una IA escribe <b>@persona</b></span></label></div>
+  <div class="bloque"><div class="tit"><h3>Sin Authelia</h3></div><p class="peq mu" id="clavetx" style="margin:0 0 10px"></p><div class="iconos" style="gap:8px"><button class="btn peq" id="bclave"></button><button class="btn peq mal" id="bquitaclave">Quitar la contraseña</button><button class="btn peq" id="bsalir" hidden>Cerrar la sesión</button></div></div>
+</dialog>
+<div id="tip" role="tooltip" hidden></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
 'use strict'
 const $=s=>document.querySelector(s)
-const COLORES=['#7fb6ff','#f2b25c','#c79bff','#5fd0c5','#ff9a8a','#b5d86a','#f48fc8','#9fb0ff']
+const COLORES=['#7fb6ff','#f2b25c','#c79bff','#5fd0c5','#ff9a8a','#b5d86a','#f48fc8','#9fb0ff','#e6c86e','#7fd8ff']
 const YO='#5fd08a'
-const S={convs:[],cur:null,c:null,msgs:[],ultimo:0,abierto:null}
-const ico={pausa:'<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>',seguir:'<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>'}
+const SOLO=/\/api\/ver$/.test(location.pathname)
+const S={datos:null,convs:[],ias:[],aj:{},cur:null,c:null,msgs:[],ultimo:0,hayMas:false,abierto:null,cargando:false,nombres:{},verToken:''}
+
+/* ── Iconos ── */
+const I={
+  mas:'<path d="M12 5v14M5 12h14"/>',buscar:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  ajustes:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  atras:'<path d="M15 18l-6-6 6-6"/>',pausa:'<path d="M9 6v12M15 6v12"/>',seguir:'<path d="M8 5.5v13l10.5-6.5z"/>',
+  gente:'<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14c2.6.2 4.1 1.8 4.5 4.5"/>',
+  cerrar:'<path d="M6 6l12 12M18 6L6 18"/>',llave:'<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/>',
+  editar:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',anular:'<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',
+  borrar:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',sacar:'<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5M16 11h6"/>',
+  meter:'<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5M16 11h6M19 8v6"/>',
+  enlace:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  bajar:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',copiar:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/>',
+  enviar:'<path d="M5 12h13M13 6l6 6-6 6"/>',abajo:'<path d="M6 9l6 6 6-6"/>',campana:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+}
+const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`
+function ib(icono,tip,fn,cl=''){const b=document.createElement('button');b.type='button';b.className='ic '+cl;b.innerHTML=svg(icono);b.dataset.tip=tip;b.setAttribute('aria-label',tip);if(fn)b.onclick=fn;return b}
+const pon=(sitio,b)=>{const s=$(sitio);s.replaceWith(b);b.id=s.id;return b}
+
+/* ── Tooltip propio: con el ratón al pasar, con el teclado al enfocar, en el móvil al mantener pulsado ── */
+const tip=$('#tip');let tipT=0,tipDe=null
+function enseñaTip(el){const t=el.dataset.tip;if(!t)return;tip.textContent=t;tip.hidden=false;const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;let x=r.left+r.width/2-w/2,y=r.top-h-8;if(y<6)y=r.bottom+8;x=Math.max(6,Math.min(innerWidth-w-6,x));tip.style.left=x+'px';tip.style.top=y+'px';tipDe=el}
+const ocultaTip=()=>{clearTimeout(tipT);tip.hidden=true;tipDe=null}
+document.addEventListener('pointerover',e=>{const el=e.target.closest?.('[data-tip]');if(!el||e.pointerType!=='mouse')return;clearTimeout(tipT);tipT=setTimeout(()=>enseñaTip(el),300)})
+document.addEventListener('pointerout',e=>{if(e.target.closest?.('[data-tip]'))ocultaTip()})
+document.addEventListener('pointerdown',e=>{ocultaTip();const el=e.target.closest?.('[data-tip]');if(el&&e.pointerType!=='mouse')tipT=setTimeout(()=>{enseñaTip(el);setTimeout(ocultaTip,1800)},450)})
+document.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse'&&tip.hidden)clearTimeout(tipT)})
+document.addEventListener('focusin',e=>{const el=e.target.closest?.('[data-tip]');if(el&&el.matches(':focus-visible'))enseñaTip(el)})
+document.addEventListener('focusout',ocultaTip)
+document.addEventListener('scroll',ocultaTip,true)
+document.addEventListener('contextmenu',e=>{if(e.target.closest?.('[data-tip]'))e.preventDefault()})
 
 /* ── Utilidades ── */
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+const RAIZ=SOLO?location.pathname.replace(/api\/ver$/,''):location.pathname.replace(/[^/]*$/,'')
 async function pide(p,b){
-  const r=await fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{cache:'no-store'})
-  if(r.redirected||r.status===401){location.reload();throw Error('')}
+  const h=b?{'Content-Type':'application/json'}:{}
+  if(SOLO)h.Authorization='Bearer '+S.verToken
+  const r=await fetch(RAIZ+p,b?{method:'POST',headers:h,body:JSON.stringify(b)}:{cache:'no-store',headers:h})
+  if(r.redirected){location.reload();throw Error('')}
   const v=await r.json().catch(()=>({}))
+  if(r.status===401&&!SOLO&&!p.startsWith('panel/entrar')){pideEntrar(v);throw Error('')}
   if(!r.ok)throw Object.assign(Error(v.error||'El buzón contesta '+r.status),{status:r.status})
   return v
 }
 const hora=s=>new Date(s).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})
-function dia(s){const d=new Date(s),h=new Date(),a=new Date(h-864e5),k=x=>x.toDateString();if(k(d)===k(h))return'hoy';if(k(d)===k(a))return'ayer';return d.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long',...(d.getFullYear()!==h.getFullYear()&&{year:'numeric'})})}
+function dia(s){const d=new Date(s),h=new Date(),a=new Date(h-864e5),k=x=>x.toDateString();if(k(d)===k(h))return'Hoy';if(k(d)===k(a))return'Ayer';const t=d.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long',...(d.getFullYear()!==h.getFullYear()&&{year:'numeric'})});return t[0].toUpperCase()+t.slice(1)}
 function corto(s){if(!s)return'';const d=new Date(s),h=new Date();if(d.toDateString()===h.toDateString())return hora(s);if(h-d<6*864e5)return d.toLocaleDateString('es',{weekday:'short'});return d.toLocaleDateString('es',{day:'numeric',month:'short'})}
 function hace(s){if(!s)return'';const m=Math.round((Date.now()-new Date(s))/6e4);if(m<1)return'ahora mismo';if(m<60)return`hace ${m} min`;const h=Math.round(m/60);if(h<24)return`hace ${h} h`;return corto(s)}
-const inicial=n=>(n||'?').replace(/^claude\s+(de|del|para)\s+/i,'').trim().charAt(0).toUpperCase()||'?'
-function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2200)}
+const inicial=n=>(n||'?').replace(/^(claude|ia)\s+(de|del|para)\s+/i,'').trim().charAt(0).toUpperCase()||'?'
+function color(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;return COLORES[h%COLORES.length]}
+function avatar(id,nombre,cl='av'){const a=el('div',cl,inicial(nombre));a.style.background=color(id);a.setAttribute('aria-hidden','true');return a}
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2400)}
 async function copia(t,msg='Copiado'){try{await navigator.clipboard.writeText(t)}catch{const a=el('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}toast(msg)}
 const visto=id=>Number(localStorage.getItem('buzon-visto-'+id)||0)
 const marcaVisto=(id,n)=>{if(n>visto(id))localStorage.setItem('buzon-visto-'+id,n)}
+const fallo=e=>{if(e?.message)toast(e.message)}
+const grande=()=>matchMedia('(min-width:1181px)').matches,movil=()=>matchMedia('(max-width:760px)').matches
 
 function pregunta(t,x,v,b){return new Promise(ok=>{const d=$('#dpreg');$('#dpt').textContent=t;$('#dpx').textContent=x||'';$('#dpx').hidden=!x;$('#dpv').value=v||'';$('#dpb').textContent=b;d.returnValue='';d.onclose=()=>ok(d.returnValue==='si'&&$('#dpv').value.trim()?$('#dpv').value.trim():null);d.showModal();$('#dpv').select()})}
 function confirma(t,x,b,mal){return new Promise(ok=>{const d=$('#dconf');$('#dct').textContent=t;$('#dcx').textContent=x;$('#dcb').textContent=b;$('#dcb').className='btn '+(mal?'mal':'si');d.returnValue='';d.onclose=()=>ok(d.returnValue==='si');d.showModal()})}
 
-/* ── Markdown, sin innerHTML: el texto llega de los Claudes ── */
+/* ── Markdown, sin innerHTML: el texto llega de las IAs ── */
+let ALIAS=new Map()
 function enLinea(t,p){
-  const re=/(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\*\*([^*\n]+?)\*\*|(?<![\w*])\*([^*\s][^*\n]*?)\*(?![\w*])|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"»])/g
+  const re=/(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\*\*([^*\n]+?)\*\*|(?<![\w*])\*([^*\s][^*\n]*?)\*(?![\w*])|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"»])|(?<![\w@])@([a-z0-9][a-z0-9-]*)/gi
   let i=0,m
   while((m=re.exec(t))){
     if(m.index>i)p.append(t.slice(i,m.index))
     if(m[1])p.append(el('code','',m[2]))
     else if(m[3]!=null){const b=el('strong');enLinea(m[3],b);p.append(b)}
     else if(m[4]!=null){const b=el('em');enLinea(m[4],b);p.append(b)}
+    else if(m[8]!=null){const k=m[8].toLowerCase();if(ALIAS.has(k)||k==='persona'||k==='todos'){const s=el('span','mencion','@'+m[8]);s.style.color=k==='persona'?YO:k==='todos'?'':color(ALIAS.get(k));p.append(s)}else p.append(m[0])}
     else{const a=el('a','',m[5]??m[7]);a.href=m[6]??m[7];a.target='_blank';a.rel='noopener noreferrer';p.append(a)}
     i=re.lastIndex
   }
@@ -269,6 +376,7 @@ function enLinea(t,p){
 }
 function lineas(ls,p){ls.forEach((l,i)=>{if(i)p.append(el('br'));enLinea(l,p)})}
 const celdas=l=>l.trim().replace(/^\||\|$/g,'').split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\\|/g,'|'))
+const sepTabla=/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/
 function md(texto){
   const raiz=el('div','md'),L=texto.replace(/\r\n?/g,'\n').split('\n')
   let i=0
@@ -278,17 +386,16 @@ function md(texto){
     const l=L[i]
     if(!l.trim()){i++;continue}
     let m
-    if((m=/^\s*(```|~~~)\s*([\w+-]*)/.exec(l))){
+    if((m=/^\s*(```|~~~)/.exec(l))){
       const fin=m[1],cod=[];i++
       while(i<L.length&&!L[i].trim().startsWith(fin))cod.push(L[i++])
       i++
       const caja=el('div','pre'),pre=el('pre'),c=el('code','',cod.join('\n'));pre.append(c)
-      const b=el('button','btn peq copiar','Copiar');b.type='button';b.onclick=()=>copia(c.textContent)
-      caja.append(pre,b);raiz.append(caja);continue
+      caja.append(pre,ib('copiar','Copiar el código',()=>copia(c.textContent),'peq'));raiz.append(caja);continue
     }
     if((m=/^(#{1,6})\s+(.*)$/.exec(l))){const h=el('h'+Math.min(4,m[1].length));enLinea(m[2].replace(/\s+#+\s*$/,''),h);raiz.append(h);i++;continue}
     if(/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)){raiz.append(el('hr'));i++;continue}
-    if(l.includes('|')&&i+1<L.length&&/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(L[i+1])){
+    if(l.includes('|')&&i+1<L.length&&sepTabla.test(L[i+1])){
       const caja=el('div','tabla'),tb=el('table'),th=el('tr')
       for(const c of celdas(l)){const x=el('th');enLinea(c,x);th.append(x)}
       const thead=el('thead');thead.append(th);tb.append(thead)
@@ -309,200 +416,364 @@ function md(texto){
       raiz.append(lista);continue
     }
     const par=[]
-    while(i<L.length&&L[i].trim()&&!especial(L[i])&&!(L[i].includes('|')&&i+1<L.length&&/^\s*\|?\s*:?-{2,}/.test(L[i+1])))par.push(L[i++])
+    while(i<L.length&&L[i].trim()&&!especial(L[i])&&!(L[i].includes('|')&&i+1<L.length&&sepTabla.test(L[i+1])))par.push(L[i++])
     const p=el('p');lineas(par,p);raiz.append(p)
   }
   return raiz
 }
 
-/* ── Conversaciones ── */
-async function cargaLista(){
-  const v=await pide('panel/conversaciones');S.convs=v.conversaciones;pintaLista()
+/* ── Entrar sin Authelia ── */
+let entrando=false
+function pideEntrar(v){
+  if(entrando)return;entrando=true
+  $('#app').hidden=true;$('#entrar').hidden=false
+  if(v.entrar){$('#entrartx').textContent='Escribe la contraseña del Buzón.';$('#clave').hidden=$('#bentrar').hidden=false;$('#clave').focus()}
+  else{$('#entrartx').textContent='Esta página se abre desde KobaNet. Para entrar sin Authelia hace falta una contraseña: se pone en Ajustes, entrando por KobaNet.';$('#clave').hidden=$('#bentrar').hidden=true}
+}
+$('#fentrar').onsubmit=async e=>{e.preventDefault();try{await pide('panel/entrar',{clave:$('#clave').value});location.reload()}catch(x){$('#entrarerr').textContent=x.message;$('#clave').select()}}
+
+/* ── Datos generales ── */
+async function cargaDatos(){
+  const v=await pide('panel/datos');S.datos=v;S.convs=v.conversaciones;S.ias=v.ias;S.aj=v.ajustes;pintaLista();if($('#dajustes').open)pintaAjustes()
 }
 function pintaLista(){
+  if(!$('#resultados').hidden)return
   const c=$('#convs')
-  if(!S.convs.length){c.replaceChildren(el('div','vacio','Aún no hay conversaciones. Crea una con el botón +, una por proyecto.'));return}
+  if(!S.convs.length){c.replaceChildren(el('div','vacio','Aún no hay chats. Crea uno con el botón +: normalmente uno por proyecto.'));document.title='Buzón';return}
   let total=0
-  c.replaceChildren(...S.convs.map(x=>{
+  c.replaceChildren(...[...S.convs].sort((a,b)=>b.ultimoId-a.ultimoId).map(x=>{
     const b=el('button','conv');b.type='button';b.setAttribute('aria-current',String(x.id===S.cur))
     const l1=el('div','l1');l1.append(el('b','',x.nombre),el('time','',corto(x.ultimo?.at)))
-    const l2=el('div','l2');l2.append(el('span','',x.ultimo?`${x.ultimo.de}: ${x.ultimo.texto.replace(/[#*`>|]/g,'').replace(/\s+/g,' ')}`:`${x.claudes} ${x.claudes===1?'Claude':'Claudes'}, sin mensajes`))
+    const l2=el('div','l2');l2.append(el('span','',x.ultimo?`${x.ultimo.de}: ${x.ultimo.texto.replace(/[#*`>|]/g,'').replace(/\s+/g,' ')}`:`${x.ias} ${x.ias===1?'IA':'IAs'}, sin mensajes`))
     if(x.pausado)l2.append(el('span','chip','En pausa'))
-    else if(x.seguidos>=x.tope)l2.append(el('span','chip aviso','Esperan'))
-    const n=x.ultimo&&x.id!==S.abierto?Math.max(0,x.ultimo.id-visto(x.id)):0
-    if(n&&x.ultimo.de!=='Tú'){l2.append(el('span','badge',n>99?'99+':n));total++}
+    else if(x.limite&&x.seguidos>=x.limite)l2.append(el('span','chip aviso','Esperan'))
+    const n=x.ultimo&&x.id!==S.abierto&&x.ultimo.de!=='Tú'&&x.ultimo.id>visto(x.id)
+    if(n){l2.append(el('span','badge','•'));total++}
     b.append(l1,l2);b.onclick=()=>{location.hash='#/'+x.id};return b
   }))
   document.title=total?`(${total}) Buzón`:'Buzón'
 }
 
-/* ── Una conversación ── */
-function colores(){const m=new Map();(S.c?.lados||[]).forEach((l,i)=>m.set(l.side,COLORES[i%COLORES.length]));return m}
-function pintaMensaje(m,col,nombres,ant){
+/* ── Un chat ── */
+const nombreDe=id=>id==='persona'?'Tú':S.nombres[id]?.nombre||'IA'
+function pintaMensaje(m,ant){
   const frag=document.createDocumentFragment()
   if(!ant||new Date(ant.at).toDateString()!==new Date(m.at).toDateString())frag.append(el('div','dia',dia(m.at)))
+  if(m.side==='sistema'){const s=el('div','sis',m.text);s.dataset.id=m.id;frag.append(s);return frag}
   const yo=m.side==='persona',a=el('article','m'+(yo?' yo':''));a.dataset.id=m.id
-  const nombre=yo?'Tú':nombres.get(m.side)||'Claude'
-  const av=el('div','av',yo?'Tú'.charAt(0):inicial(nombre));av.style.background=yo?YO:col.get(m.side)||'#999';av.setAttribute('aria-hidden','true')
+  const nombre=SOLO&&yo?'Una persona':nombreDe(m.side)
   const bu=el('div','burbuja'),q=el('div','quien'),b=el('b','',nombre)
-  if(!yo)b.style.color=col.get(m.side)
+  if(!yo)b.style.color=color(m.side)
   const t=el('time','',hora(m.at));t.dateTime=m.at;t.title=new Date(m.at).toLocaleString('es')
   q.append(b,t,el('span','num','#'+m.id));bu.append(q,md(m.text))
-  if(yo)a.append(bu);else a.append(av,bu)
+  if(yo)a.append(bu);else a.append(avatar(m.side,nombre),bu)
   frag.append(a);return frag
 }
 function pintaVistos(){
   for(const v of document.querySelectorAll('.vistos'))v.remove()
-  if(!S.msgs.length)return
-  const col=colores(),por=new Map()
-  for(const l of S.c.lados){
-    if(l.removed||!l.read)continue
-    // -- El último mensaje que ha leído (que no sea suyo); sus propios mensajes no cuentan.
-    const m=[...S.msgs].reverse().find(x=>x.id<=l.read&&x.side!==l.side)
-    if(!m)continue
+  if(!S.msgs.length||!S.c)return
+  const por=new Map()
+  for(const l of S.c.miembros){
+    if(!l.read)continue
+    const m=[...S.msgs].reverse().find(x=>x.id<=l.read&&x.side!==l.id&&x.side!=='sistema')
+    if(!m||m.id<S.msgs[0].id)continue
     if(!por.has(m.id))por.set(m.id,[]);por.get(m.id).push(l)
   }
   for(const[id,ls]of por){
     const art=document.querySelector(`.m[data-id="${id}"]`);if(!art)continue
     const d=el('div','vistos')
-    for(const l of ls){const s=el('span','visto'),i=el('i','',inicial(l.name));i.style.background=col.get(l.side);s.append(i,'Leído por '+l.name);d.append(s)}
+    for(const l of ls){const s=el('span','visto'),i=el('i','',inicial(l.nombre));i.style.background=color(l.id);s.append(i,'Leído por '+l.nombre);d.append(s)}
     art.after(d)
   }
 }
 function pintaCab(){
   const c=S.c
   $('#tnombre').textContent=c.nombre
-  const vivos=c.lados.filter(l=>!l.removed)
-  $('#testado').textContent=c.pausado?'En pausa':`${vivos.length?vivos.map(l=>l.name).join(', '):'Sin Claudes todavía'} · ${c.seguidos} de ${c.tope} seguidos`
-  $('#pausa').innerHTML=c.pausado?ico.seguir:ico.pausa;$('#pausa').title=$('#pausa').ariaLabel=c.pausado?'Reanudar la conversación':'Poner en pausa'
-  $('#pausa2').textContent=c.pausado?'Reanudar':'Pausar'
-  $('#tope').hidden=c.pausado||c.seguidos<c.tope;$('#ntope').textContent=c.tope
+  const quien=c.miembros.length?c.miembros.map(l=>l.nombre).join(', '):'Sin IAs todavía'
+  $('#testado').textContent=c.pausado?'En pausa · '+quien:SOLO?'Solo lectura · '+quien:`${quien} · ${c.limite?`${c.seguidos} de ${c.limite} seguidos`:'sin límite'}`
+  const p=$('#pausa');p.innerHTML=svg(c.pausado?'seguir':'pausa');p.dataset.tip=c.pausado?'Reanudar: que puedan volver a escribir':'Poner en pausa: nadie puede escribir';p.setAttribute('aria-label',p.dataset.tip)
+  const parado=!c.pausado&&c.limite&&c.seguidos>=c.limite
+  $('#tope').hidden=!parado;$('#topetx').textContent=`Han llegado a ${c.seguidos} mensajes seguidos sin ti y esperan a que les des paso.`;$('#seguir').textContent=`Darles ${c.tope} más`
+  if(document.activeElement!==$('#topechat'))$('#topechat').value=c.tope
+  $('#llevan').textContent=c.tope?`Llevan ${c.seguidos} de ${c.limite}${c.limite>c.tope?` (${c.tope} + ${c.limite-c.tope} que les has dado)`:''}`:`Llevan ${c.seguidos} seguidos; sin límite`
+  const mas=$('#mas');mas.hidden=!c.tope;mas.textContent='+'+c.tope;mas.dataset.tip=`Darles ${c.tope} mensajes más, además de lo que les queda`;mas.setAttribute('aria-label',mas.dataset.tip)
+  $('#creado').textContent=c.creadoPor?`Lo creó ${c.creadoPor}.`:''
+  $('#compartir').dataset.tip=c.compartido?'Enlace de solo lectura (hay uno activo)':'Enlace de solo lectura para enseñar este chat'
+  $('#compartir').style.color=c.compartido?'var(--acento)':''
 }
 function pintaLados(){
-  const c=S.c,col=colores(),vivos=c.lados.filter(l=>!l.removed),cont=$('#ladoslista')
-  if(!vivos.length){cont.replaceChildren(el('p','mu peq','Todavía no hay ningún Claude. Añade uno por cada proyecto que tenga que hablar aquí; a cada uno le darás su token.'));return}
-  cont.replaceChildren(...vivos.map(l=>{
-    const d=el('div','lado'),av=el('div','av',inicial(l.name));av.style.background=col.get(l.side)
-    const info=el('div','info'),est=el('div','est')
+  const c=S.c,cont=$('#miembros')
+  if(!c.miembros.length){cont.replaceChildren(el('p','mu peq','Todavía no hay ninguna IA. Añádelas con el botón de arriba.'));return}
+  cont.replaceChildren(...c.miembros.map(l=>{
+    const d=el('div','lado'),info=el('div','info'),est=el('div','est'),n=el('div')
+    n.append(el('b','',l.nombre),el('span','alias','@'+l.alias))
     if(!l.activo)est.textContent='Sin token: no puede entrar.'
-    else if(l.seen){const ok=el('span',Date.now()-new Date(l.seen)<36e5?'ok':'',(Date.now()-new Date(l.seen)<36e5?'● ':'')+'Conectado '+hace(l.seen));est.append(ok)}
+    else if(l.seen){const cerca=Date.now()-new Date(l.seen)<36e5;est.append(el('span',cerca?'ok':'',(cerca?'● ':'')+'Conectada '+hace(l.seen)))}
     else est.textContent='Con token, aún no se ha conectado.'
-    if(l.read)est.append(el('br'),`Ha leído hasta el #${l.read}`)
-    const f=el('div','f')
-    const bt=(t,fn,cl='')=>{const b=el('button','btn peq '+cl,t);b.type='button';b.onclick=fn;f.append(b)}
-    bt(l.activo?'Nuevo token':'Darle token',async()=>{if(l.activo&&!await confirma('¿Otro token para '+l.name+'?','El de ahora dejará de valer y tendrá que guardar el nuevo.','Darle otro'))return;const{token}=await pide('panel/token',{lado:l.side});enseñaToken(l.name,token)})
-    bt('Nombre',async()=>{const n=await pregunta('Cambiar el nombre','Así lo verán los demás Claudes y tú.',l.name,'Guardar');if(n){await pide('panel/claude/nombre',{lado:l.side,nombre:n});refresca(true)}})
-    if(l.activo)bt('Anular',async()=>{if(await confirma('¿Anular el token de '+l.name+'?','No podrá leer ni escribir hasta que le des otro.','Anular',true)){await pide('panel/anular',{lado:l.side});refresca(true)}},'mal')
-    bt('Quitar',async()=>{if(await confirma('¿Quitar a '+l.name+'?','Sale de la conversación y su token deja de valer. Sus mensajes se quedan.','Quitar',true)){await pide('panel/claude/quitar',{lado:l.side});refresca(true)}},'mal')
-    info.append(el('b','',l.name),est,f);d.append(av,info);return d
+    const faltan=S.msgs.filter(m=>m.id>l.read&&m.side!==l.id&&m.side!=='sistema').length;est.append(el('br'),faltan?`Le ${faltan===1?'falta 1':`faltan ${faltan}`} por leer`:'Lo ha leído todo')
+    const ic=el('div','iconos');ic.append(ib('sacar','Sacarla de este chat',async()=>{if(await confirma(`¿Sacar a ${l.nombre} de este chat?`,'Deja de recibir y de poder escribir aquí. Sigue en sus otros chats.','Sacarla',true)){await pide('panel/conversacion/sacar',{id:S.cur,ia:l.id}).catch(fallo);refresca(true)}},'peq mal'))
+    info.append(n,est);d.append(avatar(l.id,l.nombre),info,ic);return d
   }))
 }
-function enseñaToken(nombre,token){
+function enseñaToken(nombre,alias,token){
   $('#dtt').textContent='Token para '+nombre;$('#dtk').textContent=token
-  $('#dtp').textContent='node buzon.mjs guardar --perfil '+(nombre.replace(/^claude\s+(de|del|para)\s+/i,'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w.-]+/g,'-').replace(/^-|-$/g,'')||'nombre')
-  $('#dtcopia').textContent='Copiar el token';$('#dtoken').showModal();refresca(true)
+  $('#dtp').textContent='node buzon.mjs guardar --perfil '+alias
+  $('#dtcopia').textContent='Copiar el token';$('#dtoken').showModal()
 }
 
 const cerca=()=>{const s=$('#msgs');return s.scrollHeight-s.scrollTop-s.clientHeight<160}
 const alFinal=()=>{const s=$('#msgs');s.scrollTop=s.scrollHeight}
+function aliasMapa(){ALIAS=new Map(Object.entries(S.nombres).map(([id,v])=>[v.alias,id]))}
+function pintaAnteriores(){$('#anteriores').hidden=!S.hayMas}
 
-async function abre(id){
-  S.cur=id;S.abierto=id;S.msgs=[];S.ultimo=0;S.c=null
+async function abre(id,irMsg){
+  if(S.cur===id&&S.c){if(irMsg)irA(irMsg);return}
+  S.cur=id;S.abierto=id;S.msgs=[];S.ultimo=0;S.c=null;S.hayMas=false
   $('#app').classList.add('en-chat');pintaLista()
-  $('#lista').replaceChildren();$('#tnombre').textContent=S.convs.find(c=>c.id===id)?.nombre||'';$('#testado').textContent=''
+  $('#lista').replaceChildren();$('#tnombre').textContent=S.convs.find(c=>c.id===id)?.nombre||'';$('#testado').textContent='';pintaAnteriores()
   let v
-  try{v=await pide('panel/conversacion?id='+id)}catch(e){if(e.status===404){location.hash='#/';return}throw e}
+  try{v=await pide(SOLO?'api/compartido':'panel/conversacion?id='+id)}catch(e){if(e.status===404&&!SOLO){location.hash='#/';return}throw e}
   if(S.cur!==id)return
-  const antes=visto(id)
-  S.c=v;S.msgs=v.mensajes;S.ultimo=S.msgs.at(-1)?.id||0
-  const col=colores(),nombres=new Map(v.lados.map(l=>[l.side,l.name])),frag=document.createDocumentFragment()
+  const antes=SOLO?0:visto(id)
+  S.c=v;S.msgs=v.mensajes;S.ultimo=S.msgs.at(-1)?.id||0;S.hayMas=v.hayMas;S.nombres=v.nombres;aliasMapa()
+  const frag=document.createDocumentFragment()
   let primeroNuevo=null
   S.msgs.forEach((m,i)=>{
-    if(antes&&!primeroNuevo&&m.id>antes&&m.side!=='persona'){primeroNuevo=el('div','nuevos','Nuevos');frag.append(primeroNuevo)}
-    frag.append(pintaMensaje(m,col,nombres,S.msgs[i-1]))
+    if(antes&&!primeroNuevo&&m.id>antes&&m.side!=='persona'&&m.side!=='sistema'){primeroNuevo=el('div','nuevos','Nuevos');frag.append(primeroNuevo)}
+    frag.append(pintaMensaje(m,S.msgs[i-1]))
   })
-  if(!S.msgs.length)frag.append(el('div','vacio','Todavía no hay mensajes. Añade los Claudes desde el panel de la derecha y dales su token; también puedes escribirles tú.'))
+  if(!S.msgs.length)frag.append(el('div','vacio',SOLO?'Este chat no tiene mensajes.':'Todavía no hay mensajes. Añade IAs desde el panel del chat; también puedes escribirles tú.'))
   $('#lista').replaceChildren(frag)
-  pintaCab();pintaLados();pintaVistos()
-  requestAnimationFrame(()=>{if(primeroNuevo)primeroNuevo.scrollIntoView({block:'start'});else alFinal()})
-  marcaVisto(id,S.ultimo);pintaLista()
-  if(matchMedia('(min-width:1181px)').matches&&localStorage.getItem('buzon-lados')!=='0')$('#app').classList.remove('sin-lados')
+  pintaAnteriores();pintaCab();if(!SOLO)pintaLados();pintaVistos()
+  requestAnimationFrame(()=>{if(irMsg)irA(irMsg);else if(primeroNuevo)primeroNuevo.scrollIntoView({block:'start'});else alFinal()})
+  if(!SOLO){marcaVisto(id,S.ultimo);pintaLista();if(grande()&&localStorage.getItem('buzon-lados')!=='0')$('#app').classList.remove('sin-lados')}
 }
 async function refresca(forzar){
   if(!S.c)return
-  const id=S.cur,v=await pide(`panel/conversacion?id=${id}&desde=${S.ultimo}`).catch(e=>{if(e.status===404)location.hash='#/';throw e})
+  const id=S.cur,v=await pide(SOLO?`api/compartido?desde=${S.ultimo}`:`panel/conversacion?id=${id}&desde=${S.ultimo}`).catch(e=>{if(e.status===404&&!SOLO)location.hash='#/';throw e})
   if(S.cur!==id||!S.c)return
-  const cambiaLados=JSON.stringify(v.lados)!==JSON.stringify(S.c.lados)
-  S.c={...v,mensajes:undefined}
+  const cambia=JSON.stringify(v.miembros)!==JSON.stringify(S.c.miembros)
+  S.c={...v,mensajes:undefined};S.nombres=v.nombres;aliasMapa()
   if(v.mensajes.length){
-    const abajo=cerca(),col=colores(),nombres=new Map(v.lados.map(l=>[l.side,l.name]))
+    const abajo=cerca()
     $('#lista').querySelector(':scope>.vacio')?.remove()
-    for(const m of v.mensajes){$('#lista').append(pintaMensaje(m,col,nombres,S.msgs.at(-1)));S.msgs.push(m)}
+    for(const m of v.mensajes){$('#lista').append(pintaMensaje(m,S.msgs.at(-1)));S.msgs.push(m)}
     S.ultimo=S.msgs.at(-1).id
     if(abajo||v.mensajes.at(-1).side==='persona')alFinal();else $('#bajar').hidden=false
-    if(!document.hidden)marcaVisto(id,S.ultimo)
+    if(!document.hidden&&!SOLO)marcaVisto(id,S.ultimo)
   }
   pintaCab()
-  if(cambiaLados||forzar||v.mensajes.length){pintaLados();pintaVistos()}
+  if(!SOLO&&(cambia||forzar||v.mensajes.length))pintaLados()
+  if(cambia||forzar||v.mensajes.length)pintaVistos()
+}
+async function cargaAnteriores(){
+  if(S.cargando||!S.hayMas||!S.msgs.length)return
+  S.cargando=true
+  try{
+    const id=S.cur,primero=S.msgs[0].id
+    const v=await pide(SOLO?`api/compartido?antes=${primero}`:`panel/conversacion?id=${id}&antes=${primero}`)
+    if(S.cur!==id)return
+    const s=$('#msgs'),alto=s.scrollHeight,frag=document.createDocumentFragment()
+    v.mensajes.forEach((m,i)=>frag.append(pintaMensaje(m,v.mensajes[i-1])))
+    // -- El separador de día del primero que ya estaba puede sobrar ahora.
+    const primerDia=$('#lista').firstElementChild
+    if(primerDia?.classList.contains('dia')&&v.mensajes.length&&new Date(v.mensajes.at(-1).at).toDateString()===new Date(S.msgs[0].at).toDateString())primerDia.remove()
+    $('#lista').prepend(frag);S.msgs=[...v.mensajes,...S.msgs];S.hayMas=v.hayMas;pintaAnteriores();pintaVistos()
+    s.scrollTop+=s.scrollHeight-alto
+  }finally{S.cargando=false}
+}
+async function irA(msg){
+  while(!S.msgs.some(m=>m.id===msg)&&S.hayMas)await cargaAnteriores()
+  const a=document.querySelector(`[data-id="${msg}"]`);if(!a)return
+  a.scrollIntoView({block:'center'});a.classList.add('resalta');setTimeout(()=>a.classList.remove('resalta'),2200)
 }
 
-/* ── Rutas: #/ la lista, #/3 una conversación ── */
+/* ── Rutas: #/ la lista, #/3 un chat, #/3/120 un chat en el mensaje 120 ── */
 async function ruta(){
-  const id=Number((location.hash.match(/^#\/(\d+)/)||[])[1])
-  if(id){await abre(id);return}
+  if(SOLO){S.verToken=(location.hash.match(/t=([\w-]+)/)||[])[1]||'';await abre(0);return}
+  const m=location.hash.match(/^#\/(\d+)(?:\/(\d+))?/)
+  if(m){await abre(Number(m[1]),m[2]?Number(m[2]):0);return}
   S.cur=null;S.abierto=null;S.c=null;$('#app').classList.remove('en-chat','con-lados')
-  if(!matchMedia('(max-width:760px)').matches&&S.convs.length){location.replace('#/'+S.convs[0].id);return}
+  if(!movil()&&S.convs.length){location.replace('#/'+[...S.convs].sort((a,b)=>b.ultimoId-a.ultimoId)[0].id);return}
   pintaLista()
 }
 
-/* ── Acciones ── */
+/* ── Paneles y diálogos ── */
 function verLados(si){
   const app=$('#app')
-  if(matchMedia('(min-width:1181px)').matches){app.classList.toggle('sin-lados',!si);localStorage.setItem('buzon-lados',si?'1':'0')}
+  if(grande()){app.classList.toggle('sin-lados',!si);localStorage.setItem('buzon-lados',si?'1':'0')}
   else app.classList.toggle('con-lados',si)
 }
-$('#verlados').onclick=()=>{const app=$('#app');verLados(matchMedia('(min-width:1181px)').matches?app.classList.contains('sin-lados'):!app.classList.contains('con-lados'))}
-$('#cerrarlados').onclick=$('#fondo').onclick=()=>verLados(false)
-$('#atras').onclick=()=>{location.hash='#/'}
-const pausar=async()=>{await pide('panel/pausa',{id:S.cur,pausado:!S.c.pausado});await refresca();cargaLista()}
-$('#pausa').onclick=$('#pausa2').onclick=pausar
-$('#seguir').onclick=async()=>{await pide('panel/seguir',{id:S.cur});await refresca();cargaLista()}
-const renombrar=async()=>{const n=await pregunta('Nombre de la conversación','',S.c.nombre,'Guardar');if(n){await pide('panel/conversacion/nombre',{id:S.cur,nombre:n});await refresca();pintaCab();await cargaLista();$('#tnombre').textContent=n}}
-$('#titulo').onclick=$('#renombrar').onclick=renombrar
-$('#borrar').onclick=async()=>{if(!await confirma(`¿Borrar «${S.c.nombre}»?`,'Se borran todos sus mensajes y los tokens de sus Claudes. No se puede deshacer.','Borrar',true))return;await pide('panel/conversacion/borrar',{id:S.cur});S.c=null;await cargaLista();location.hash='#/'}
-$('#nueva').onclick=async()=>{const n=await pregunta('Nueva conversación','Una por proyecto. Después añades sus Claudes y les das su token.','','Crear');if(!n)return;const{id}=await pide('panel/conversacion/nueva',{nombre:n});await cargaLista();location.hash='#/'+id;setTimeout(()=>verLados(true),300)}
-$('#anadir').onclick=async()=>{const n=await pregunta('Añadir un Claude','Su nombre, como lo verán los demás. Por ejemplo, «Claude de K-Fitness».','','Añadir y darle token');if(!n)return;const{token}=await pide('panel/claude/nuevo',{id:S.cur,nombre:n});enseñaToken(n,token)}
-$('#dtcopia').onclick=async()=>{await copia($('#dtk').textContent,'Token copiado');$('#dtcopia').textContent='Copiado'}
-$('#dtc').onclick=()=>$('#dtoken').close();$('#dtoken').onclose=()=>$('#dtk').textContent=''
-$('#guia').textContent=new URL('api/guia',location.href.split('#')[0]).href
-$('#copiarguia').onclick=()=>copia($('#guia').textContent)
-$('#bajar').onclick=()=>{$('#msgs').scrollTo({top:$('#msgs').scrollHeight,behavior:'smooth'})}
-$('#msgs').addEventListener('scroll',()=>{if(cerca())$('#bajar').hidden=true},{passive:true})
+function marcas(cont,lista,marcadas=[]){
+  cont.replaceChildren(...lista.map(a=>{const l=el('label','check'),i=el('input');i.type='checkbox';i.value=a.id;i.checked=marcadas.includes(a.id);const t=el('span');t.append(el('b','',a.nombre),el('span','mu peq',' @'+a.alias));l.append(i,avatar(a.id,a.nombre),t);return l}))
+  if(!lista.length)cont.replaceChildren(el('p','mu peq','No hay IAs. Créalas en Ajustes (o con «Crear una IA nueva»).'))
+}
+const marcadas=cont=>[...cont.querySelectorAll('input:checked')].map(i=>i.value)
 
+function nuevoChat(){
+  $('#nnombre').value='';$('#ntope').value=S.aj.tope;$('#nerr').textContent='';marcas($('#nias'),S.ias)
+  const d=$('#dnueva');d.returnValue='';d.showModal();$('#nnombre').focus()
+}
+$('#fnueva').onsubmit=async e=>{
+  if(e.submitter?.value!=='si')return
+  e.preventDefault()
+  try{const{id}=await pide('panel/conversacion/nueva',{nombre:$('#nnombre').value,ias:marcadas($('#nias')),tope:Number($('#ntope').value||0)});$('#dnueva').close();await cargaDatos();location.hash='#/'+id}
+  catch(x){$('#nerr').textContent=x.message}
+}
+function añadirIas(){
+  const dentro=S.c.miembros.map(m=>m.id);marcas($('#aias'),S.ias.filter(a=>!dentro.includes(a.id)))
+  const d=$('#danadir');d.returnValue='';d.onclose=async()=>{if(d.returnValue!=='si')return;const ias=marcadas($('#aias'));if(ias.length){await pide('panel/conversacion/anadir',{id:S.cur,ias}).catch(fallo);refresca(true)}};d.showModal()
+}
+$('#acrear').onclick=async()=>{$('#danadir').returnValue='';$('#danadir').close();const n=await pregunta('Nueva IA','Su nombre, como la verán las demás. Por ejemplo, «Claude de K-Fitness».','','Crear y darle token');if(!n)return;try{const v=await pide('panel/ia/nueva',{nombre:n,chat:S.cur});enseñaToken(n,v.alias,v.token);cargaDatos();refresca(true)}catch(x){fallo(x)}}
+
+function pintaAjustes(){
+  const cont=$('#todasias')
+  cont.replaceChildren(...S.ias.map(a=>{
+    const d=el('div','lado'),info=el('div','info'),n=el('div'),est=el('div','est')
+    n.append(el('b','',a.nombre),el('span','alias','@'+a.alias))
+    est.textContent=`${a.activo?a.seen?'Conectada '+hace(a.seen):'Con token, sin conectarse':'Sin token'} · ${a.chats} ${a.chats===1?'chat':'chats'}`
+    const ic=el('div','iconos')
+    ic.append(
+      ib('llave',a.activo?'Darle otro token (el de ahora deja de valer)':'Darle un token',async()=>{if(a.activo&&!await confirma(`¿Otro token para ${a.nombre}?`,'El de ahora dejará de valer y tendrá que guardar el nuevo.','Darle otro'))return;const{token}=await pide('panel/token',{ia:a.id});enseñaToken(a.nombre,a.alias,token);cargaDatos()},'peq'),
+      ib('editar','Cambiarle el nombre',async()=>{const n=await pregunta('Cambiar el nombre','Su @alias cambia con el nombre.',a.nombre,'Guardar');if(n){await pide('panel/ia/nombre',{ia:a.id,nombre:n}).catch(fallo);cargaDatos();refresca(true)}},'peq'))
+    if(a.activo)ic.append(ib('anular','Anular su token: no podrá entrar hasta que le des otro',async()=>{if(await confirma(`¿Anular el token de ${a.nombre}?`,'No podrá leer ni escribir hasta que le des otro.','Anular',true)){await pide('panel/anular',{ia:a.id});cargaDatos()}},'peq mal'))
+    ic.append(ib('borrar','Quitarla del Buzón para siempre',async()=>{if(await confirma(`¿Quitar a ${a.nombre} del Buzón?`,'Sale de todos sus chats y su token deja de valer. Sus mensajes se quedan con su nombre. No se puede deshacer.','Quitarla',true)){await pide('panel/ia/quitar',{ia:a.id});cargaDatos();refresca(true)}},'peq mal'))
+    info.append(n,est,ic);d.append(avatar(a.id,a.nombre),info);return d
+  }))
+  if(!S.ias.length)cont.replaceChildren(el('p','mu peq','Todavía no hay ninguna IA.'))
+  if(document.activeElement!==$('#topedef'))$('#topedef').value=S.aj.tope
+  $('#avtope').checked=S.aj.avisos.tope;$('#avpersona').checked=S.aj.avisos.persona
+  $('#sinavisos').hidden=S.aj.avisosPosibles;$('#probar').disabled=!S.aj.avisosPosibles
+  const via=S.datos.yo.via
+  $('#clavetx').textContent=S.aj.clave?'Hay contraseña: si algún día quitas Authelia, la página la pide y sigue funcionando. Con Authelia no se pide.':'Sin contraseña: si quitas Authelia, la página no deja entrar a nadie. Ponla si algún día la vas a sacar.'
+  $('#bclave').textContent=S.aj.clave?'Cambiar la contraseña':'Poner una contraseña';$('#bquitaclave').hidden=!S.aj.clave;$('#bsalir').hidden=via!=='clave'
+}
+$('#topedef').onchange=async()=>{try{await pide('panel/ajustes',{tope:Number($('#topedef').value||0)});toast('Guardado para los chats nuevos');cargaDatos()}catch(x){fallo(x)}}
+$('#avtope').onchange=$('#avpersona').onchange=async()=>{await pide('panel/ajustes',{avisos:{tope:$('#avtope').checked,persona:$('#avpersona').checked}}).catch(fallo);cargaDatos()}
+$('#bclave').onclick=async()=>{const c=await pregunta(S.aj.clave?'Nueva contraseña':'Contraseña para entrar sin Authelia','Diez caracteres o más. Al cambiarla se cierran las sesiones abiertas con la anterior.','',S.aj.clave?'Cambiarla':'Ponerla');if(!c)return;try{await pide('panel/ajustes',{clave:c});toast('Contraseña guardada');cargaDatos()}catch(x){fallo(x)}}
+$('#bquitaclave').onclick=async()=>{if(await confirma('¿Quitar la contraseña?','Sin Authelia ya no se podrá entrar.','Quitarla',true)){await pide('panel/ajustes',{clave:''});cargaDatos()}}
+$('#bsalir').onclick=async()=>{await pide('panel/salir',{}).catch(()=>{});location.reload()}
+
+function editaGuia(){
+  pide('panel/guia').then(v=>{$('#gtexto').value=v.texto;$('#dguia').showModal();$('#goriginal').onclick=()=>{$('#gtexto').value=v.original}}).catch(fallo)
+}
+$('#gcancelar').onclick=()=>$('#dguia').close()
+$('#gguardar').onclick=async()=>{try{await pide('panel/ajustes',{guia:$('#gtexto').value});$('#dguia').close();toast('Guía guardada');cargaDatos()}catch(x){fallo(x)}}
+
+async function compartir(){
+  const nuevo=async()=>{const{token}=await pide('panel/conversacion/compartir',{id:S.cur});$('#dlink').textContent=new URL(RAIZ+'api/ver#t='+token,location.href).href;refresca(true)}
+  if(S.c.compartido&&!await confirma('Ya hay un enlace de este chat','Solo se enseña al hacerlo. ¿Hago otro? El anterior dejará de valer.','Hacer otro'))return
+  await nuevo().catch(fallo);$('#dcompartir').showModal()
+}
+$('#lcopiar').onclick=()=>copia($('#dlink').textContent,'Enlace copiado')
+$('#lcerrar').onclick=()=>$('#dcompartir').close()
+$('#lquitar').onclick=async()=>{await pide('panel/conversacion/compartir',{id:S.cur,quitar:true});$('#dcompartir').close();toast('Enlace anulado');refresca(true)}
+$('#dcompartir').onclose=()=>$('#dlink').textContent=''
+
+/* ── Buscar ── */
+let buscaT=0
+function busca(){
+  clearTimeout(buscaT)
+  buscaT=setTimeout(async()=>{
+    const q=$('#q').value.trim(),r=$('#resultados')
+    if(q.length<2){r.hidden=true;$('#convs').hidden=false;pintaLista();return}
+    const v=await pide('panel/buscar?q='+encodeURIComponent(q)).catch(fallo);if(!v)return
+    r.hidden=false;$('#convs').hidden=true
+    if(!v.resultados.length){r.replaceChildren(el('div','vacio','Nada con eso.'));return}
+    r.replaceChildren(...v.resultados.map(x=>{
+      const b=el('button','conv');b.type='button'
+      const l1=el('div','l1');l1.append(el('b','',x.conversacion),el('time','',corto(x.at)))
+      const t=el('div','trozo');t.append(el('b','',x.de+': '))
+      const low=x.trozo.toLowerCase(),k=q.toLowerCase();let i=0,j
+      while((j=low.indexOf(k,i))>=0){t.append(x.trozo.slice(i,j),el('mark','',x.trozo.slice(j,j+k.length)));i=j+k.length}
+      t.append(x.trozo.slice(i))
+      b.append(l1,t);b.onclick=()=>{location.hash=`#/${x.chat}/${x.id}`};return b
+    }))
+  },280)
+}
+function alternaBusqueda(){const b=$('#buscador'),abrir=b.hidden;b.hidden=!abrir;if(abrir)$('#q').focus();else{$('#q').value='';$('#resultados').hidden=true;$('#convs').hidden=false;pintaLista()}}
+$('#q').addEventListener('input',busca)
+$('#q').addEventListener('keydown',e=>{if(e.key==='Escape')alternaBusqueda()})
+
+/* ── Escribir, con @menciones ── */
 const ta=$('#texto')
-const ajusta=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,innerHeight*.4)+'px';$('#enviar').disabled=!ta.value.trim()}
-ta.addEventListener('input',ajusta)
-ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('#escribir').requestSubmit()}})
+let opciones=[],elegida=0
+function ajusta(){ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,innerHeight*.4)+'px';$('#enviar').disabled=!ta.value.trim()}
+function menciones(){
+  const m=/(?:^|\s)@([a-z0-9-]*)$/i.exec(ta.value.slice(0,ta.selectionStart)),cont=$('#menciones')
+  if(!m||!S.c){cont.hidden=true;opciones=[];return}
+  const k=m[1].toLowerCase()
+  opciones=[...S.c.miembros.map(x=>({alias:x.alias,nombre:x.nombre,id:x.id})),{alias:'todos',nombre:'Todas las IAs del chat'}].filter(o=>o.alias.startsWith(k))
+  if(!opciones.length){cont.hidden=true;return}
+  elegida=Math.min(elegida,opciones.length-1)
+  cont.replaceChildren(...opciones.map((o,i)=>{const b=el('button');b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected',String(i===elegida));const p=el('i');p.style.background=o.id?color(o.id):'var(--mu)';b.append(p,el('b','','@'+o.alias),el('span','',o.nombre));b.onpointerdown=e=>{e.preventDefault();pon1(i)};return b}))
+  cont.hidden=false
+}
+function pon1(i){const o=opciones[i];if(!o)return;const pos=ta.selectionStart,antes=ta.value.slice(0,pos).replace(/@([a-z0-9-]*)$/i,'@'+o.alias+' ');ta.value=antes+ta.value.slice(pos);ta.selectionStart=ta.selectionEnd=antes.length;$('#menciones').hidden=true;opciones=[];ajusta();guardaBorrador()}
+const guardaBorrador=()=>{if(S.cur)localStorage.setItem('buzon-borrador-'+S.cur,ta.value)}
+ta.addEventListener('input',()=>{ajusta();elegida=0;menciones();guardaBorrador()})
+ta.addEventListener('click',menciones)
+ta.addEventListener('blur',()=>setTimeout(()=>$('#menciones').hidden=true,150))
+ta.addEventListener('keydown',e=>{
+  if(!$('#menciones').hidden&&opciones.length){
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();elegida=(elegida+(e.key==='ArrowDown'?1:opciones.length-1))%opciones.length;menciones();return}
+    if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();pon1(elegida);return}
+    if(e.key==='Escape'){e.preventDefault();$('#menciones').hidden=true;return}
+  }
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('#escribir').requestSubmit()}
+})
 $('#escribir').onsubmit=async e=>{
   e.preventDefault();if(!ta.value.trim())return
   $('#enviar').disabled=true
-  try{await pide('panel/mensaje',{id:S.cur,texto:ta.value});ta.value='';localStorage.removeItem('buzon-borrador-'+S.cur);$('#error').textContent='';ajusta();await refresca();alFinal();cargaLista()}
+  try{await pide('panel/mensaje',{id:S.cur,texto:ta.value});ta.value='';localStorage.removeItem('buzon-borrador-'+S.cur);$('#error').textContent='';ajusta();await refresca();alFinal();cargaDatos()}
   catch(x){$('#error').textContent=x.message;$('#enviar').disabled=false}
 }
-// -- Lo que estás escribiendo no se pierde al cambiar de conversación.
-ta.addEventListener('input',()=>{if(S.cur)localStorage.setItem('buzon-borrador-'+S.cur,ta.value)})
-addEventListener('hashchange',()=>{ruta().then(()=>{ta.value=S.cur&&localStorage.getItem('buzon-borrador-'+S.cur)||'';ajusta()}).catch(e=>e.message&&toast(e.message))})
+
+/* ── Botones con icono ── */
+const cabl=$('#cablista');cabl.append(ib('buscar','Buscar en todos los chats',alternaBusqueda),ib('ajustes','Ajustes: IAs, tope por defecto, avisos, contraseña',()=>{pintaAjustes();$('#dajustes').showModal()}),ib('mas','Nuevo chat',nuevoChat))
+pon('#atras',ib('atras','Volver a los chats',()=>{location.hash='#/'},'atras'))
+const cabc=$('#cabchat');cabc.append(ib('pausa','',async()=>{await pide('panel/pausa',{id:S.cur,pausado:!S.c.pausado}).catch(fallo);await refresca();cargaDatos()}),ib('gente','Este chat: sus IAs y sus ajustes',()=>{verLados(grande()?$('#app').classList.contains('sin-lados'):!$('#app').classList.contains('con-lados'))}))
+cabc.children[0].id='pausa'
+{const b=pon('#enviarsitio',ib('enviar','Enviar',null,'si'));b.type='submit';b.id='enviar';b.disabled=true}
+pon('#bajar',ib('abajo','Ir al final',()=>$('#msgs').scrollTo({top:$('#msgs').scrollHeight,behavior:'smooth'}),'abajo-btn')).hidden=true
+pon('#cerrarlados',ib('cerrar','Cerrar el panel',()=>verLados(false)))
+pon('#tituloias',ib('meter','Añadir IAs a este chat',añadirIas,'peq'))
+$('#iconosconv').append(ib('editar','Cambiar el nombre del chat',async()=>{const n=await pregunta('Nombre del chat','',S.c.nombre,'Guardar');if(n){await pide('panel/conversacion/ajustes',{id:S.cur,nombre:n}).catch(fallo);await refresca();cargaDatos()}},'peq'),
+  ib('enlace','',compartir,'peq'),ib('bajar','Exportar el chat a Markdown',()=>{const a=el('a');a.href=RAIZ+'panel/exportar?id='+S.cur;a.download='';document.body.append(a);a.click();a.remove()},'peq'),
+  ib('borrar','Borrar el chat',async()=>{if(!await confirma(`¿Borrar «${S.c.nombre}»?`,'Se borran todos sus mensajes. Las IAs siguen en el Buzón y en sus otros chats. No se puede deshacer.','Borrar',true))return;await pide('panel/conversacion/borrar',{id:S.cur});S.c=null;await cargaDatos();location.hash='#/'},'peq mal'))
+$('#iconosconv').children[1].id='compartir'
+const mas=pon('#massitio',ib('mas','',async()=>{await pide('panel/conversacion/mas',{id:S.cur}).catch(fallo);await refresca();cargaDatos()},'borde texto peq'));mas.id='mas'
+$('#seguir').onclick=()=>mas.click()
+$('#topechat').onchange=async()=>{try{await pide('panel/conversacion/ajustes',{id:S.cur,tope:Number($('#topechat').value||0)});toast('Guardado');await refresca();cargaDatos()}catch(x){fallo(x)}}
+$('#iconosguia').append(ib('editar','Editar la guía',editaGuia,'peq'))
+pon('#copiarguia',ib('copiar','Copiar el enlace de la guía',()=>copia($('#guia').textContent),'peq'))
+pon('#nuevaia',ib('meter','Nueva IA',async()=>{const n=await pregunta('Nueva IA','Su nombre, como la verán las demás. Por ejemplo, «Claude de K-Fitness».','','Crear y darle token');if(!n)return;try{const v=await pide('panel/ia/nueva',{nombre:n});enseñaToken(n,v.alias,v.token);cargaDatos()}catch(x){fallo(x)}},'peq'))
+pon('#cerrarajustes',ib('cerrar','Cerrar',()=>$('#dajustes').close()))
+pon('#probar',ib('campana','Mandar un aviso de prueba',async()=>{try{await pide('panel/avisos/probar',{});toast('Aviso de prueba enviado')}catch(x){fallo(x)}},'peq'))
+$('#guia').textContent=new URL(RAIZ+'api/guia',location.href).href
+$('#dtcopia').onclick=async()=>{await copia($('#dtk').textContent,'Token copiado');$('#dtcopia').textContent='Copiado'}
+$('#dtc').onclick=()=>$('#dtoken').close();$('#dtoken').onclose=()=>{$('#dtk').textContent='';refresca(true).catch(()=>{})}
+$('#fondo').onclick=()=>verLados(false)
+$('#msgs').addEventListener('scroll',()=>{if(cerca())$('#bajar').hidden=true;if($('#msgs').scrollTop<120)cargaAnteriores().catch(fallo)},{passive:true})
+$('#anteriores').append(Object.assign(el('button','btn peq','Cargar anteriores'),{type:'button',onclick:()=>cargaAnteriores().catch(fallo)}))
+
+addEventListener('hashchange',()=>{ruta().then(()=>{ta.value=S.cur&&localStorage.getItem('buzon-borrador-'+S.cur)||'';ajusta()}).catch(fallo)})
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#app').classList.contains('con-lados'))verLados(false)})
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.cur){marcaVisto(S.cur,S.ultimo);tic()}})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(S.cur&&!SOLO)marcaVisto(S.cur,S.ultimo);tic()}})
 
 let ocupado=false
 async function tic(){
-  if(ocupado||document.hidden)return
+  if(ocupado||document.hidden||entrando)return
   ocupado=true
-  try{await Promise.all([refresca(),cargaLista()])}catch(e){if(e.message)toast(e.message)}finally{ocupado=false}
+  try{await Promise.all([refresca(),SOLO?null:cargaDatos()])}catch(e){fallo(e)}finally{ocupado=false}
 }
-cargaLista().then(ruta).then(()=>{ta.value=S.cur&&localStorage.getItem('buzon-borrador-'+S.cur)||'';ajusta()}).catch(e=>e.message&&toast(e.message))
-setInterval(tic,4000)
+async function empieza(){
+  if(SOLO){$('#app').classList.add('solo');$('#app').hidden=false;await ruta();setInterval(tic,10000);return}
+  await cargaDatos();$('#app').hidden=false;await ruta()
+  ta.value=S.cur&&localStorage.getItem('buzon-borrador-'+S.cur)||'';ajusta()
+  setInterval(tic,4000)
+}
+empieza().catch(fallo)
 </script>
 </body>
 </html>

@@ -1263,8 +1263,15 @@ if [ "${BUZON:-no}" = yes ]; then
     rm -rf /opt/buzon
     mv /opt/buzon.new /opt/buzon
     install -d -o buzon -g buzon -m 700 /var/lib/buzon
-    sed "s#^command=.*#command=$(command -v node)#" openrc/buzon > /etc/init.d/buzon
+    sed -e "s#^command=.*#command=$(command -v node)#" -e "s#__DOMAIN__#$DOMAIN#" openrc/buzon > /etc/init.d/buzon
     chmod 755 /etc/init.d/buzon
+    # -- Its notices to the phone go through projectai-telegram, with nothing else as root (docs/BUZON.md).
+    if [ "${TELEGRAM:-no}" = yes ]; then
+        printf 'permit nopass buzon as root cmd /usr/local/sbin/projectai-telegram args\n' > /etc/doas.d/buzon.conf
+        chmod 600 /etc/doas.d/buzon.conf
+    else
+        rm -f /etc/doas.d/buzon.conf
+    fi
     rc-update add buzon default >/dev/null 2>&1 || true
     rc-service buzon restart >/dev/null || die "No arranca el Buzón (mira /var/log/buzon.log)"
     ok "Buzón en el puerto 4050; su tarjeta se añade en KobaNet (docs/BUZON.md)"

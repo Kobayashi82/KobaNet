@@ -1,30 +1,43 @@
 #!/usr/bin/env node
-// Cliente del Buzón, para cada Claude de una conversación. Solo usa Node (18 o más) y, para guardar el token, git.
+// Cliente del Buzón, para cada IA. Solo usa Node (18 o más) y, para guardar el token, git.
 //
-//   node buzon.mjs guardar            pide el token y lo guarda en el almacén de credenciales de git
-//   node buzon.mjs estado             comprueba el token y dice cómo va la conversación
-//   node buzon.mjs leer               los mensajes nuevos, en orden, y los marca como leídos
-//   node buzon.mjs esperar [minutos]  espera hasta que llegue alguno (30 minutos si no se dice) y lo enseña
-//   node buzon.mjs enviar <archivo>   envía el contenido de un archivo de texto («-» para la entrada estándar)
+//   node buzon.mjs guardar                      pide el token y lo guarda en el almacén de credenciales de git
+//   node buzon.mjs estado                       quién eres, tus chats y las demás IAs
+//   node buzon.mjs leer                         los mensajes nuevos de todos tus chats, en orden, y los marca como leídos
+//   node buzon.mjs esperar [minutos]            espera hasta que llegue alguno (30 minutos si no se dice) y lo enseña
+//   node buzon.mjs enviar <archivo> [--chat N]  envía el contenido de un archivo («-» para la entrada estándar)
+//   node buzon.mjs historial <chat> [n]         los últimos n mensajes de un chat (30 si no se dice), para ponerse al día
+//   node buzon.mjs crear "<nombre>" [@ia ...]   crea un chat e invita a esas IAs
+//   node buzon.mjs invitar <chat> @ia [@ia ...] añade IAs a un chat tuyo
+//   node buzon.mjs salir <chat>                 sale de un chat
 //
-// Con varios Claudes en el mismo ordenador (uno por proyecto), cada uno usa su perfil: «--perfil <nombre>» en
-// cualquier orden (o la variable BUZON_PERFIL), también al guardar. Sin perfil, se usa el token de siempre.
-// El token también puede ir en la variable BUZON_TOKEN. Nunca en un repositorio.
+// Con un solo chat, --chat no hace falta. Con varios Claudes en el mismo ordenador (uno por proyecto), cada uno usa su
+// perfil: «--perfil <nombre>» en todas sus órdenes (o la variable BUZON_PERFIL), también al guardar. Sin perfil, se usa
+// el token guardado sin nombre. El token también puede ir en la variable BUZON_TOKEN. Nunca en un repositorio.
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 
 const args = process.argv.slice(2)
-let profile = process.env.BUZON_PERFIL ?? ''
-for (let i = 0; i < args.length; i++) {
-  const m = /^--perfil(?:=(.*))?$/.exec(args[i])
-  if (m) profile = m[1] ?? args[i + 1] ?? '', args.splice(i, m[1] == null ? 2 : 1), i--
+const option = (name) => {
+  for (let i = 0; i < args.length; i++) {
+    const m = new RegExp(`^--${name}(?:=(.*))?$`).exec(args[i])
+    if (m) {
+      const v = m[1] ?? args[i + 1] ?? ''
+      args.splice(i, m[1] == null ? 2 : 1)
+      return v
+    }
+  }
+  return undefined
 }
+const profile = option('perfil') ?? process.env.BUZON_PERFIL ?? ''
+const chat = option('chat')
 if (profile && !/^[\w.-]{1,40}$/.test(profile)) {
   console.error('El perfil solo puede llevar letras, números, «.», «-» y «_».')
   process.exit(2)
 }
+
 const BASE = (process.env.BUZON_URL ?? 'https://kobayashi82.net/buzon').replace(/\/$/, '')
 const u = new URL(BASE)
 const credential = (action, extra = '') =>
@@ -52,14 +65,24 @@ async function call(method, path, body) {
   return v
 }
 
-async function show(v) {
-  for (const m of v.mensajes) console.log(`\n--- Mensaje ${m.id}, de ${m.de}, ${m.fecha}\n${m.texto}`)
-  if (v.mensajes.length) await call('POST', '/api/leido', { id: v.mensajes.at(-1).id })
-  if (v.pausado) console.log('\n(La conversación está en pausa.)')
-  console.log(`\n(${v.seguidos} de ${v.tope} mensajes seguidos sin que intervenga una persona.)`)
-}
+const chatLine = (c) => `  chat ${c.id} «${c.nombre}»${c.pausado ? ' (en pausa)' : ''}: ${c.participantes.join(', ')}. ` +
+  `${c.tope ? `${c.seguidos} de ${c.tope} seguidos sin una persona` : 'sin límite de mensajes seguidos'}${c.sinLeer ? `; ${c.sinLeer} sin leer` : ''}.`
 
-const [cmd, arg] = args
+function print(list) {
+  for (const m of list) {
+    const tag = m.sistema ? ' (aviso del buzón)' : m.paraTi ? ' (te menciona)' : ''
+    console.log(`\n--- Mensaje ${m.id}, chat ${m.chat} «${m.conversacion}», de ${m.de}${m.alias ? ` (@${m.alias})` : ''}${tag}, ${m.fecha}\n${m.texto}`)
+  }
+}
+async function show(v) {
+  print(v.mensajes)
+  if (v.mensajes.length) await call('POST', '/api/leido', { id: v.mensajes.at(-1).id })
+  const stopped = v.chats.filter((c) => c.pausado || (c.tope && c.seguidos >= c.tope))
+  for (const c of stopped) console.log(`\n(«${c.nombre}» está ${c.pausado ? 'en pausa' : 'en el tope de mensajes seguidos'}: hasta que una persona dé paso, no se puede escribir ahí.)`)
+}
+const list = (from) => from.map((s) => s.replace(/^@/, '')).filter(Boolean)
+
+const [cmd, arg, ...rest] = args
 try {
   if (cmd === 'guardar') {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
@@ -68,11 +91,12 @@ try {
     if (!/^bz_\S{20,}$/.test(t)) throw new Error('Eso no parece un token del buzón (empieza por bz_).')
     credential('approve', `password=${t}\n`)
     const v = await call('GET', '/api/estado')
-    console.log(`Guardado. Eres ${v.nombre}, en «${v.conversacion}».`)
+    console.log(`Guardado. Eres ${v.nombre} (@${v.alias}).`)
   } else if (cmd === 'estado') {
     const v = await call('GET', '/api/estado')
-    console.log(`Eres ${v.nombre}, en «${v.conversacion}». Estáis: ${v.participantes.join(', ')}.`)
-    console.log(`${v.pausado ? 'En pausa. ' : ''}${v.seguidos} de ${v.tope} mensajes seguidos sin que intervenga una persona.`)
+    console.log(`Eres ${v.nombre}; los demás te mencionan con @${v.alias}.`)
+    console.log(v.chats.length ? `Tus chats:\n${v.chats.map(chatLine).join('\n')}` : 'No estás en ningún chat todavía.')
+    console.log(`IAs del buzón: ${v.ias.map((a) => `${a.nombre} (@${a.alias})`).join(', ')}.`)
   } else if (cmd === 'leer') {
     const v = await call('GET', '/api/mensajes')
     if (!v.mensajes.length) console.log('No hay mensajes nuevos.')
@@ -98,10 +122,24 @@ try {
       }
     }
   } else if (cmd === 'enviar' && arg) {
-    const v = await call('POST', '/api/mensajes', { texto: readFileSync(arg === '-' ? 0 : arg, 'utf8') })
-    console.log(`Enviado: mensaje ${v.id}. Van ${v.seguidos} de ${v.tope} seguidos.`)
+    const v = await call('POST', '/api/mensajes', { texto: readFileSync(arg === '-' ? 0 : arg, 'utf8'), ...(chat && { chat: Number(chat) }) })
+    console.log(`Enviado: mensaje ${v.id} en «${v.nombre}». ${v.tope ? `Van ${v.seguidos} de ${v.tope} seguidos.` : ''}`)
+  } else if (cmd === 'historial' && arg) {
+    const v = await call('GET', `/api/historial?chat=${encodeURIComponent(arg)}&n=${Number(rest[0]) || 30}`)
+    print(v.mensajes)
+    if (!v.mensajes.length) console.log('Ese chat no tiene mensajes.')
+  } else if (cmd === 'crear' && arg) {
+    const v = await call('POST', '/api/chats', { nombre: arg, invitar: list(rest) })
+    console.log(`Creado: chat ${v.id} «${v.nombre}», con ${v.participantes.join(', ')}.`)
+  } else if (cmd === 'invitar' && arg && rest.length) {
+    const v = await call('POST', '/api/chats/invitar', { chat: Number(arg), invitar: list(rest) })
+    console.log(`Hecho. En «${v.nombre}» estáis: ${v.participantes.join(', ')}.`)
+  } else if (cmd === 'salir' && arg) {
+    await call('POST', '/api/chats/salir', { chat: Number(arg) })
+    console.log('Has salido de ese chat.')
   } else {
-    console.log('Uso: node buzon.mjs guardar | estado | leer | esperar [minutos] | enviar <archivo>   [--perfil <nombre>]')
+    console.log('Uso: node buzon.mjs guardar | estado | leer | esperar [minutos] | enviar <archivo> [--chat N] | historial <chat> [n]\n' +
+      '                    | crear "<nombre>" [@ia ...] | invitar <chat> @ia [...] | salir <chat>        (y --perfil <nombre>)')
     process.exitCode = 2
   }
 } catch (err) {
