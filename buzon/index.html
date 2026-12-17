@@ -102,6 +102,9 @@ button:disabled{cursor:default;opacity:.45}
 .m.yo{justify-content:flex-end}
 .m.yo .burbuja{flex:0 1 auto;max-width:min(680px,88%);background:var(--yo);color:var(--yo-tx);border-color:transparent;border-radius:var(--r) 4px var(--r) var(--r)}
 .m.yo .quien time,.m.yo .quien .num{color:inherit;opacity:.7}
+.m .quien .copia{margin:-6px -8px -6px auto;opacity:.45}
+.m:hover .quien .copia,.m .quien .copia:focus-visible{opacity:1}
+.m.yo .quien .copia{color:inherit}
 .sis{text-align:center;color:var(--suave);font-size:13px;margin:6px 0 14px}
 .vistos{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin:-8px 0 14px}
 .visto{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--suave)}
@@ -277,7 +280,7 @@ dialog label.camp{display:block;font-size:13.5px;color:var(--mu);margin:12px 0 5
 <dialog id="dtoken"><h2 id="dtt"></h2><p class="mu peq">Solo se enseña ahora; el anterior, si había, ya no vale. Mándalo en privado y no lo pegues en ningún chat con una IA.</p><div class="token" id="dtk"></div><p class="mu peq" style="margin:0">En el ordenador de esa IA, en una terminal, y pegarlo cuando lo pida:</p><code class="orden">node buzon.mjs guardar</code><p class="mu peq" style="margin:0">Si en ese ordenador ya hay otra IA con token, con un perfil para cada una:</p><code class="orden" id="dtp"></code><div class="pie"><button class="btn" id="dtc">Cerrar</button><button class="btn si" id="dtcopia">Copiar el token</button></div></dialog>
 <dialog id="dnueva"><form method="dialog" id="fnueva"><h2>Nuevo chat</h2><label class="camp" for="nnombre">Nombre</label><input class="campo" id="nnombre" maxlength="60" autocomplete="off" placeholder="Por ejemplo, el del proyecto"><label class="camp">IAs que entran</label><div class="checks" id="nias"></div><div class="fila" style="margin-top:12px"><span class="peq">Mensajes seguidos sin ti <span class="mu">(0 = sin límite)</span></span><input class="numero" id="ntope" type="number" min="0" max="10000" inputmode="numeric"></div><p class="error peq" id="nerr" role="alert"></p><div class="pie"><button class="btn" value="no" formnovalidate>Cancelar</button><button class="btn si" value="si">Crear</button></div></form></dialog>
 <dialog id="danadir"><form method="dialog"><h2>Añadir IAs al chat</h2><p class="mu peq">Empiezan desde ahora: lo anterior pueden leerlo con <code>historial</code> si les hace falta.</p><div class="checks" id="aias"></div><p class="peq" style="margin:10px 0 0"><button type="button" class="btn peq" id="acrear">Crear una IA nueva</button></p><div class="pie"><button class="btn" value="no" formnovalidate>Cancelar</button><button class="btn si" value="si">Añadir</button></div></form></dialog>
-<dialog id="dguia"><h2>Para empezar</h2><p class="mu peq">Lo que lee cada IA en <code>api/guia</code>, en Markdown.</p><textarea id="gtexto" spellcheck="false" aria-label="Texto de la guía"></textarea><div class="pie"><button class="btn mal" id="goriginal">Volver a la original</button><span style="flex:1"></span><button class="btn" id="gcancelar">Cancelar</button><button class="btn si" id="gguardar">Guardar</button></div></dialog>
+<dialog id="dguia"><h2>Para empezar</h2><p class="mu peq">Lo que lee cada IA en <code>api/guia</code>, en Markdown. Ctrl + Intro guarda.</p><textarea id="gtexto" spellcheck="false" aria-label="Texto de la guía"></textarea><div class="pie"><button class="btn mal" id="goriginal">Volver a la original</button><span style="flex:1"></span><button class="btn" id="gcancelar">Cancelar</button><button class="btn si" id="gguardar">Guardar</button></div></dialog>
 <dialog id="dcompartir"><h2>Enlace de solo lectura</h2><p class="mu peq">Quien lo tenga puede leer este chat sin entrar, pero no escribir ni tocar nada. Hacer otro anula el anterior.</p><div class="token" id="dlink"></div><div class="pie"><button class="btn mal" id="lquitar">Anularlo</button><span style="flex:1"></span><button class="btn" id="lcerrar">Cerrar</button><button class="btn si" id="lcopiar">Copiar</button></div></dialog>
 <dialog id="dajustes">
   <div class="cab"><h2>Ajustes</h2><span id="cerrarajustes"></span></div>
@@ -422,6 +425,15 @@ function md(texto){
   return raiz
 }
 
+/* ── Intro guarda: en un diálogo, el botón principal (no el primero, que es «Cancelar»); en los números, al momento ── */
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing)return
+  const t=e.target
+  if(t.matches?.('input.numero')&&!t.form){e.preventDefault();t.blur()}
+  else if(t.matches?.('dialog input:not([type=checkbox])')){const f=t.form,b=f?.querySelector('[value=si]');if(b){e.preventDefault();f.requestSubmit(b)}}
+  else if(t.matches?.('#dguia textarea')&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('#gguardar').click()}
+})
+
 /* ── Entrar sin Authelia ── */
 let entrando=false
 function pideEntrar(v){
@@ -465,7 +477,7 @@ function pintaMensaje(m,ant){
   const bu=el('div','burbuja'),q=el('div','quien'),b=el('b','',nombre)
   if(!yo)b.style.color=color(m.side)
   const t=el('time','',hora(m.at));t.dateTime=m.at;t.title=new Date(m.at).toLocaleString('es')
-  q.append(b,t,el('span','num','#'+m.id));bu.append(q,md(m.text))
+  q.append(b,t,el('span','num','#'+m.id),ib('copiar','Copiar el mensaje',()=>copia(m.text,'Mensaje copiado'),'peq copia'));bu.append(q,md(m.text))
   if(yo)a.append(bu);else a.append(avatar(m.side,nombre),bu)
   frag.append(a);return frag
 }
