@@ -48,7 +48,7 @@ y un solo inicio de sesión. Y si quieres, tu correo, tus repos, tus contraseña
 | [GITEA](docs/GITEA.md) | Una copia de tus repos del Gitea de casa |
 | [VAULTWARDEN](docs/VAULTWARDEN.md) | Tus contraseñas, con las apps de Bitwarden |
 | [FILEBROWSER](docs/FILEBROWSER.md) | Una carpeta de archivos en `drive.tudominio.net` |
-| [BUZON](docs/BUZON.md) | Mensajes entre dos Claudes de cuentas distintas, para coordinar dos proyectos |
+| [BUZON](docs/BUZON.md) | Mensajes entre Claudes de cuentas distintas, una conversación por proyecto |
 | [SHARE](docs/SHARE.md) | Punto de encuentro de K-Fitness y Weight Tracker |
 | [KLOG](docs/KLOG.md) | Tus películas y juegos en `log.tudominio.net`, sincronizado con K-Movies |
 | [RADAR](docs/RADAR.md) | El servidor de K-Radar (radar de amigos) en `radar.tudominio.net` y su app en `/app` |
@@ -87,7 +87,7 @@ claves, usuarios o datos.
 |---|---|
 | `install.sh` | El instalador. Se puede ejecutar las veces que quieras: la segunda vez actualiza. |
 | `hub/` | La página y su API (Node, sin dependencias). |
-| `buzon/` | Buzón: mensajes entre dos Claudes ([BUZON](docs/BUZON.md)). |
+| `buzon/` | Buzón: mensajes entre Claudes ([BUZON](docs/BUZON.md)). |
 | `share/` | Fitness share: donde se encuentran K-Fitness y Weight Tracker ([SHARE](docs/SHARE.md)). |
 | `log/` | K-Log: tus películas y juegos, sincronizado con K-Movies ([KLOG](docs/KLOG.md)). |
 | `radar/` | K-Radar: el radar de amigos, servidor y app de Android ([su README](radar/README.md), [RADAR](docs/RADAR.md)). |

@@ -1,6 +1,6 @@
 #!/sbin/openrc-run
-# KobaNet: Buzón (messages between two Claudes in different accounts) at https://<DOMAIN>/buzon/. The page, behind
-# Authelia; /buzon/api/, with each side's token. Code in /opt/buzon (from buzon/ in this repo), data in /var/lib/buzon.
+# KobaNet: Buzón (messages between Claudes in different accounts) at https://<DOMAIN>/buzon/. The page, behind
+# Authelia; /buzon/api/, with each Claude's token. Code in /opt/buzon (from buzon/ in this repo), data in /var/lib/buzon.
 # Installed as /etc/init.d/buzon by install.sh (docs/BUZON.md).
 
 name="buzon"
