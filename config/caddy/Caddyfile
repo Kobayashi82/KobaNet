@@ -48,7 +48,12 @@
 
 auth.{$DOMAIN} {
 	import security_headers
-	import framable
+	# -- Like (framable), but also inside the services' own subdomains: K-Lab (lab.<domain>) shows each program's web
+	# -- (comfyui.<domain>...) in a tab, and without a session that tab lands here, on the login.
+	header {
+		-X-Frame-Options
+		>Content-Security-Policy "frame-ancestors [^;]*" "frame-ancestors 'self' https://{$DOMAIN} https://*.{$DOMAIN}"
+	}
 	reverse_proxy 127.0.0.1:9091
 }
 
