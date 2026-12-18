@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { render } from '../src/caddy.ts'
+import { allowedOnDemand, render } from '../src/caddy.ts'
 import { validate, ValidationError, type Service } from '../src/services.ts'
 
 const base = readFileSync(new URL('../../config/caddy/Caddyfile', import.meta.url), 'utf8')
@@ -212,4 +212,25 @@ test('what skips Authelia never carries a Remote-User of its own', () => {
     const out = render(base, [open, part, closed])
     assert.match(out, /request_header -Remote-User\n(\t*request_header -Remote-[A-Za-z]+\n){3}\t*reverse_proxy \S+:4050/, 'no login: stripped')
     assert.equal(count(out) - count(render(base, [])), 3, 'the open service, the open path and the websockets; not what goes through Authelia')
+})
+
+test('own subdomains: *.slug in the same block, certificates on demand, and the hub decides which names', () => {
+    const lab = svc({ name: 'K-Lab', port: 7120, slug: 'lab', subdomains: true })
+    const out = render(base, [lab])
+    assert.match(out, /^lab\.\{\$DOMAIN\}, \*\.lab\.\{\$DOMAIN\} \{$/m)
+    assert.match(out, /\ttls \{\n\t\ton_demand\n\t\}/)
+    assert.match(out, /ask http:\/\/127\.0\.0\.1:4000\/tls-ask/)
+    assert.ok(allowedOnDemand('comfyui.lab.example.net', [lab], 'example.net'))
+    assert.ok(allowedOnDemand('ComfyUI.Lab.Example.net.', [lab], 'example.net'))
+    assert.ok(!allowedOnDemand('a.b.lab.example.net', [lab], 'example.net'), 'one label only')
+    // -- its programs open inside K-Lab's tabs: the own subdomains may frame them
+    assert.match(out, /"frame-ancestors 'self' https:\/\/\{\$DOMAIN\} https:\/\/\*\.\{\$DOMAIN\}"/)
+    assert.ok(!allowedOnDemand('lab.example.net', [lab], 'example.net'))
+    assert.ok(!allowedOnDemand('x.otro.example.net', [lab], 'example.net'))
+    const plain = svc({ name: 'Otro', port: 1, slug: 'otro' })
+    assert.ok(!plain.subdomains)
+    assert.ok(!allowedOnDemand('x.otro.example.net', [plain], 'example.net'), 'only with the option')
+    assert.doesNotMatch(render(base, [plain]), /on_demand\n/)
+    // -- path mode can't have them
+    assert.ok(!svc({ name: 'P', port: 2, mode: 'path', slug: 'p', subdomains: true }).subdomains)
 })

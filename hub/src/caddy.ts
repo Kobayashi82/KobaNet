@@ -58,12 +58,14 @@ function guarded(s: Service, proxyLines: string[], openPaths: string[]): string[
  * sends SAMEORIGIN, and gitea.pc.<domain> isn't KobaNet's origin) and a CSP frame-ancestors lets the domain in too.
  * «>» defers it until the service has answered.
  */
-const FRAMABLE = [
+const framable = (subdomains = false): string[] => [
     'header {',
     '\t-X-Frame-Options',
-    '\t>Content-Security-Policy "frame-ancestors [^;]*" "frame-ancestors \'self\' https://{$DOMAIN}"',
+    // -- With own subdomains, those too: K-Lab (lab.<domain>) shows each program (comfyui.lab.<domain>) in its tabs.
+    `\t>Content-Security-Policy "frame-ancestors [^;]*" "frame-ancestors 'self' https://{$DOMAIN}${subdomains ? ' https://*.{$DOMAIN}' : ''}"`,
     '}',
 ]
+const FRAMABLE = framable()
 
 /** What goes inside a service's block: what the hub makes from its options, or what was written by hand. */
 export function inner(s: Service): string[] {
@@ -71,7 +73,7 @@ export function inner(s: Service): string[] {
     if (s.mode === 'subdomain') {
         return lines(
             'import security_headers',
-            s.embed && FRAMABLE,
+            (s.embed || s.subdomains) && framable(s.subdomains),
             s.compress && 'encode zstd gzip',
             s.startPath !== '' && `redir / ${s.startPath} 302`,
             guarded(s, proxy(s), s.open),
@@ -106,7 +108,25 @@ function pathBlock(s: Service): string[] {
 /** <slug>.mydomain.net: a site of its own. */
 function siteBlock(s: Service): string[] {
     // -- Not answering: KobaNet's «no responde» page (also for the ones written by hand).
-    return [`# ${s.id}`, `${s.slug}.{$DOMAIN} {`, ...indent(['import service_down', ...inner(s)]), '}']
+    // -- With subdomains, `*.<slug>` too, in the same block: the same access. Their certificates are asked for on demand
+    // -- (a wildcard one would need the DNS challenge); Caddy asks the hub first (`on_demand_tls`, /tls-ask).
+    const address = s.subdomains ? `${s.slug}.{$DOMAIN}, *.${s.slug}.{$DOMAIN}` : `${s.slug}.{$DOMAIN}`
+    const tls = s.subdomains ? ['tls {', '\ton_demand', '}'] : []
+    return [`# ${s.id}`, `${address} {`, ...indent(['import service_down', ...tls, ...inner(s)]), '}']
+}
+
+/**
+ * Whether Caddy may get a certificate for this name (on demand): only `<label>.<slug>.<domain>` of a service with
+ * subdomains. Anything else would let anyone make the VPS ask Let's Encrypt for names at will.
+ */
+export function allowedOnDemand(name: string, services: Service[], domain: string): boolean {
+    const host = name.toLowerCase().replace(/\.$/, '')
+    return services.some((s) => {
+        if (s.kind === 'link' || s.mode !== 'subdomain' || !s.subdomains) return false
+        const suffix = `.${s.slug}.${domain.toLowerCase()}`
+        if (!host.endsWith(suffix)) return false
+        return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host.slice(0, -suffix.length))
+    })
 }
 
 /** Puts the blocks where the markers are, with the marker's own indentation. */

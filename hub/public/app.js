@@ -1859,13 +1859,13 @@ function settingsSheet(start = settingsOpen) {
 const KDESKTOP_DEFAULTS = {
   name: 'K-Desktop', kind: 'kdesktop', target: 'pc', host: '', port: 2502, tls: false,
   mode: 'path', slug: 'kdesktop', strip: false, auth: false, open: [],
-  startPath: '', openWs: false, stream: false, compress: false, manual: false, caddy: '', icon: '', category: '',
+  startPath: '', openWs: false, stream: false, subdomains: false, compress: false, manual: false, caddy: '', icon: '', category: '',
   group: '', desc: '', image: '', embed: false, localUrl: '',
 }
 const NEW_DEFAULTS = {
   name: '', kind: 'web', url: '', target: 'pc', host: '', port: '', tls: false,
   mode: 'subdomain', slug: '', strip: false, auth: true, open: [], openCmd: '', closeCmd: '', icon: '', category: '',
-  startPath: '', openWs: false, stream: false, compress: false, manual: false,
+  startPath: '', openWs: false, stream: false, subdomains: false, compress: false, manual: false,
   group: '', desc: '', image: '', embed: false, localUrl: '',
 }
 
@@ -2021,6 +2021,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
         </label>
         ${switchRow('openWs', t('WebSockets sin Authelia'), t('Para apps que abren conexiones en directo sin la sesión (ComfyUI y su progreso).'), s.openWs)}
         ${switchRow('stream', t('Sin búfer'), t('Las respuestas salen según llegan (<code>flush_interval -1</code>): ComfyUI, chats de IA.'), s.stream)}
+        ${switchRow('subdomains', t('Subdominios propios'), t('También <code>*.{0}.dominio</code>, con el mismo acceso: K-Lab abre ahí la web de cada programa. Necesita el registro DNS <code>*.{0}</code>.', esc(s.slug || 'nombre')), s.subdomains)}
         ${switchRow('compress', t('Comprimir'), t('Respuestas comprimidas (<code>encode zstd gzip</code>).'), s.compress)}
         ${switchRow('manual', t('Caddy a mano'), t('Escribes tú lo que va dentro de su bloque de Caddy, para lo que estas opciones no cubren. Empieza con lo que el hub pondría.'), s.manual)}
         <label class="field" data-field="caddy" ${s.manual ? '' : 'hidden'}>
@@ -2131,6 +2132,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     for (const name of ['tls', 'auth', 'openWs', 'stream', 'compress']) if (manual) $(`[data-row="${name}"]`, el).hidden = true
     if (!manual) for (const name of ['tls', 'auth', 'stream', 'compress']) $(`[data-row="${name}"]`, el).hidden = false
     $('[data-row="strip"]', el).hidden = manual || !path
+    $('[data-row="subdomains"]', el).hidden = path
     $('[data-field="startPath"]', el).hidden = manual
     $('[data-field="caddy"]', el).hidden = !manual
     $('[data-group="access"]', el).hidden = manual
@@ -2287,6 +2289,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
     startPath: F.startPath.value,
     openWs: F.openWs.checked,
     stream: F.stream.checked,
+    subdomains: F.subdomains.checked,
     compress: F.compress.checked,
     manual: F.manual.checked,
     caddy: F.caddy.value,
@@ -2737,7 +2740,7 @@ async function accessPanel(el) {
 
 // -- Export / import the services (a JSON file), as KobaWeb's Exportar / Importar.
 const EXPORT_KEYS = ['id', 'name', 'kind', 'icon', 'category', 'url', 'target', 'host', 'port', 'tls', 'mode', 'slug', 'strip', 'auth', 'open',
-  'startPath', 'openWs', 'stream', 'compress', 'manual', 'caddy', 'openCmd', 'closeCmd', 'group', 'desc', 'nameEn', 'descEn', 'image', 'embed', 'localUrl']
+  'startPath', 'openWs', 'stream', 'subdomains', 'compress', 'manual', 'caddy', 'openCmd', 'closeCmd', 'group', 'desc', 'nameEn', 'descEn', 'image', 'embed', 'localUrl']
 
 function exportServices() {
   const services = state.services.map((s) => Object.fromEntries(EXPORT_KEYS.map((k) => [k, s[k]])))

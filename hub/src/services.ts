@@ -66,6 +66,12 @@ export interface Service {
     openWs: boolean
     /** No buffering in Caddy (flush_interval -1): answers that arrive bit by bit. */
     stream: boolean
+    /**
+     * Subdomain mode: also `*.<slug>.{$DOMAIN}`, with the same block (same Authelia or none), and their certificates
+     * on demand. For a service that shows other apps under its own name: K-Lab opens each program's web at
+     * `<program>.lab.<domain>`.
+     */
+    subdomains: boolean
     /** Compress the answers (encode zstd gzip). */
     compress: boolean
     /** The inside of its Caddy block is written by hand (`caddy`), for anything the options don't cover. */
@@ -192,8 +198,8 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
             id: id && /^[a-f0-9]{8}$/.test(id) ? id : randomBytes(4).toString('hex'),
             name, kind, icon, category, ...cardFields(raw), url: parsed.href,
             target: 'host', host: '', port: 0, tls: false, mode: 'subdomain', slug: '', strip: false, auth: false,
-            open: [], startPath: '', openWs: false, stream: false, compress: false, manual: false, caddy: '',
-            openCmd: '', closeCmd: '',
+            open: [], startPath: '', openWs: false, stream: false, subdomains: false, compress: false, manual: false,
+            caddy: '', openCmd: '', closeCmd: '',
         }
     }
 
@@ -270,6 +276,7 @@ export function validate(input: unknown, others: Service[], id?: string): Servic
         startPath,
         openWs: auth && bool(raw.openWs, false),
         stream: bool(raw.stream, false),
+        subdomains: mode === 'subdomain' && bool(raw.subdomains, false),
         compress: bool(raw.compress, false),
         manual,
         caddy,

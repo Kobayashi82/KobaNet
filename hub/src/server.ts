@@ -8,7 +8,7 @@ import { readFile, stat } from 'node:fs/promises'
 import http from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
-import { apply, CaddyError, inner } from './caddy.ts'
+import { allowedOnDemand, apply, CaddyError, inner } from './caddy.ts'
 import { config } from './config.ts'
 import { ActionError, Actions, type Notice } from './actions.ts'
 import * as kd from './kdesktop.ts'
@@ -315,6 +315,12 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
             if (err instanceof GuideError) throw new HttpError(err.status, err.message)
             throw err
         }
+    }
+
+    // -- Caddy, before an on-demand certificate (on_demand_tls ask, from loopback): 200 = go ahead.
+    if (method === 'GET' && path === '/tls-ask') {
+        const ok = allowedOnDemand(url.searchParams.get('domain') ?? '', services, config.domain)
+        return send(res, ok ? 200 : 404, { ok })
     }
 
     if (path.startsWith('/api/')) {

@@ -6,6 +6,10 @@
 {
 	# Admin API only on loopback: the hub (on this same machine) loads the services through it.
 	admin 127.0.0.1:2019
+	# Certificates on demand for the services with «Subdominios propios» (*.lab.<domain>…): the hub says which names.
+	on_demand_tls {
+		ask http://127.0.0.1:4000/tls-ask
+	}
 }
 
 (security_headers) {
