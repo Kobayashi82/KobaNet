@@ -793,8 +793,15 @@ function sectionHTML(sec) {
       ${editing ? `<button class="kn-new" type="button" data-new-group>${icon('plus')}${t('Nueva categoría')}</button>` : ''}</main>`
 }
 
+/**
+ * What opens inside KobaNet. From home, its own home address if it has one with HTTPS (K-Lab: home.<domain>, which the
+ * DNS sends to the PC): straight from the house's network, without the VPS. An http:// one can't go inside an https
+ * page, so those keep the remote address.
+ */
+const frameUrl = (s) => (atHome() && /^https:\/\//.test(s.localUrl ?? '') ? s.localUrl : serviceUrl(s))
+
 function frameHTML(s) {
-  return `<iframe class="kn-frame" src="${esc(serviceUrl(s))}" title="${esc(nameOf(s))}" allow="clipboard-read; clipboard-write; fullscreen; microphone; autoplay"></iframe>`
+  return `<iframe class="kn-frame" src="${esc(frameUrl(s))}" title="${esc(nameOf(s))}" allow="clipboard-read; clipboard-write; fullscreen; microphone; autoplay; local-network-access; local-network"></iframe>`
 }
 
 /**
@@ -863,7 +870,7 @@ function renderView() {
   if (framed) {
     const frame = view.querySelector('iframe.kn-frame')
     // -- The same page already open: not loaded again (a state update mustn't reload it).
-    if (!frame || frame.getAttribute('src') !== serviceUrl(framed)) view.innerHTML = frameHTML(framed)
+    if (!frame || frame.getAttribute('src') !== frameUrl(framed)) view.innerHTML = frameHTML(framed)
   } else {
     view.innerHTML = r.sec ? sectionHTML(r.sec) : homeHTML()
   }
@@ -1981,7 +1988,7 @@ function editService(existing, defaults = NEW_DEFAULTS) {
 
       ${state.pcLan ? `<label class="field" data-field="localUrl"><span>${t('Dirección desde casa (opcional)')}</span>
         <input name="localUrl" value="${esc(s.localUrl ?? '')}" placeholder="${esc(localUrl({ ...s, localUrl: '' }) || `http://${state.pcLan}:8080`)}" spellcheck="false" autocapitalize="off" inputmode="url">
-        <small class="hint">${t('Vacía: la de su puerto en el PC ({0}), si es del PC.', esc(state.pcLan))}</small></label>` : ''}
+        <small class="hint">${t('Vacía: la de su puerto en el PC ({0}), si es del PC.', esc(state.pcLan))} ${t('Con https://, también se abre así dentro de KobaNet.')}</small></label>` : ''}
 
       <div data-web>
       <div class="field" data-field="target"><span>${t('Dónde está')}</span>${seg('target', [['pc', 'PC'], ['rpi', 'Raspberry'], ['host', t('Otro')]], s.target)}</div>

@@ -144,6 +144,7 @@ export const EN = {
   [`Para apps que abren conexiones en directo sin la sesión (ComfyUI y su progreso).`]: `For apps that open live connections without the session (ComfyUI and its progress).`,
   [`Sin búfer`]: `No buffering`,
   [`Las respuestas salen según llegan (<code>flush_interval -1</code>): ComfyUI, chats de IA.`]: `Responses go out as they arrive (<code>flush_interval -1</code>): ComfyUI, AI chats.`,
+  [`Con https://, también se abre así dentro de KobaNet.`]: `With https://, it also opens that way inside KobaNet.`,
   [`Subdominios propios`]: `Own subdomains`,
   [`También <code>*.{0}.dominio</code>, con el mismo acceso: K-Lab abre ahí la web de cada programa. Necesita el registro DNS <code>*.{0}</code>.`]: `Also <code>*.{0}.domain</code>, with the same access: K-Lab opens each program's web there. Needs the DNS record <code>*.{0}</code>.`,
   [`Comprimir`]: `Compress`,
