@@ -409,7 +409,11 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
             const index = services.findIndex((s) => s.id === one[1])
             if (index < 0) throw new HttpError(404, 'Ese servicio ya no existe')
             if (method === 'PUT') {
-                const service = validateOr422(await readJson(req), services, one[1])
+                // -- What the page doesn't send keeps its value: a KobaNet tab opened before an update doesn't know
+                // -- the new options, and would turn them off when saving (it happened with «Subdominios propios»).
+                const body = await readJson(req)
+                const merged = body && typeof body === 'object' && !Array.isArray(body) ? { ...services[index], ...body } : body
+                const service = validateOr422(merged, services, one[1])
                 await commit(services.map((s, i) => (i === index ? service : s)))
                 console.log(`services: ${me.user} cambia «${service.name}»`)
                 return send(res, 200, publicService(service))
